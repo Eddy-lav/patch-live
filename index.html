@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "0efd7d176c";</script>
+<script>window.PL_VER = "463c2b134b";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -712,6 +712,8 @@ table.m8ports td.tot { font-family: var(--font-mono); color: var(--muted); }
 .seg button:last-child { border-radius: 0 var(--r-sm) var(--r-sm) 0; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .m8cols.grille { grid-template-columns: 1fr; }
+.m8decl { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; }
+.m8decl input { width: 76px; }
 .m8grid { overflow: auto; max-height: 75vh; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
 table.m8g { border-collapse: separate; border-spacing: 0; font-size: var(--fs-xs); width: max-content; }
 table.m8g th, table.m8g td { padding: 0; border-right: 1px solid color-mix(in srgb, var(--line) 55%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
@@ -5064,16 +5066,19 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   const isM8 = (r) => !!r && r.model === "m8";
   const m8Racks = () => state.racks.filter(isM8);
   const m8Max = (r) => (is96(r) ? 64 : 128);
+  // Canaux que le M8 prend sur l'Optocore, déclarés par sens (r.m8.n = { in: 48, out: 32 }) ; sans déclaration : tout le bus
+  const m8Decl = (r, k) => { const v = Math.floor(Number((((r && r.m8) || {}).n || {})[k])); return v > 0 ? Math.min(v, m8Max(r)) : 0; };
+  const m8Cap = (r, k) => m8Decl(r, k) || m8Max(r);
   const m8Map = (r, k) => (r && r.m8 && r.m8[k]) || {};
   const m8Cell = (s) => { const [c, i] = String(s || "").split(":").map(Number); return { c: c || 0, i: i || 0 }; };
   const m8Blk = (b) => `${(b - 1) * 8 + 1}-${b * 8}`;
   const M8_K = { in: { src: "src", txt: "srcTxt", occ: "rack" }, out: { src: "dst", txt: "dstTxt", occ: "out" } };
   // Canaux du bus routés, triés : [canal réseau, { c, i }]
   const m8Routed = (r, k) => Object.entries(m8Map(r, k)).map(([n, s]) => [Number(n), m8Cell(s)]).filter(([n, a]) => n > 0 && a.c > 0 && a.i > 0).sort((a, b) => a[0] - b[0]);
-  const m8Blocks = (r, k) => [...new Set(m8Routed(r, k).filter(([n]) => n <= m8Max(r)).map(([n]) => Math.ceil(n / 8)))].sort((a, b) => a - b);
+  const m8Blocks = (r, k) => [...new Set(m8Routed(r, k).filter(([n]) => n <= m8Cap(r, k)).map(([n]) => Math.ceil(n / 8)))].sort((a, b) => a - b);
   const m8Any = (r) => m8Routed(r, "in").length + m8Routed(r, "out").length > 0;
   // Canaux comptés sur la loop : les blocs déclarés dès qu'un routage existe, sinon les canaux des ports dans la limite du bus
-  const m8LoopN = (r, k) => (m8Any(r) ? m8Blocks(r, k).length * 8 : Math.min(rackCells(r, k).length, m8Max(r)));
+  const m8LoopN = (r, k) => m8Decl(r, k) || (m8Any(r) ? m8Blocks(r, k).length * 8 : Math.min(rackCells(r, k).length, m8Max(r)));
   const loopN = (r, k) => (isM8(r) ? m8LoopN(r, k) : rackCells(r, k).length);
   // Cases d'un appareil relié en MADI (un port précis, ou tout l'appareil s'il n'a pas de ports)
   const m8PortCells = (R, p, k) => rackCells(R, k).filter((x) => !R.ports || p == null || p === "" || x.c === Number(p) + 1);
@@ -5144,8 +5149,10 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   function m8Issues(r, occ) {
     const out = [], max = m8Max(r), f = is96(r) ? "96" : "48";
     ["in", "out"].forEach((k) => {
-      const R = m8Routed(r, k), what = k === "in" ? "entrées" : "sorties";
-      const over = R.filter(([n]) => n > max).length;
+      const R = m8Routed(r, k), what = k === "in" ? "entrées" : "sorties", dc = m8Decl(r, k);
+      const over = R.filter(([n]) => n > max).length, overD = dc ? R.filter(([n]) => n > dc && n <= max).length : 0;
+      if (overD) out.push([`${overD} canal${overD > 1 ? "aux" : ""} d'${what} routé${overD > 1 ? "s" : ""} au-delà des ${dc} canaux déclarés sur l'Optocore : augmente le nombre déclaré ou compacte.`, "danger", k]);
+      if (dc && dc % 8) out.push([`${dc} canaux d'${what} déclarés : la console DiGiCo alloue par blocs de 8, ${Math.ceil(dc / 8) * 8} seront pris.`, "warn"]);
       if (over) out.push([`${over} canal${over > 1 ? "aux" : ""} d'${what} routé${over > 1 ? "s" : ""} au-delà du canal ${max} : à ${f} kHz le bus en mode DiGiCo s'arrête à ${max}.`, "danger"]);
       const bad = R.filter(([, a]) => { const p = (r.ports || [])[a.c - 1]; return !p || a.i > portN(p, k, r); }).length;
       if (bad) out.push([`${bad} canal${bad > 1 ? "aux" : ""} d'${what} pointe${bad > 1 ? "nt" : ""} vers un canal MADI qui n'existe plus (port retiré ou passage à 96 kHz).`, "danger"]);
@@ -5162,8 +5169,8 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     (r.ports || []).forEach((p, j) => { const g = []; for (let i = 1; i <= portN(p, k, r); i++) { const s = `${j + 1}:${i}`; if (routed.has(s) || m8Name(r, k, j + 1, i, occ)) g.push(s); } if (g.length) groups.push(g); });
     const place = (nb) => { const res = {}; let n = 0; groups.forEach((g) => { if (nb && n % 8) n += 8 - (n % 8); g.forEach((s) => { res[String(++n)] = s; }); }); return { res, n }; };
     let P = place(newBlk), packed = false;
-    if (P.n > m8Max(r) && newBlk) { P = place(false); packed = true; }
-    if (P.n > m8Max(r)) return { err: P.n };
+    if (P.n > m8Cap(r, k) && newBlk) { P = place(false); packed = true; }
+    if (P.n > m8Cap(r, k)) return { err: P.n };
     if (!r.m8) r.m8 = {};
     r.m8[k] = P.res;
     return { n: Object.keys(P.res).length, packed };
@@ -5184,7 +5191,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     return `<select data-m8link="${k}" aria-label="${k === "in" ? "Machine d'où viennent les sources de ce port" : "Machine vers laquelle partent les sorties de ce port"}">${o.map(([v, t, dis]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}${dis ? " disabled" : ""}>${esc(t)}</option>`).join("")}</select>${cur === "__txt" ? `<input type="text" data-m8txt="${k}" value="${esc(txt || "")}" placeholder="ex. Console FOH, Reaper…" aria-label="Nom de la machine" autocomplete="off" data-suggest="dlBqSyn">` : ""}`;
   }
   function m8Table(r, k, occ) {
-    const max = m8Max(r), map = m8Map(r, k), taken = new Map(Object.entries(map).map(([n, s]) => [s, Number(n)]));
+    const max = m8Cap(r, k), map = m8Map(r, k), taken = new Map(Object.entries(map).map(([n, s]) => [s, Number(n)]));
     const blocks = new Set(m8Blocks(r, k)), last = Math.max(0, ...blocks);
     const shown = (b) => m8ShowAll || blocks.has(b) || b === last + 1 || (!last && b === 1);
     const ports = r.ports || [];
@@ -5206,7 +5213,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     }
     const B = m8Blocks(r, k), used = m8Routed(r, k).filter(([n]) => n <= max).length;
     const head = k === "in" ? "Entrées · MADI → bus → console" : "Sorties · console → bus → MADI";
-    return `<div class="panel m8p" data-m8k="${k}"><div class="m8ph"><h3>${head}</h3><span class="m8sum"><b>${used}</b> / ${max} canaux routés · ${B.length ? `blocs à déclarer dans la console : <b>${B.map(m8Blk).join(", ")}</b> (${B.length * 8} canaux)` : "aucun bloc à déclarer"}</span><span class="sp"></span><button class="btn small" type="button" data-m8act="compact" title="Range les canaux MADI utiles à la suite sur le bus, port par port, pour déclarer le moins de blocs de 8 possible">Compacter</button><button class="btn small" type="button" data-m8act="clear" title="Libère tout le bus ${k === "in" ? "d'entrées" : "de sorties"} (Cmd/Ctrl+Z pour revenir)">Vider</button></div>
+    return `<div class="panel m8p" data-m8k="${k}"><div class="m8ph"><h3>${head}</h3><label class="m8decl" title="Nombre de canaux que ce M8 prend sur l'Optocore dans ce sens (compté sur la loop). Vide : tout le bus, ${m8Max(r)} canaux.">Sur l'Optocore <input type="number" data-m8decl min="1" max="${m8Max(r)}" step="8" value="${m8Decl(r, k) || ""}" placeholder="${m8Max(r)}" aria-label="Canaux ${k === "in" ? "d'entrées" : "de sorties"} pris sur l'Optocore"></label><span class="m8sum"><b>${used}</b> / ${max} canaux routés · ${B.length ? `blocs à déclarer dans la console : <b>${B.map(m8Blk).join(", ")}</b> (${B.length * 8} canaux)` : "aucun bloc à déclarer"}</span><span class="sp"></span><button class="btn small" type="button" data-m8act="compact" title="Range les canaux MADI utiles à la suite sur le bus, port par port, pour déclarer le moins de blocs de 8 possible">Compacter</button><button class="btn small" type="button" data-m8act="clear" title="Libère tout le bus ${k === "in" ? "d'entrées" : "de sorties"} (Cmd/Ctrl+Z pour revenir)">Vider</button></div>
       ${m8View === "grille" ? m8Grid(r, k, occ) : `<div class="tbl"><table class="m8t"><thead><tr><th title="Bloc de 8 déclaré dans la console">Bloc</th><th title="Canal du bus Optocore, vu par la console">Réseau</th><th>Port MADI</th><th>Canal MADI</th><th>${k === "in" ? "Source" : "Sortie"}</th><th>${k === "in" ? "Vient de" : "Va vers"}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`}</div>`;
   }
   // Vue en grille, façon Optocore Control ou Dante Controller : les émetteurs en colonnes, les récepteurs en lignes, un clic pour router.
@@ -5215,7 +5222,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   try { m8View = localStorage.getItem("patch-live-m8view") === "grille" ? "grille" : "liste"; m8AllMadi = localStorage.getItem("patch-live-m8allmadi") === "1"; } catch (e) { /* ignore */ }
   const m8Fold = new Set((() => { try { return JSON.parse(localStorage.getItem("patch-live-m8fold") || "[]"); } catch (e) { return []; } })());
   function m8Grid(r, k, occ) {
-    const max = m8Max(r), map = m8Map(r, k), byCell = new Map(Object.entries(map).map(([n, s]) => [s, Number(n)]));
+    const max = m8Cap(r, k), map = m8Map(r, k), byCell = new Map(Object.entries(map).map(([n, s]) => [s, Number(n)]));
     const blocks = new Set(m8Blocks(r, k)), last = Math.max(0, ...blocks);
     const shownB = (b) => m8ShowAll || blocks.has(b) || b === last + 1 || (!last && b === 1);
     // Groupes de canaux MADI : par port, les canaux utiles (patchés, venant de la machine reliée ou déjà routés), ou tous
@@ -5224,7 +5231,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       for (let i = 1; i <= portN(p, k, r); i++) { const s = `${j + 1}:${i}`, nm = m8Name(r, k, j + 1, i, occ); if (m8AllMadi || nm || byCell.has(s)) items.push({ s, t: `${i}`, nm: nm ? nm.txt : "" }); }
       return { key, t: p.nom, sub: m8LinkLabel(r, j, k), items, fold: m8Fold.has(key) };
     });
-    const bus = []; for (let b = 1; b <= max / 8; b++) { if (!shownB(b)) continue; const items = []; for (let n = (b - 1) * 8 + 1; n <= b * 8; n++) { const a = map[n] ? m8Cell(map[n]) : null, nm = a ? m8Name(r, k, a.c, a.i, occ) : null; items.push({ n, t: `${n}`, nm: nm ? nm.txt : "" }); } bus.push({ key: `${r.id}:${k}:b${b}`, t: m8Blk(b), items, fold: false }); }
+    const bus = []; for (let b = 1; b <= Math.ceil(max / 8); b++) { if (!shownB(b)) continue; const items = []; for (let n = (b - 1) * 8 + 1; n <= Math.min(b * 8, max); n++) { const a = map[n] ? m8Cell(map[n]) : null, nm = a ? m8Name(r, k, a.c, a.i, occ) : null; items.push({ n, t: `${n}`, nm: nm ? nm.txt : "" }); } bus.push({ key: `${r.id}:${k}:b${b}`, t: m8Blk(b), items, fold: false }); }
     const cols = k === "in" ? madi : bus, rows = k === "in" ? bus : madi;
     const cell = (row, col) => { const n = k === "in" ? row.n : col.n, s = k === "in" ? col.s : row.s, on = map[n] === s, other = !on && byCell.has(s);
       const lab = `Réseau ${n} ${k === "in" ? "←" : "→"} ${esc((r.ports[m8Cell(s).c - 1] || {}).nom || "")} · ${m8Cell(s).i}`;
@@ -5247,7 +5254,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       return `<tr data-m8pi="${j}"><td class="n m8pn">${esc(p.nom)}</td><td>${fmt}</td><td class="m8l">${m8LinkOpts(r, j, "in")}</td><td class="tot">${cnt("in")}</td><td class="m8l">${m8LinkOpts(r, j, "out")}</td><td class="tot">${cnt("out")}</td></tr>`;
     }).join("");
     const iss = m8Issues(r, occ);
-    return `<details class="grid-side rackd m8d" data-m8r="${r.id}"${closedRacks.has("m8:" + r.id) ? "" : " open"}><summary><h2>${devImg({ kind: "rack", id: r.id }, 84, 30, undefined, undefined, true)}${esc(rackTitle(r))} <span class="meta">mode DiGiCo · ${f} kHz · bus ${max} in / ${max} out${L ? (loops().length > 1 ? " · " + esc(L.nom) : "") : " · hors loop"}</span></h2></summary>
+    return `<details class="grid-side rackd m8d" data-m8r="${r.id}"${closedRacks.has("m8:" + r.id) ? "" : " open"}><summary><h2>${devImg({ kind: "rack", id: r.id }, 84, 30, undefined, undefined, true)}${esc(rackTitle(r))} <span class="meta">mode DiGiCo · ${f} kHz · ${m8BusTxt(r)}${L ? (loops().length > 1 ? " · " + esc(L.nom) : "") : " · hors loop"}</span></h2></summary>
       <div class="m8body">
       <div class="panel m8p"><div class="m8ph"><h3>Ports MADI</h3><span class="hint">Dis de quelle machine viennent les sources de chaque port et vers quelle machine partent ses sorties : si c'est un appareil de Racks et I/O, ses noms apparaissent ici tout seuls. ${f === 96 ? "À 96 kHz un port MADI porte 32 canaux (28 en MADI 56)." : "À 48 kHz un port MADI porte 64 canaux (56 en MADI 56)."}</span></div>
         <div class="tbl"><table class="m8ports"><thead><tr><th>Port</th><th>Format</th><th>Les sources viennent de</th><th>Utilisés</th><th>Les sorties vont vers</th><th>Utilisées</th></tr></thead><tbody>${ports}</tbody></table></div>
@@ -5286,6 +5293,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const ctx = (t) => { const d = t.closest("[data-m8r]"), r = d && rackById(d.dataset.m8r), pk = t.closest("[data-m8k]"); return { r, k: (t.dataset.m8kk || (pk && pk.dataset.m8k)) || "in", tr: t.closest("tr[data-m8n]"), pr: t.closest("tr[data-m8pi]") }; };
     el.addEventListener("change", (e) => {
       const t = e.target, { r, k, tr, pr } = ctx(t); if (!r) return;
+      if (t.dataset.m8decl !== undefined) { const v = Math.floor(Number(t.value)), st = (r.m8 = r.m8 || {}), N = (st.n = { ...(st.n || {}) }); if (v > 0) N[k] = Math.min(v, m8Max(r)); else delete N[k]; commit(true); return; }
       if (pr) {
         const pi = Number(pr.dataset.m8pi), p = r.ports[pi];
         if (t.dataset.m8link) {
@@ -5339,7 +5347,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       if (b.dataset.m8act === "clear") { if (!m8Routed(r, k).length) return; r.m8 = { ...(r.m8 || {}), [k]: {} }; commit(true); notice(`Bus ${k === "in" ? "d'entrées" : "de sorties"} de ${esc(rackTitle(r))} vidé. Annuler (Cmd/Ctrl+Z) revient en arrière.`); return; }
       if (b.dataset.m8act === "compact") {
         const res = m8Compact(r, k, m8NewBlk);
-        if (res.err) { notice(`Impossible de compacter : ${res.err} canaux MADI utiles pour un bus de ${m8Max(r)} canaux à ${is96(r) ? 96 : 48} kHz. Libère des canaux sur les ports d'abord.`, true); return; }
+        if (res.err) { notice(`Impossible de compacter : ${res.err} canaux MADI utiles pour ${m8Decl(r, k) ? `les ${m8Decl(r, k)} canaux déclarés sur l'Optocore` : `un bus de ${m8Max(r)} canaux à ${is96(r) ? 96 : 48} kHz`}. Libère des canaux sur les ports d'abord.`, true); return; }
         const B = m8Blocks(r, k);
         log(`Patch M8 ${rackTitle(r)} : ${what} compactées sur ${res.n} canaux réseau (blocs ${B.map(m8Blk).join(", ") || "aucun"})`);
         commit(true);
@@ -5358,7 +5366,8 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   const M8_HEAD = { in: ["Réseau", "Bloc", "Port MADI", "Canal MADI", "Source", "Vient de"], out: ["Réseau", "Bloc", "Port MADI", "Canal MADI", "Sortie", "Va vers"] };
   const m8PortRows = (r) => (r.ports || []).map((p, j) => [p.nom, p.card === "M8_MADI56" ? "MADI 56" : p.card === "M8_MADI" ? "MADI 64" : "manuel", m8LinkLabel(r, j, "in"), portN(p, "in", r), m8LinkLabel(r, j, "out"), portN(p, "out", r)]);
   const M8_PHEAD = ["Port", "Format", "Les sources viennent de", "Canaux in", "Les sorties vont vers", "Canaux out"];
-  const m8Sub = (r) => `mode DiGiCo · ${is96(r) ? 96 : 48} kHz · bus ${m8Max(r)} in / ${m8Max(r)} out`;
+  const m8BusTxt = (r) => (m8Decl(r, "in") || m8Decl(r, "out") ? `${m8Cap(r, "in")} in / ${m8Cap(r, "out")} out sur l'Optocore (bus ${m8Max(r)})` : `bus ${m8Max(r)} in / ${m8Max(r)} out`);
+  const m8Sub = (r) => `mode DiGiCo · ${is96(r) ? 96 : 48} kHz · ${m8BusTxt(r)}`;
   const m8BlkTxt = (r, k) => { const B = m8Blocks(r, k); return B.length ? `${B.map(m8Blk).join(", ")} (${B.length * 8} canaux)` : "aucun"; };
   function m8Print() {
     const list = m8Racks().filter((r) => m8Any(r) || (r.ports || []).some((p, j) => m8LinkLabel(r, j, "in") || m8LinkLabel(r, j, "out"))); if (!list.length) return "";
