@@ -5064,11 +5064,41 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   // MADI locaux des consoles : lien { r: "c:<console>", p: "MADI 1" } (pas d'appareil de Racks et I/O, donc pas de noms qui remontent)
   const m8ConsLink = (r, j, k) => { const ln = m8Map(r, M8_K[k].src)[j]; return ln && /^c:/.test(String(ln.r || "")) ? ln : null; };
   const m8ConsName = (c) => { const m = consModelOf(c); return (c === "ALL" ? "Console" : "Console " + consLabel(c)) + (m ? ` (${m})` : ""); };
-  // Ports MADI locaux proposés : MADI 1 et 2 (toutes les consoles DiGiCo SD / Quantum en ont au moins deux), plus ceux nommés dans Local console
-  function m8ConsPorts(c) {
-    const P = ["MADI 1", "MADI 2"], g = "c:" + c;
-    try { (((state.locaux || {}).rows) || []).filter((x) => x.g === g).forEach((x) => [x.port, x.nom].forEach((v) => { const t = String(v || "").trim(); if (/madi/i.test(t) && !P.some((p) => p.toLowerCase() === t.toLowerCase())) P.push(t); })); } catch (e) { /* ignore */ }
-    return P;
+  // Ports MADI de chaque modèle de console, d'après les fiches des fabricants (vérifiées le 29/11/2026).
+  // [motif du modèle, ports locaux (f96 = true à 96 kHz), cartes MADI en option]
+  const M8_N = (pre, n) => Array.from({ length: n }, (_, i) => `${pre} ${i + 1}`);
+  const M8_C = (names, lab) => names.map((n) => [n, lab]);
+  const M8_CONS_MADI = [
+    [/quantum\s*-?\s*7|sd\s*-?\s*7\s*quantum|\bq\s*-?\s*7\b/i, (f) => M8_N("MADI", f ? 4 : 8), M8_C(M8_N("DMI", 2), "carte DMI-MADI")],
+    [/quantum\s*-?\s*852|\bq\s*-?\s*852\b/i, (f) => M8_N("MADI", f ? 4 : 8), M8_C(M8_N("DMI", 2), "carte DMI-MADI")],
+    [/quantum\s*-?\s*5(?!\d)|\bq\s*-?\s*5(?!\d)/i, (f) => M8_N("MADI", f ? 4 : 8), M8_C(M8_N("DMI", 2), "carte DMI-MADI")],
+    [/(quantum|\bq)\s*-?\s*3(38|26)\b/i, (f) => M8_N("MADI", f ? 3 : 6), M8_C(M8_N("DMI", 2), "carte DMI-MADI")],
+    [/(quantum|\bq)\s*-?\s*225\b/i, (f) => M8_N("MADI", f ? 2 : 4), M8_C(M8_N("DMI", 2), "carte DMI-MADI")],
+    [/\bsd\s*-?\s*7(?!\d)/i, () => M8_N("MADI", 4), []],
+    [/\bsd\s*-?\s*12(?!\d)/i, () => M8_N("MADI", 2), M8_C(M8_N("DMI", 2), "carte DMI-MADI")],
+    [/\bsd\s*-?\s*10(?!\d)|\bsd\s*ten\b/i, () => M8_N("MADI", 2), []],
+    [/\bsd\s*-?\s*5(?!\d)/i, () => M8_N("MADI", 4), []],
+    [/\bl\s*-?\s*350/i, () => [...M8_N("MADI coax", 6), ...M8_N("MADI fibre", 2)], M8_C(["MADI fibre FX"], "option")],
+    [/\bl\s*-?\s*550/i, () => [...M8_N("MADI coax", 12), ...M8_N("MADI fibre", 4)], M8_C(["MADI fibre FX"], "option")],
+    [/\bl\s*-?\s*650/i, () => [...M8_N("MADI coax", 12), ...M8_N("MADI fibre", 2)], M8_C(["MADI fibre FX"], "option")],
+    [/\bs\s*-?\s*6\s*l|\be\s*-?\s*6\s*l/i, () => [], M8_C(M8_N("Slot", 4), "carte MADI-192")],
+    [/dlive|avantis/i, () => [], M8_C(["Slot I/O"], "carte superMADI")],
+    [/\bsq\s*-?\s*[567]\b/i, () => [], M8_C(["Slot I/O"], "carte SQ-MADI")],
+    [/rivage\s*pm\s*-?\s*7|\bpm\s*-?\s*7\b/i, () => [], M8_C(M8_N("HY", 3), "carte HY128-MD")],
+    [/rivage|\bpm\s*-?\s*(10|5|3)\b/i, () => [], M8_C(M8_N("HY", 4), "carte HY128-MD")],
+    [/\bcl\s*-?\s*[135]\b/i, () => [], M8_C(M8_N("MY", 3), "carte MY16-MD64")],
+    [/\bql\s*-?\s*[15]\b/i, () => [], M8_C(M8_N("MY", 2), "carte MY16-MD64")],
+    [/\bm\s*-?\s*32/i, () => [], M8_C(["Slot"], "carte DN32-MADI, 32 canaux")],
+    [/\bx\s*-?\s*32/i, () => [], M8_C(["Slot"], "carte X-MADI, 32 canaux")],
+    [/hd\s*-?\s*96|heritage/i, () => [], M8_C(M8_N("Slot", 2), "module CM-1 MADI")],
+  ];
+  // Ports MADI proposés pour une console : ceux de son modèle (locaux et cartes), plus ceux nommés dans Local console.
+  // Sans modèle connu, rien d'inventé : seulement les lignes de Local console.
+  function m8ConsPorts(c, f96) {
+    const m = consModelOf(c), e = m && M8_CONS_MADI.find(([re]) => re.test(m)), P = [];
+    if (e) { e[1](!!f96).forEach((p) => P.push([p, "local"])); e[2].forEach((x) => P.push(x)); }
+    try { (((state.locaux || {}).rows) || []).filter((x) => x.g === "c:" + c).forEach((x) => [x.port, x.nom].forEach((v) => { const t = String(v || "").trim(); if (/madi/i.test(t) && !P.some(([p]) => p.toLowerCase() === t.toLowerCase())) P.push([t, "Local console"]); })); } catch (e2) { /* ignore */ }
+    return { known: !!e, model: m, ports: P };
   }
   const m8LinkLabel = (r, j, k) => { const C = m8ConsLink(r, j, k); if (C) return `${m8ConsName(C.r.slice(2))} · ${C.p || "MADI"}`; const L = m8Link(r, j, k); if (L) return rackTitle(L.R) + (L.R.ports && L.p != null && L.R.ports[L.p] ? " · " + L.R.ports[L.p].nom : ""); return m8Txt(r, j, k); };
   // Ce qui passe sur un canal MADI du M8 : la source (ou sortie) patchée sur la case, sinon celle de la machine reliée à ce port
@@ -5118,10 +5148,12 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const L = m8Link(r, j, k), C = m8ConsLink(r, j, k), txt = m8Map(r, M8_K[k].txt)[j], cur = C ? `${C.r}|${C.p || ""}` : L ? `${L.R.id}|${L.p == null ? "" : L.p}` : txt != null ? "__txt" : "";
     const o = [["", "—"]];
     state.racks.forEach((R) => { if (R === r) return; if (R.ports && R.ports.length) R.ports.forEach((q, j) => { if (q.card !== "OPTO") o.push([`${R.id}|${j}`, `${rackTitle(R)} · ${q.nom}`]); }); else o.push([`${R.id}|`, rackTitle(R)]); });
-    const ks = consoleKeys(); (ks.length ? ks : ["ALL"]).forEach((c) => m8ConsPorts(c).forEach((p) => o.push([`c:${c}|${p}`, `${m8ConsName(c)} · ${p} (local)`])));
+    const ks = consoleKeys(), hint = [];
+    (ks.length ? ks : ["ALL"]).forEach((c) => { const C = m8ConsPorts(c, is96(r)); C.ports.forEach(([p, w]) => o.push([`c:${c}|${p}`, `${m8ConsName(c)} · ${p} (${w})`])); if (!C.known) hint.push(c); });
+    hint.forEach((c) => o.push([`__nomodel:${c}`, `${m8ConsName(c)} : ${consModelOf(c) ? "ports MADI de ce modèle pas encore connus" : "choisir le modèle dans Réglages racks pour voir ses ports MADI"}`, 1]));
     if (cur.startsWith("c:") && !o.some(([v]) => v === cur)) o.push([cur, m8LinkLabel(r, j, k)]);
     o.push(["__txt", "Autre machine (nom libre)…"]);
-    return `<select data-m8link="${k}" aria-label="${k === "in" ? "Machine d'où viennent les sources de ce port" : "Machine vers laquelle partent les sorties de ce port"}">${o.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>${cur === "__txt" ? `<input type="text" data-m8txt="${k}" value="${esc(txt || "")}" placeholder="ex. Console FOH, Reaper…" aria-label="Nom de la machine" autocomplete="off" data-suggest="dlBqSyn">` : ""}`;
+    return `<select data-m8link="${k}" aria-label="${k === "in" ? "Machine d'où viennent les sources de ce port" : "Machine vers laquelle partent les sorties de ce port"}">${o.map(([v, t, dis]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}${dis ? " disabled" : ""}>${esc(t)}</option>`).join("")}</select>${cur === "__txt" ? `<input type="text" data-m8txt="${k}" value="${esc(txt || "")}" placeholder="ex. Console FOH, Reaper…" aria-label="Nom de la machine" autocomplete="off" data-suggest="dlBqSyn">` : ""}`;
   }
   function m8Table(r, k, occ) {
     const max = m8Max(r), map = m8Map(r, k), taken = new Map(Object.entries(map).map(([n, s]) => [s, Number(n)]));
