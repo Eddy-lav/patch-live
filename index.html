@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "28411feb10";</script>
+<script>window.PL_VER = "35de7b3598";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -700,11 +700,46 @@ table.m8ports td.tot { font-family: var(--font-mono); color: var(--muted); }
 .m8iss { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .m8iss li { padding: 6px 10px; border-left: 3px solid var(--warn); background: var(--surface); border-radius: var(--r-sm); font-size: var(--fs-sm); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .m8iss li.danger { border-left-color: var(--danger); }
+/* Grille de routage (façon Dante Controller) : émetteurs en colonnes, récepteurs en lignes, en-têtes collants */
+.seg { display: inline-flex; }
+.seg button { border: 1px solid var(--line); background: var(--surface); color: var(--muted); padding: 4px 12px; font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; margin-left: -1px; }
+.seg button:first-child { border-radius: var(--r-sm) 0 0 var(--r-sm); margin-left: 0; }
+.seg button:last-child { border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.m8cols.grille { grid-template-columns: 1fr; }
+.m8grid { overflow: auto; max-height: 75vh; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+table.m8g { border-collapse: separate; border-spacing: 0; font-size: var(--fs-xs); width: max-content; }
+table.m8g th, table.m8g td { padding: 0; border-right: 1px solid color-mix(in srgb, var(--line) 55%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+table.m8g thead th { position: sticky; background: var(--surface-2); z-index: 2; }
+table.m8g thead tr:first-child th { top: 0; }
+table.m8g thead tr:nth-child(2) th { top: 38px; }
+table.m8g th.corner { left: 0; z-index: 4; min-width: 150px; padding: 4px 8px; color: var(--muted); font-weight: 600; text-align: left; vertical-align: bottom; }
+table.m8g th.gg { height: 38px; padding: 2px 6px; text-align: left; white-space: nowrap; font-family: var(--font-head); font-size: var(--fs-sm); border-left: 2px solid var(--muted); }
+table.m8g th.gg small { display: block; font-weight: 400; color: var(--muted); font-family: var(--font); font-size: var(--fs-xs); }
+table.m8g th.gc { height: 118px; vertical-align: bottom; width: 26px; min-width: 26px; max-width: 26px; }
+table.m8g th.gc span { writing-mode: vertical-rl; transform: rotate(180deg); display: block; max-height: 112px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 4px 0; margin: 0 auto; font-family: var(--font-mono); font-weight: 600; }
+table.m8g th.gc span i { font-style: normal; font-family: var(--font); font-weight: 500; color: var(--ink); }
+table.m8g th.gx span { color: var(--muted); font-weight: 400; }
+table.m8g .gs { border-left: 2px solid var(--muted); }
+table.m8g tbody th.gr { position: sticky; left: 0; z-index: 1; background: var(--surface); text-align: left; padding: 0 8px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+table.m8g tbody th.gr b { display: inline-block; min-width: 2.4em; font-family: var(--font-mono); background: var(--strip); padding: 0 4px; margin-left: -8px; margin-right: 4px; }
+table.m8g tr.ggr th.gr { background: var(--surface-2); font-family: var(--font-head); font-size: var(--fs-sm); padding: 3px 8px; border-top: 2px solid var(--muted); color: var(--muted); }
+table.m8g tr.ggr th.gr small { font-family: var(--font); font-weight: 400; }
+table.m8g td.g { width: 26px; height: 24px; text-align: center; }
+table.m8g td.g button { display: block; width: 100%; height: 24px; border: 0; background: transparent; cursor: pointer; padding: 0; }
+table.m8g td.g button:hover, table.m8g td.g button:focus-visible { background: var(--rowhover); outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+table.m8g td.g.on button::after { content: ""; display: block; width: 14px; height: 14px; margin: 0 auto; border-radius: 3px; background: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent); }
+table.m8g td.g.busy span { display: block; height: 24px; cursor: not-allowed; }
+table.m8g tbody tr:hover th.gr, table.m8g tbody tr:hover td.g { background-color: var(--rowhover); }
+table.m8g tbody tr:hover td.g.on button::after { background: var(--accent); }
+.gfold { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
 .m8go { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; grid-column: 1 / -1; }
 @media (max-width: 760px) {
   .m8cols { grid-template-columns: 1fr; }
   table.m8t td.m8from { display: none; }
   table.m8t th:nth-child(6) { display: none; }
+  table.m8g th.corner { min-width: 96px; }
+  table.m8g tbody th.gr { max-width: 130px; }
 }
 .spxph { display: flex; gap: 8px 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
 .spxph h3 { margin: 0; font-size: var(--fs-base); }
@@ -2221,7 +2256,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
 </section>
 
 <section id="v-m8" hidden>
-  <div class="toolbar"><label class="inl" title="Décoché : seulement les blocs utilisés et le suivant"><input id="m8All" type="checkbox"> Afficher tout le bus</label><label class="inl" title="Compacter fait commencer chaque port MADI sur un nouveau bloc de 8 (plus lisible dans la console) ; décoché, tout est serré"><input id="m8NewBlk" type="checkbox" checked> Compacter : un bloc neuf par port</label><span class="hint">Le routage du M8, canal par canal : chaque canal du bus Optocore (vu par la console) prend un canal d'un des 4 ports MADI, n'importe lequel. Seuls les canaux MADI libres sont proposés. La console DiGiCo déclare le bus par blocs de 8 : « Compacter » range les canaux utiles à la suite pour en déclarer le moins possible. Les sources se patchent sur les canaux MADI comme ailleurs (master, Racks et I/O), ou viennent de la machine reliée au port.</span></div>
+  <div class="toolbar"><div class="seg" role="group" aria-label="Affichage du routage"><button type="button" data-m8view="liste" title="Une ligne par canal du bus">Liste</button><button type="button" data-m8view="grille" title="Grille de routage, comme Optocore Control ou Dante Controller : un clic à la croisée pour router">Grille</button></div><label class="inl" title="Décoché : seulement les blocs utilisés et le suivant"><input id="m8All" type="checkbox"> Afficher tout le bus</label><label class="inl" id="m8AllMadiL" title="Décoché : la grille ne montre que les canaux MADI utiles (patchés, venant de la machine reliée ou déjà routés)"><input id="m8AllMadi" type="checkbox"> Tous les canaux MADI</label><label class="inl" title="Compacter fait commencer chaque port MADI sur un nouveau bloc de 8 (plus lisible dans la console) ; décoché, tout est serré"><input id="m8NewBlk" type="checkbox" checked> Compacter : un bloc neuf par port</label><span class="hint">Le routage du M8, canal par canal : chaque canal du bus Optocore (vu par la console) prend un canal d'un des 4 ports MADI, n'importe lequel. Seuls les canaux MADI libres sont proposés. La console DiGiCo déclare le bus par blocs de 8 : « Compacter » range les canaux utiles à la suite pour en déclarer le moins possible. Les sources se patchent sur les canaux MADI comme ailleurs (master, Racks et I/O), ou viennent de la machine reliée au port.</span></div>
   <div id="m8Out"></div>
 </section>
 
@@ -5115,7 +5150,37 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const B = m8Blocks(r, k), used = m8Routed(r, k).filter(([n]) => n <= max).length;
     const head = k === "in" ? "Entrées · MADI → bus → console" : "Sorties · console → bus → MADI";
     return `<div class="panel m8p" data-m8k="${k}"><div class="m8ph"><h3>${head}</h3><span class="m8sum"><b>${used}</b> / ${max} canaux routés · ${B.length ? `blocs à déclarer dans la console : <b>${B.map(m8Blk).join(", ")}</b> (${B.length * 8} canaux)` : "aucun bloc à déclarer"}</span><span class="sp"></span><button class="btn small" type="button" data-m8act="compact" title="Range les canaux MADI utiles à la suite sur le bus, port par port, pour déclarer le moins de blocs de 8 possible">Compacter</button><button class="btn small" type="button" data-m8act="clear" title="Libère tout le bus ${k === "in" ? "d'entrées" : "de sorties"} (Cmd/Ctrl+Z pour revenir)">Vider</button></div>
-      <div class="tbl"><table class="m8t"><thead><tr><th title="Bloc de 8 déclaré dans la console">Bloc</th><th title="Canal du bus Optocore, vu par la console">Réseau</th><th>Port MADI</th><th>Canal MADI</th><th>${k === "in" ? "Source" : "Sortie"}</th><th>${k === "in" ? "Vient de" : "Va vers"}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+      ${m8View === "grille" ? m8Grid(r, k, occ) : `<div class="tbl"><table class="m8t"><thead><tr><th title="Bloc de 8 déclaré dans la console">Bloc</th><th title="Canal du bus Optocore, vu par la console">Réseau</th><th>Port MADI</th><th>Canal MADI</th><th>${k === "in" ? "Source" : "Sortie"}</th><th>${k === "in" ? "Vient de" : "Va vers"}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`}</div>`;
+  }
+  // Vue en grille, façon Optocore Control ou Dante Controller : les émetteurs en colonnes, les récepteurs en lignes, un clic pour router.
+  // Entrées : canaux MADI (émetteurs) → canaux du bus (récepteurs). Sorties : canaux du bus (émetteurs) → canaux MADI.
+  let m8View = "liste", m8AllMadi = false;
+  try { m8View = localStorage.getItem("patch-live-m8view") === "grille" ? "grille" : "liste"; m8AllMadi = localStorage.getItem("patch-live-m8allmadi") === "1"; } catch (e) { /* ignore */ }
+  const m8Fold = new Set((() => { try { return JSON.parse(localStorage.getItem("patch-live-m8fold") || "[]"); } catch (e) { return []; } })());
+  function m8Grid(r, k, occ) {
+    const max = m8Max(r), map = m8Map(r, k), byCell = new Map(Object.entries(map).map(([n, s]) => [s, Number(n)]));
+    const blocks = new Set(m8Blocks(r, k)), last = Math.max(0, ...blocks);
+    const shownB = (b) => m8ShowAll || blocks.has(b) || b === last + 1 || (!last && b === 1);
+    // Groupes de canaux MADI : par port, les canaux utiles (patchés, venant de la machine reliée ou déjà routés), ou tous
+    const madi = (r.ports || []).map((p, j) => {
+      const key = `${r.id}:${k}:${j + 1}`, items = [];
+      for (let i = 1; i <= portN(p, k, r); i++) { const s = `${j + 1}:${i}`, nm = m8Name(r, k, j + 1, i, occ); if (m8AllMadi || nm || byCell.has(s)) items.push({ s, t: `${i}`, nm: nm ? nm.txt : "" }); }
+      return { key, t: p.nom, sub: m8LinkLabel(r, j, k), items, fold: m8Fold.has(key) };
+    });
+    const bus = []; for (let b = 1; b <= max / 8; b++) { if (!shownB(b)) continue; const items = []; for (let n = (b - 1) * 8 + 1; n <= b * 8; n++) { const a = map[n] ? m8Cell(map[n]) : null, nm = a ? m8Name(r, k, a.c, a.i, occ) : null; items.push({ n, t: `${n}`, nm: nm ? nm.txt : "" }); } bus.push({ key: `${r.id}:${k}:b${b}`, t: m8Blk(b), items, fold: false }); }
+    const cols = k === "in" ? madi : bus, rows = k === "in" ? bus : madi;
+    const cell = (row, col) => { const n = k === "in" ? row.n : col.n, s = k === "in" ? col.s : row.s, on = map[n] === s, other = !on && byCell.has(s);
+      const lab = `Réseau ${n} ${k === "in" ? "←" : "→"} ${esc((r.ports[m8Cell(s).c - 1] || {}).nom || "")} · ${m8Cell(s).i}`;
+      return `<td class="g${on ? " on" : ""}${other ? " busy" : ""}">${other ? `<span title="${lab} : ce canal MADI est déjà routé sur le canal réseau ${byCell.get(s)}"></span>` : `<button type="button" data-m8g="${n}|${s}" aria-pressed="${on}" title="${lab}${on ? " (clic : couper)" : ""}" aria-label="${lab}"></button>`}</td>`; };
+    const colsOpen = cols.map((g) => (g.fold || !g.items.length ? [] : g.items));
+    const hd1 = cols.map((g, gi) => `<th class="gg" colspan="${colsOpen[gi].length || 1}">${k === "in" ? `<button type="button" class="gfold" data-m8fold="${g.key}" aria-expanded="${!g.fold}" title="${g.fold ? "Déplier" : "Replier"} ${esc(g.t)}">${g.fold ? "▸" : "▾"} ${esc(g.t)}</button>${g.sub ? `<small>${esc(g.sub)}</small>` : ""}` : esc(g.t)}</th>`).join("");
+    const hd2 = cols.map((g, gi) => (colsOpen[gi].length ? colsOpen[gi].map((c, ci) => `<th class="gc${ci === 0 ? " gs" : ""}" title="${esc(c.nm || "")}"><span>${esc(c.t)}${c.nm ? ` <i>${esc(c.nm)}</i>` : ""}</span></th>`).join("") : `<th class="gc gs gx"><span>${g.fold ? `${g.items.filter((c) => byCell.has(c.s)).length} routé(s)` : "aucun canal"}</span></th>`)).join("");
+    const body = rows.map((g) => {
+      const head = `<tr class="ggr"><th class="gr" colspan="${1 + colsOpen.reduce((a, c) => a + (c.length || 1), 0)}">${k === "out" ? `<button type="button" class="gfold" data-m8fold="${g.key}" aria-expanded="${!g.fold}">${g.fold ? "▸" : "▾"} ${esc(g.t)}</button>${g.sub ? ` <small>${esc(g.sub)}</small>` : ""}` : `Bloc ${esc(g.t)}`}</th></tr>`;
+      if (g.fold || !g.items.length) return head;
+      return head + g.items.map((row) => `<tr><th class="gr"><b>${esc(row.t)}</b>${row.nm ? ` ${esc(row.nm)}` : ""}</th>${cols.map((cg, gi) => (colsOpen[gi].length ? colsOpen[gi].map((col, ci) => cell(row, col).replace('<td class="g', `<td class="g${ci === 0 ? " gs" : ""}`)).join("") : `<td class="g gs gx"></td>`)).join("")}</tr>`).join("");
+    }).join("");
+    return `<div class="m8grid"><table class="m8g"><thead><tr><th class="corner" rowspan="2">${k === "in" ? "Bus ↓ · MADI →" : "MADI ↓ · Bus →"}</th>${hd1}</tr><tr>${hd2}</tr></thead><tbody>${body}</tbody></table></div>`;
   }
   function m8Html(r) {
     const occ = occupancy(), f = is96(r) ? 96 : 48, max = m8Max(r), L = rackLoop(r);
@@ -5131,12 +5196,13 @@ tr.flash > td { animation: flash 1.6s ease-out; }
         <div class="tbl"><table class="m8ports"><thead><tr><th>Port</th><th>Format</th><th>Les sources viennent de</th><th>Utilisés</th><th>Les sorties vont vers</th><th>Utilisées</th></tr></thead><tbody>${ports}</tbody></table></div>
         <p class="hint m8clk">Horloge : toutes les machines MADI branchées sur le M8 doivent être verrouillées sur la même horloge (word clock ou Optocore) et à ${f} kHz.</p></div>
       ${iss.length ? `<ul class="m8iss">${iss.map(([t, lv, k]) => `<li class="${lv}">${esc(t)}${k ? ` <button class="btn small" type="button" data-m8act="compact" data-m8kk="${k}">Compacter</button>` : ""}</li>`).join("")}</ul>` : ""}
-      <div class="m8cols">${m8Table(r, "in", occ)}${m8Table(r, "out", occ)}</div>
+      <div class="m8cols${m8View === "grille" ? " grille" : ""}">${m8Table(r, "in", occ)}${m8Table(r, "out", occ)}</div>
       </div></details>`;
   }
   function renderM8() {
     const out = $("#m8Out"), list = m8Racks();
-    $("#m8All").checked = m8ShowAll; $("#m8NewBlk").checked = m8NewBlk;
+    $("#m8All").checked = m8ShowAll; $("#m8NewBlk").checked = m8NewBlk; $("#m8AllMadi").checked = m8AllMadi; $("#m8AllMadiL").hidden = m8View !== "grille";
+    document.querySelectorAll("#v-m8 [data-m8view]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.m8view === m8View ? "true" : "false"));
     $("#v-m8 .toolbar").hidden = !list.length;
     if (!list.length) { out.innerHTML = `<div class="empty-state">Aucun Optocore M8 dans ce dossier.<div class="es-go"><button class="btn small primary" type="button" data-go="materiel">Ajouter un M8 dans Réglages racks</button></div></div>`; return; }
     out.innerHTML = list.map(m8Html).join("");
@@ -5144,6 +5210,8 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   const m8Tab = () => { const b = $('nav.tabs button[data-v="m8"]'); if (b && spaceOf(view) === "regie") b.hidden = !m8Racks().length && view !== "m8"; };
   function m8Bind() {
     const el = $("#m8Out");
+    $("#v-m8").addEventListener("click", (e) => { const b = e.target.closest("[data-m8view]"); if (!b) return; m8View = b.dataset.m8view; try { localStorage.setItem("patch-live-m8view", m8View); } catch (err) { /* ignore */ } renderM8(); });
+    $("#m8AllMadi").addEventListener("change", (e) => { m8AllMadi = e.target.checked; try { localStorage.setItem("patch-live-m8allmadi", m8AllMadi ? "1" : "0"); } catch (err) { /* ignore */ } renderM8(); });
     $("#m8All").addEventListener("change", (e) => { m8ShowAll = e.target.checked; try { localStorage.setItem("patch-live-m8all", m8ShowAll ? "1" : "0"); } catch (err) { /* ignore */ } renderM8(); });
     $("#m8NewBlk").addEventListener("change", (e) => { m8NewBlk = e.target.checked; try { localStorage.setItem("patch-live-m8blk", m8NewBlk ? "1" : "0"); } catch (err) { /* ignore */ } });
     el.addEventListener("toggle", (e) => { const d = e.target.closest && e.target.closest("details[data-m8r]"); if (!d || e.target !== d) return; const key = "m8:" + d.dataset.m8r; if (d.open) closedRacks.delete(key); else closedRacks.add(key); try { localStorage.setItem("patch-live-closedRacks", JSON.stringify([...closedRacks])); } catch (err) { /* ignore */ } }, true);
@@ -5184,6 +5252,18 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       if (t.dataset.m8c !== undefined) { const a = m8Cell(map[n]); r.m8[k][n] = `${a.c}:${Number(t.value)}`; commit(true); }
     });
     el.addEventListener("click", (e) => {
+      const fo = e.target.closest("[data-m8fold]");
+      if (fo) { const key = fo.dataset.m8fold; if (m8Fold.has(key)) m8Fold.delete(key); else m8Fold.add(key); try { localStorage.setItem("patch-live-m8fold", JSON.stringify([...m8Fold])); } catch (err) { /* ignore */ } renderM8(); return; }
+      const gb = e.target.closest("[data-m8g]");
+      if (gb) {
+        const { r: gr, k: gk } = ctx(gb); if (!gr) return;
+        const [n, s] = gb.dataset.m8g.split("|"), m = { ...m8Map(gr, gk) };
+        if (Object.entries(m).some(([x, v]) => v === s && x !== n)) return; // canal MADI déjà pris : jamais proposé
+        if (m[n] === s) delete m[n]; else m[n] = s;
+        gr.m8 = { ...(gr.m8 || {}), [gk]: m }; commit(true);
+        const again = document.querySelector(`#m8Out details[data-m8r="${gr.id}"] .m8p[data-m8k="${gk}"] [data-m8g="${n}|${s}"]`); if (again) again.focus({ preventScroll: true });
+        return;
+      }
       const b = e.target.closest("[data-m8x], [data-m8act]"); if (!b) return;
       const { r, k, tr } = ctx(b); if (!r) return;
       if (b.dataset.m8x !== undefined && tr) { const m = { ...m8Map(r, k) }; delete m[tr.dataset.m8n]; r.m8 = { ...(r.m8 || {}), [k]: m }; commit(true); return; }
