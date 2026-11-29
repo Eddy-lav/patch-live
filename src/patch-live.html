@@ -5248,7 +5248,18 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     document.querySelectorAll("#v-m8 [data-m8view]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.m8view === m8View ? "true" : "false"));
     $("#v-m8 .toolbar").hidden = !list.length;
     if (!list.length) { out.innerHTML = `<div class="empty-state">Aucun Optocore M8 dans ce dossier.<div class="es-go"><button class="btn small primary" type="button" data-go="materiel">Ajouter un M8 dans Réglages racks</button></div></div>`; return; }
+    // Garder la place : à chaque patch la page est reconstruite, la grille (qui défile dans son cadre) et la page restent où elles étaient
+    const key = (x) => { const d = x.closest("[data-m8r]"), pk = x.closest("[data-m8k]"); return `${d ? d.dataset.m8r : ""}|${pk ? pk.dataset.m8k : ""}|${x.className}`; };
+    const keep = new Map(), seen = new Map(), sy = window.scrollY, sx = window.scrollX, act = document.activeElement;
+    const nth = (x) => { const k = key(x), n = seen.get(k) || 0; seen.set(k, n + 1); return k + "#" + n; };
+    out.querySelectorAll(".m8grid, .tbl").forEach((x) => { if (x.scrollTop || x.scrollLeft) keep.set(nth(x), [x.scrollTop, x.scrollLeft]); });
+    let foc = null;
+    if (act && out.contains(act)) { const tr = act.closest("tr[data-m8n], tr[data-m8pi]"), d = act.closest("[data-m8r]"), pk = act.closest("[data-m8k]"), at = [...act.attributes].find((y) => /^data-m8/.test(y.name)); if (d && at) foc = `[data-m8r="${d.dataset.m8r}"] ${pk ? `[data-m8k="${pk.dataset.m8k}"] ` : ""}${tr ? (tr.dataset.m8n ? `tr[data-m8n="${tr.dataset.m8n}"] ` : `tr[data-m8pi="${tr.dataset.m8pi}"] `) : ""}[${at.name}${at.value ? `="${CSS.escape(at.value)}"` : ""}]`; }
     out.innerHTML = list.map(m8Html).join("");
+    seen.clear();
+    out.querySelectorAll(".m8grid, .tbl").forEach((x) => { const v = keep.get(nth(x)); if (v) { x.scrollTop = v[0]; x.scrollLeft = v[1]; } });
+    if (foc) { try { const f = out.querySelector(foc); if (f) f.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    if (window.scrollY !== sy || window.scrollX !== sx) window.scrollTo(sx, sy);
   }
   const m8Tab = () => { const b = $('nav.tabs button[data-v="m8"]'); if (b && spaceOf(view) === "regie") b.hidden = !m8Racks().length && view !== "m8"; };
   function m8Bind() {
