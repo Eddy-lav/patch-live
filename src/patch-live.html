@@ -599,7 +599,12 @@ svg, svg text { letter-spacing: normal; word-spacing: normal; }
 .consm { display: flex; flex-direction: column; gap: 6px; }
 .consrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--line, #e5e7eb); }
 .consrow b { min-width: 170px; }
-.consrow input { flex: 0 1 260px; min-width: 160px; }
+.consrow input[type="text"] { flex: 0 1 260px; min-width: 160px; }
+.consmadi { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; flex-basis: 100%; justify-content: flex-start; padding-left: 76px; font-size: var(--fs-sm, 13px); }
+.consrow .consmadi .hint { flex: 0 0 auto; margin: 0; }
+.consrow .consmadi label { flex: 0 0 auto; margin: 0; }
+.consmadi label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+@media (max-width: 760px) { .consmadi { padding-left: 0; } }
 .consrow .hint { margin: 0; flex: 1 1 auto; }
 .tocell { display: flex; gap: 4px; align-items: center; }
 table.master .tocell > select { flex: 1 1 auto; min-width: 130px; width: auto; }
@@ -5061,7 +5066,55 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   // Liens des ports, rangés dans r.m8 par n° de port (0, 1…) pour que la fusion Dropbox les prenne un par un
   const m8Link = (r, j, k) => { const ln = m8Map(r, M8_K[k].src)[j], R = ln && rackById(ln.r); return R && R !== r ? { R, p: ln.p } : null; };
   const m8Txt = (r, j, k) => m8Map(r, M8_K[k].txt)[j] || "";
-  const m8LinkLabel = (r, j, k) => { const L = m8Link(r, j, k); if (L) return rackTitle(L.R) + (L.R.ports && L.p != null && L.R.ports[L.p] ? " · " + L.R.ports[L.p].nom : ""); return m8Txt(r, j, k); };
+  // MADI locaux des consoles : lien { r: "c:<console>", p: "MADI 1" } (pas d'appareil de Racks et I/O, donc pas de noms qui remontent)
+  const m8ConsLink = (r, j, k) => { const ln = m8Map(r, M8_K[k].src)[j]; return ln && /^c:/.test(String(ln.r || "")) ? ln : null; };
+  const m8ConsName = (c) => { const m = consModelOf(c); return (c === "ALL" ? "Console" : "Console " + consLabel(c)) + (m ? ` (${m})` : ""); };
+  // Ports MADI de chaque modèle de console, d'après les fiches des fabricants (vérifiées le 29/11/2026).
+  // [motif du modèle, ports locaux (f96 = true à 96 kHz), cartes MADI en option]
+  const M8_N = (pre, n) => Array.from({ length: n }, (_, i) => `${pre} ${i + 1}`);
+  const M8_C = (names, lab) => names.map((n) => [n, lab]);
+  const M8_CONS_MADI = [
+    [/quantum\s*-?\s*7|sd\s*-?\s*7\s*quantum|\bq\s*-?\s*7\b/i, (f) => M8_N("MADI", f ? 4 : 8), M8_C(M8_N("DMI", 2), "carte DMI-MADI")],
+    [/quantum\s*-?\s*852|\bq\s*-?\s*852\b/i, (f) => M8_N("MADI", f ? 4 : 8), M8_C(M8_N("DMI", 2), "carte DMI-MADI")],
+    [/quantum\s*-?\s*5(?!\d)|\bq\s*-?\s*5(?!\d)/i, (f) => M8_N("MADI", f ? 4 : 8), M8_C(M8_N("DMI", 2), "carte DMI-MADI")],
+    [/(quantum|\bq)\s*-?\s*3(38|26)\b/i, (f) => M8_N("MADI", f ? 3 : 6), M8_C(M8_N("DMI", 2), "carte DMI-MADI")],
+    [/(quantum|\bq)\s*-?\s*225\b/i, (f) => M8_N("MADI", f ? 2 : 4), M8_C(M8_N("DMI", 2), "carte DMI-MADI")],
+    [/\bsd\s*-?\s*7(?!\d)/i, () => M8_N("MADI", 4), []],
+    [/\bsd\s*-?\s*12(?!\d)/i, () => M8_N("MADI", 2), M8_C(M8_N("DMI", 2), "carte DMI-MADI")],
+    [/\bsd\s*-?\s*10(?!\d)|\bsd\s*ten\b/i, () => M8_N("MADI", 2), []],
+    [/\bsd\s*-?\s*5(?!\d)/i, () => M8_N("MADI", 4), []],
+    [/\bl\s*-?\s*350/i, () => [...M8_N("MADI coax", 6), ...M8_N("MADI fibre", 2)], M8_C(["MADI fibre FX"], "option")],
+    [/\bl\s*-?\s*550/i, () => [...M8_N("MADI coax", 12), ...M8_N("MADI fibre", 4)], M8_C(["MADI fibre FX"], "option")],
+    [/\bl\s*-?\s*650/i, () => [...M8_N("MADI coax", 12), ...M8_N("MADI fibre", 2)], M8_C(["MADI fibre FX"], "option")],
+    [/\bs\s*-?\s*6\s*l|\be\s*-?\s*6\s*l/i, () => [], M8_C(M8_N("Slot", 4), "carte MADI-192")],
+    [/dlive|avantis/i, () => [], M8_C(["Slot I/O"], "carte superMADI")],
+    [/\bsq\s*-?\s*[567]\b/i, () => [], M8_C(["Slot I/O"], "carte SQ-MADI")],
+    [/rivage\s*pm\s*-?\s*7|\bpm\s*-?\s*7\b/i, () => [], M8_C(M8_N("HY", 3), "carte HY128-MD")],
+    [/rivage|\bpm\s*-?\s*(10|5|3)\b/i, () => [], M8_C(M8_N("HY", 4), "carte HY128-MD")],
+    [/\bcl\s*-?\s*[135]\b/i, () => [], M8_C(M8_N("MY", 3), "carte MY16-MD64")],
+    [/\bql\s*-?\s*[15]\b/i, () => [], M8_C(M8_N("MY", 2), "carte MY16-MD64")],
+    [/\bm\s*-?\s*32/i, () => [], M8_C(["Slot"], "carte DN32-MADI, 32 canaux")],
+    [/\bx\s*-?\s*32/i, () => [], M8_C(["Slot"], "carte X-MADI, 32 canaux")],
+    [/hd\s*-?\s*96|heritage/i, () => [], M8_C(M8_N("Slot", 2), "module CM-1 MADI")],
+  ];
+  const m8ConsSpec = (m) => (m && M8_CONS_MADI.find(([re]) => re.test(m))) || null;
+  // Cartes MADI déclarées sur une console (Réglages racks › Consoles) : { "DMI 1": true, … }
+  const m8ConsCards = (c) => ((synState().cons || {})[c] || {}).madi || {};
+  // Cases à cocher des emplacements de carte MADI du modèle, sous la ligne de la console
+  function m8ConsCardsHtml(k, S) {
+    const e = m8ConsSpec(((S.cons || {})[k] || {}).model || ""); if (!e || !e[2].length) return "";
+    const on = ((S.cons[k] || {}).madi) || {};
+    return `<span class="consmadi"><span class="hint">Cartes MADI présentes :</span>${e[2].map(([p, lab]) => `<label title="${esc(lab)}"><input type="checkbox" data-cmadi="${esc(k)}" data-slot="${esc(p)}"${on[p] ? " checked" : ""}> ${esc(p)} <span class="hint">(${esc(lab)})</span></label>`).join("")}</span>`;
+  }
+  // Ports MADI proposés pour une console : les ports locaux de son modèle, les cartes déclarées présentes, plus ceux nommés dans Local console.
+  // Sans modèle connu, rien d'inventé : seulement les lignes de Local console.
+  function m8ConsPorts(c, f96) {
+    const m = consModelOf(c), e = m8ConsSpec(m), P = [], on = m8ConsCards(c);
+    if (e) { e[1](!!f96).forEach((p) => P.push([p, "local"])); e[2].forEach((x) => { if (on[x[0]]) P.push(x); }); }
+    try { (((state.locaux || {}).rows) || []).filter((x) => x.g === "c:" + c).forEach((x) => [x.port, x.nom].forEach((v) => { const t = String(v || "").trim(); if (/madi/i.test(t) && !P.some(([p]) => p.toLowerCase() === t.toLowerCase())) P.push([t, "Local console"]); })); } catch (e2) { /* ignore */ }
+    return { known: !!e, model: m, ports: P, cards: e ? e[2].length : 0 };
+  }
+  const m8LinkLabel = (r, j, k) => { const C = m8ConsLink(r, j, k); if (C) return `${m8ConsName(C.r.slice(2))} · ${C.p || "MADI"}`; const L = m8Link(r, j, k); if (L) return rackTitle(L.R) + (L.R.ports && L.p != null && L.R.ports[L.p] ? " · " + L.R.ports[L.p].nom : ""); return m8Txt(r, j, k); };
   // Ce qui passe sur un canal MADI du M8 : la source (ou sortie) patchée sur la case, sinon celle de la machine reliée à ce port
   function m8Name(r, k, c, i, occ) {
     const map = occ[M8_K[k].occ], nm = (x) => (k === "in" ? x.source : x.mix);
@@ -5106,11 +5159,15 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   let m8NewBlk = true;
   try { m8NewBlk = localStorage.getItem("patch-live-m8blk") !== "0"; } catch (e) { /* ignore */ }
   function m8LinkOpts(r, j, k) {
-    const L = m8Link(r, j, k), txt = m8Map(r, M8_K[k].txt)[j], cur = L ? `${L.R.id}|${L.p == null ? "" : L.p}` : txt != null ? "__txt" : "";
+    const L = m8Link(r, j, k), C = m8ConsLink(r, j, k), txt = m8Map(r, M8_K[k].txt)[j], cur = C ? `${C.r}|${C.p || ""}` : L ? `${L.R.id}|${L.p == null ? "" : L.p}` : txt != null ? "__txt" : "";
     const o = [["", "—"]];
     state.racks.forEach((R) => { if (R === r) return; if (R.ports && R.ports.length) R.ports.forEach((q, j) => { if (q.card !== "OPTO") o.push([`${R.id}|${j}`, `${rackTitle(R)} · ${q.nom}`]); }); else o.push([`${R.id}|`, rackTitle(R)]); });
+    const ks = consoleKeys(), hint = [];
+    (ks.length ? ks : ["ALL"]).forEach((c) => { const C = m8ConsPorts(c, is96(r)); C.ports.forEach(([p, w]) => o.push([`c:${c}|${p}`, `${m8ConsName(c)} · ${p} (${w})`])); if (!C.known || (!C.ports.length && C.cards)) hint.push([c, C]); });
+    hint.forEach(([c, C]) => o.push([`__nomodel:${c}`, `${m8ConsName(c)} : ${C.known ? "cocher ses cartes MADI dans Réglages racks › Consoles" : consModelOf(c) ? "ports MADI de ce modèle pas encore connus" : "choisir le modèle dans Réglages racks pour voir ses ports MADI"}`, 1]));
+    if (cur.startsWith("c:") && !o.some(([v]) => v === cur)) o.push([cur, m8LinkLabel(r, j, k)]);
     o.push(["__txt", "Autre machine (nom libre)…"]);
-    return `<select data-m8link="${k}" aria-label="${k === "in" ? "Machine d'où viennent les sources de ce port" : "Machine vers laquelle partent les sorties de ce port"}">${o.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>${cur === "__txt" ? `<input type="text" data-m8txt="${k}" value="${esc(txt || "")}" placeholder="ex. Console FOH, Reaper…" aria-label="Nom de la machine" autocomplete="off" data-suggest="dlBqSyn">` : ""}`;
+    return `<select data-m8link="${k}" aria-label="${k === "in" ? "Machine d'où viennent les sources de ce port" : "Machine vers laquelle partent les sorties de ce port"}">${o.map(([v, t, dis]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}${dis ? " disabled" : ""}>${esc(t)}</option>`).join("")}</select>${cur === "__txt" ? `<input type="text" data-m8txt="${k}" value="${esc(txt || "")}" placeholder="ex. Console FOH, Reaper…" aria-label="Nom de la machine" autocomplete="off" data-suggest="dlBqSyn">` : ""}`;
   }
   function m8Table(r, k, occ) {
     const max = m8Max(r), map = m8Map(r, k), taken = new Map(Object.entries(map).map(([n, s]) => [s, Number(n)]));
@@ -5191,7 +5248,18 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     document.querySelectorAll("#v-m8 [data-m8view]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.m8view === m8View ? "true" : "false"));
     $("#v-m8 .toolbar").hidden = !list.length;
     if (!list.length) { out.innerHTML = `<div class="empty-state">Aucun Optocore M8 dans ce dossier.<div class="es-go"><button class="btn small primary" type="button" data-go="materiel">Ajouter un M8 dans Réglages racks</button></div></div>`; return; }
+    // Garder la place : à chaque patch la page est reconstruite, la grille (qui défile dans son cadre) et la page restent où elles étaient
+    const key = (x) => { const d = x.closest("[data-m8r]"), pk = x.closest("[data-m8k]"); return `${d ? d.dataset.m8r : ""}|${pk ? pk.dataset.m8k : ""}|${x.className}`; };
+    const keep = new Map(), seen = new Map(), sy = window.scrollY, sx = window.scrollX, act = document.activeElement;
+    const nth = (x) => { const k = key(x), n = seen.get(k) || 0; seen.set(k, n + 1); return k + "#" + n; };
+    out.querySelectorAll(".m8grid, .tbl").forEach((x) => { if (x.scrollTop || x.scrollLeft) keep.set(nth(x), [x.scrollTop, x.scrollLeft]); });
+    let foc = null;
+    if (act && out.contains(act)) { const tr = act.closest("tr[data-m8n], tr[data-m8pi]"), d = act.closest("[data-m8r]"), pk = act.closest("[data-m8k]"), at = [...act.attributes].find((y) => /^data-m8/.test(y.name)); if (d && at) foc = `[data-m8r="${d.dataset.m8r}"] ${pk ? `[data-m8k="${pk.dataset.m8k}"] ` : ""}${tr ? (tr.dataset.m8n ? `tr[data-m8n="${tr.dataset.m8n}"] ` : `tr[data-m8pi="${tr.dataset.m8pi}"] `) : ""}[${at.name}${at.value ? `="${CSS.escape(at.value)}"` : ""}]`; }
     out.innerHTML = list.map(m8Html).join("");
+    seen.clear();
+    out.querySelectorAll(".m8grid, .tbl").forEach((x) => { const v = keep.get(nth(x)); if (v) { x.scrollTop = v[0]; x.scrollLeft = v[1]; } });
+    if (foc) { try { const f = out.querySelector(foc); if (f) f.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    if (window.scrollY !== sy || window.scrollX !== sx) window.scrollTo(sx, sy);
   }
   const m8Tab = () => { const b = $('nav.tabs button[data-v="m8"]'); if (b && spaceOf(view) === "regie") b.hidden = !m8Racks().length && view !== "m8"; };
   function m8Bind() {
@@ -5210,7 +5278,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
           const kk = t.dataset.m8link, K = M8_K[kk], st = (r.m8 = r.m8 || {}), S = (st[K.src] = { ...(st[K.src] || {}) }), T = (st[K.txt] = { ...(st[K.txt] || {}) });
           if (t.value === "__txt") { delete S[pi]; T[pi] = T[pi] || ""; commit(true); const i = el.querySelector(`details[data-m8r="${r.id}"] tr[data-m8pi="${pi}"] input[data-m8txt="${kk}"]`); if (i) i.focus(); return; }
           delete T[pi];
-          if (!t.value) delete S[pi]; else { const [rid, pp] = t.value.split("|"); S[pi] = pp === "" ? { r: rid } : { r: rid, p: Number(pp) }; }
+          if (!t.value) delete S[pi]; else { const [rid, pp] = t.value.split("|"); S[pi] = rid.startsWith("c:") ? { r: rid, p: pp } : pp === "" ? { r: rid } : { r: rid, p: Number(pp) }; }
           commit(true); return;
         }
         if (t.dataset.m8txt) { const st = (r.m8 = r.m8 || {}), f = M8_K[t.dataset.m8txt].txt; st[f] = { ...(st[f] || {}), [pi]: t.value.trim() }; commit(true); return; }
@@ -7510,7 +7578,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
           <b>${esc(k === "ALL" ? "Console" : "Console " + consLabel(k))}</b>
           <input type="text" data-cmodel="${esc(k)}" value="${esc((S.cons[k] || {}).model || "")}" placeholder="Modèle (ex. DiGiCo SD7)" data-suggest="dlConsModel" autocomplete="off" aria-label="Modèle de la console">
           <span class="hint">${what}</span>
-          ${k === "ALL" ? "" : `<button class="btn small danger xdel" type="button" data-cdel="${esc(k)}" title="Retirer cette console" aria-label="Retirer la console ${esc(consLabel(k))}">×</button>`}</div>`;
+          ${k === "ALL" ? "" : `<button class="btn small danger xdel" type="button" data-cdel="${esc(k)}" title="Retirer cette console" aria-label="Retirer la console ${esc(consLabel(k))}">×</button>`}${m8ConsCardsHtml(k, S)}</div>`;
       };
       $("#consModels").innerHTML = `<h3 style="margin:18px 0 4px">Consoles</h3>
         <p class="hint" style="margin:0 0 8px">Chaque console a sa colonne de stage rack dans le master. Dans le tableau au-dessus, la colonne « Console » dit à qui est chaque appareil ; « Partagé » sert à toutes les consoles.</p>
@@ -7586,6 +7654,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     if (t.dataset.rphoto !== undefined) { const r = rackById(t.closest("tr[data-rid]").dataset.rid); readPhoto(t.files && t.files[0]).then((d) => { if (d && r) { r.photo = d; commit(true); } else if (!d) notice("Image illisible : choisis une photo JPEG ou PNG.", true); }); return; }
     if (t.id === "consAddName") return;
     if (t.id === "consAddSel") { $("#consAddName").hidden = t.value !== "__autre"; if (t.value === "__autre") $("#consAddName").focus(); return; }
+    if (t.dataset.cmadi !== undefined) { const S = synState(), k = t.dataset.cmadi, c = { ...(S.cons[k] || {}) }; c.madi = { ...(c.madi || {}), [t.dataset.slot]: t.checked }; if (!t.checked) delete c.madi[t.dataset.slot]; S.cons[k] = c; commit(true); return; }
     if (t.dataset.cmodel !== undefined) { const S = synState(), k = t.dataset.cmodel; S.cons[k] = { ...(S.cons[k] || {}), model: t.value.trim() }; commit(true); return; }
     const rr = t.closest("tr[data-rid]"), br = t.closest("tr[data-bid]");
     if (rr) {
@@ -14092,7 +14161,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const k = path[path.length - 1]; if (isObj(k)) return false;
     o[k] = v; return true;
   }
-  const FIELD_FR = { lignes: "Master", sorties: "Sorties", racks: "Racks", boites: "Boîtiers", hf: "HF", rows: "", materiel: "Matériel", dossier: "Dossier", plan: "Plan", items: "", source: "source", musicien: "musicien", micro: "micro", pied: "pied", pad: "pad", p48: "48V", notes: "notes", box: "entrée de boîtier", sr: "entrée de stage rack", nom: "nom", mix: "mix", base: "base", rf: "RF", iem: "codec ears", mic: "codec micro", dest: "destinataire", m8: "patch M8", src: "provenance", dst: "destination", srcTxt: "provenance", dstTxt: "destination", type: "type", version: "version", todos: "To-do", chargement: "Chargement", camions: "", cases: "", rangs: "", txt: "tâche", done: "fait", qui: "qui", pour: "échéance", links: "liens", malles: "Conditionnement", contenu: "contenu", q: "quantité", tags: "tags" };
+  const FIELD_FR = { lignes: "Master", sorties: "Sorties", racks: "Racks", boites: "Boîtiers", hf: "HF", rows: "", materiel: "Matériel", dossier: "Dossier", plan: "Plan", items: "", source: "source", musicien: "musicien", micro: "micro", pied: "pied", pad: "pad", p48: "48V", notes: "notes", box: "entrée de boîtier", sr: "entrée de stage rack", nom: "nom", mix: "mix", base: "base", rf: "RF", iem: "codec ears", mic: "codec micro", dest: "destinataire", m8: "patch M8", madi: "cartes MADI", src: "provenance", dst: "destination", srcTxt: "provenance", dstTxt: "destination", type: "type", version: "version", todos: "To-do", chargement: "Chargement", camions: "", cases: "", rangs: "", txt: "tâche", done: "fait", qui: "qui", pour: "échéance", links: "liens", malles: "Conditionnement", contenu: "contenu", q: "quantité", tags: "tags" };
   const conflictWhere = (c) => c.labels.map((x) => (x in FIELD_FR ? FIELD_FR[x] : x)).filter(Boolean).join(" › ");
   const conflictVal = (v) => (v == null || v === "" ? "vide" : typeof v === "object" ? (v.b ? boxAddr(v) : v.r ? rackAddr(v) : "autre valeur") : v === true ? "oui" : v === false ? "non" : String(v));
   let lastConflicts = [];
