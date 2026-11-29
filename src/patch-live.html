@@ -5061,7 +5061,16 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   // Liens des ports, rangés dans r.m8 par n° de port (0, 1…) pour que la fusion Dropbox les prenne un par un
   const m8Link = (r, j, k) => { const ln = m8Map(r, M8_K[k].src)[j], R = ln && rackById(ln.r); return R && R !== r ? { R, p: ln.p } : null; };
   const m8Txt = (r, j, k) => m8Map(r, M8_K[k].txt)[j] || "";
-  const m8LinkLabel = (r, j, k) => { const L = m8Link(r, j, k); if (L) return rackTitle(L.R) + (L.R.ports && L.p != null && L.R.ports[L.p] ? " · " + L.R.ports[L.p].nom : ""); return m8Txt(r, j, k); };
+  // MADI locaux des consoles : lien { r: "c:<console>", p: "MADI 1" } (pas d'appareil de Racks et I/O, donc pas de noms qui remontent)
+  const m8ConsLink = (r, j, k) => { const ln = m8Map(r, M8_K[k].src)[j]; return ln && /^c:/.test(String(ln.r || "")) ? ln : null; };
+  const m8ConsName = (c) => { const m = consModelOf(c); return (c === "ALL" ? "Console" : "Console " + consLabel(c)) + (m ? ` (${m})` : ""); };
+  // Ports MADI locaux proposés : MADI 1 et 2 (toutes les consoles DiGiCo SD / Quantum en ont au moins deux), plus ceux nommés dans Local console
+  function m8ConsPorts(c) {
+    const P = ["MADI 1", "MADI 2"], g = "c:" + c;
+    try { (((state.locaux || {}).rows) || []).filter((x) => x.g === g).forEach((x) => [x.port, x.nom].forEach((v) => { const t = String(v || "").trim(); if (/madi/i.test(t) && !P.some((p) => p.toLowerCase() === t.toLowerCase())) P.push(t); })); } catch (e) { /* ignore */ }
+    return P;
+  }
+  const m8LinkLabel = (r, j, k) => { const C = m8ConsLink(r, j, k); if (C) return `${m8ConsName(C.r.slice(2))} · ${C.p || "MADI"}`; const L = m8Link(r, j, k); if (L) return rackTitle(L.R) + (L.R.ports && L.p != null && L.R.ports[L.p] ? " · " + L.R.ports[L.p].nom : ""); return m8Txt(r, j, k); };
   // Ce qui passe sur un canal MADI du M8 : la source (ou sortie) patchée sur la case, sinon celle de la machine reliée à ce port
   function m8Name(r, k, c, i, occ) {
     const map = occ[M8_K[k].occ], nm = (x) => (k === "in" ? x.source : x.mix);
@@ -5106,9 +5115,11 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   let m8NewBlk = true;
   try { m8NewBlk = localStorage.getItem("patch-live-m8blk") !== "0"; } catch (e) { /* ignore */ }
   function m8LinkOpts(r, j, k) {
-    const L = m8Link(r, j, k), txt = m8Map(r, M8_K[k].txt)[j], cur = L ? `${L.R.id}|${L.p == null ? "" : L.p}` : txt != null ? "__txt" : "";
+    const L = m8Link(r, j, k), C = m8ConsLink(r, j, k), txt = m8Map(r, M8_K[k].txt)[j], cur = C ? `${C.r}|${C.p || ""}` : L ? `${L.R.id}|${L.p == null ? "" : L.p}` : txt != null ? "__txt" : "";
     const o = [["", "—"]];
     state.racks.forEach((R) => { if (R === r) return; if (R.ports && R.ports.length) R.ports.forEach((q, j) => { if (q.card !== "OPTO") o.push([`${R.id}|${j}`, `${rackTitle(R)} · ${q.nom}`]); }); else o.push([`${R.id}|`, rackTitle(R)]); });
+    const ks = consoleKeys(); (ks.length ? ks : ["ALL"]).forEach((c) => m8ConsPorts(c).forEach((p) => o.push([`c:${c}|${p}`, `${m8ConsName(c)} · ${p} (local)`])));
+    if (cur.startsWith("c:") && !o.some(([v]) => v === cur)) o.push([cur, m8LinkLabel(r, j, k)]);
     o.push(["__txt", "Autre machine (nom libre)…"]);
     return `<select data-m8link="${k}" aria-label="${k === "in" ? "Machine d'où viennent les sources de ce port" : "Machine vers laquelle partent les sorties de ce port"}">${o.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>${cur === "__txt" ? `<input type="text" data-m8txt="${k}" value="${esc(txt || "")}" placeholder="ex. Console FOH, Reaper…" aria-label="Nom de la machine" autocomplete="off" data-suggest="dlBqSyn">` : ""}`;
   }
@@ -5210,7 +5221,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
           const kk = t.dataset.m8link, K = M8_K[kk], st = (r.m8 = r.m8 || {}), S = (st[K.src] = { ...(st[K.src] || {}) }), T = (st[K.txt] = { ...(st[K.txt] || {}) });
           if (t.value === "__txt") { delete S[pi]; T[pi] = T[pi] || ""; commit(true); const i = el.querySelector(`details[data-m8r="${r.id}"] tr[data-m8pi="${pi}"] input[data-m8txt="${kk}"]`); if (i) i.focus(); return; }
           delete T[pi];
-          if (!t.value) delete S[pi]; else { const [rid, pp] = t.value.split("|"); S[pi] = pp === "" ? { r: rid } : { r: rid, p: Number(pp) }; }
+          if (!t.value) delete S[pi]; else { const [rid, pp] = t.value.split("|"); S[pi] = rid.startsWith("c:") ? { r: rid, p: pp } : pp === "" ? { r: rid } : { r: rid, p: Number(pp) }; }
           commit(true); return;
         }
         if (t.dataset.m8txt) { const st = (r.m8 = r.m8 || {}), f = M8_K[t.dataset.m8txt].txt; st[f] = { ...(st[f] || {}), [pi]: t.value.trim() }; commit(true); return; }
