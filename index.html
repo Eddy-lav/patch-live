@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "463c2b134b";</script>
+<script>window.PL_VER = "3947095793";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -986,7 +986,7 @@ details.spxres[open] > summary { margin-bottom: 8px; }
 .hfg td:has(> select[data-hf="base"]) { min-width: 170px; }
 .hfg td:has(> select[data-hf="iem"]), .hfg td:has(> select[data-hf="mic"]) { min-width: 190px; }
 .hfg td:has(> select[data-hf="rf"]) { min-width: 76px; }
-.hfg td:has(> input[data-hf="mix"]), .hfg td:has(> input[data-hf="nom"]) { min-width: 110px; }
+.hfg td:has(> input[data-hf="mix"]), .hfg td:has(> input[data-hf="nom"]), .hfg td:has(> input[data-hf="por"]) { min-width: 110px; }
 .hfg td select { width: 100%; min-width: 0; border: 1px solid transparent; background: transparent; padding: 4px 2px; border-radius: var(--r-sm); font: inherit; color: var(--ink); }
 .hfg td select:hover { border-color: var(--line); }
 .hfg td select:disabled { opacity: 0.45; background: var(--surface-2); cursor: not-allowed; }
@@ -1740,7 +1740,9 @@ table.master td.nopad input { opacity: 0.8; }
   .hfg tr.sel td.n { background: var(--accent); color: var(--accent-ink); }
   #netTbl tr.netbad td.ipc input { border-color: var(--danger); }
   /* Texte un peu plus grand qu'avant dans les tableaux HF : on garde les noms lisibles en entier */
-  .hfg td:has(> input[data-hf="mix"]), .hfg td:has(> input[data-hf="nom"]) { min-width: 130px; }
+  .hfg td:has(> input[data-hf="mix"]), .hfg td:has(> input[data-hf="nom"]), .hfg td:has(> input[data-hf="por"]) { min-width: 130px; }
+  /* Porteur des micros HF : la case elle-même garde la largeur d'un nom, sinon le tableau la serre (« LEAD 1 » coupé) */
+  .hfg td > input[data-hf="por"] { min-width: 8.5em; }
   .hfg td:has(> select[data-hf="iem"]), .hfg td:has(> select[data-hf="mic"]) { min-width: 215px; }
 }
 
