@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "3947095793";</script>
+<script>window.PL_VER = "627d5dfcf9";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -1552,6 +1552,8 @@ input.search, .toolbar input.search, #masterTools input.search {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='8.5' cy='8.5' r='5.5' fill='none' stroke='%23748a93' stroke-width='2'/%3E%3Cpath d='M13 13l4.5 4.5' stroke='%23748a93' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 .toolbar { padding-block: 12px; gap: 8px; }
+/* Synoptique : choix du tracé des câbles, à la taille des petits boutons de la barre */
+.toolbar select.syntrace { font-size: var(--fs-sm); font-weight: 500; padding-block: 3px; min-height: 30px; }
 
 /* Tableaux : une feuille, pas des cartes. Colonnes séparées d'un filet comme dans Excel, N° en bande tea green */
 .table-wrap, .panel, .box, .newbox, .infostats div, .loopsum { border-radius: var(--r); }
@@ -2457,6 +2459,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     <button id="synAddZone" class="btn small" type="button" title="Encadrer une partie du schéma : FOH, Monitor, Stage…">+ Zone</button>
     <button id="synAddClk" class="btn small" type="button" title="Rosendahl Nanoclocks, Nanosyncs HD ou autre générateur de word clock">+ Horloge</button>
     <button id="synAuto" class="btn small" type="button">Disposition auto</button>
+    <select id="synTrace" class="syntrace" aria-label="Tracé des câbles" title="Tracé des câbles"><option value="ortho">Lignes à angle droit</option><option value="courbe">Lignes courbes</option></select>
     <span class="zoom"><button id="synZoomOut" class="btn small" type="button" aria-label="Dézoomer">−</button><span id="synZoomVal" class="mono">100 %</span><button id="synZoomIn" class="btn small" type="button" aria-label="Zoomer">+</button></span>
   </div>
   <div class="plan-wrap">
@@ -9865,7 +9868,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   }
   const synStroke = (proto, extra) => { const P = PROTOS[proto] || PROTOS.Autre; return `stroke="${P.c}" stroke-width="${P.w + (extra || 0)}"${P.d ? ` stroke-dasharray="${P.d}"` : ""} fill="none" stroke-linecap="round"`; };
   // Étiquettes des liaisons : posées au-dessus des appareils, dans un espace libre le long du câble (pas sur un appareil ni sur une autre étiquette)
-  let synLabQ = [];
+  let synLabQ = [], synLabSegs = []; // tronçons des câbles (tracé à angle droit), que les étiquettes évitent de couvrir
   const synLabel = (pts, t, col, lk) => { synLabQ.push({ pts, ls: [t], col: col || "#374151", lk }); return ""; };
   function synLabMarkup(nodes) {
     const ov = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
@@ -9875,11 +9878,12 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       const w = Math.max(...L.ls.map((t, k) => planTextW(t, sz[k], wt[k]))) + 8;
       let best = null;
       const pts = [...L.pts, ...[-16, 16, -32, 32].flatMap((d) => L.pts.slice(0, 5).map(([x, y]) => [x, y + d]))]; // le long du câble, puis un peu au-dessus ou en dessous
-      pts.forEach(([x, y], k) => { const r = { x: x - w / 2, y: y - h / 2, w, h }; let c = k * 0.15; rects.forEach((o) => { c += ov(r, o) / 25; }); placed.forEach((o) => { c += ov(r, o) / 10; }); if (!best || c < best.c) best = { c, r }; });
+      pts.forEach(([x, y], k) => { const r = { x: x - w / 2, y: y - h / 2, w, h }; let c = k * 0.15; rects.forEach((o) => { c += ov(r, o) / 25; }); placed.forEach((o) => { c += ov(r, o) / 10; }); synLabSegs.forEach((o) => { if (o.k !== L.lk || !L.lk) c += ov(r, o) / 8; }); if (!best || c < best.c) best = { c, r }; });
       placed.push(best.r);
       let y = best.r.y; const cx = best.r.x + w / 2;
+      const box = L.tag ? `<rect x="${(best.r.x - 2).toFixed(1)}" y="${(best.r.y - 1).toFixed(1)}" width="${(w + 4).toFixed(1)}" height="${(h + 2).toFixed(1)}" rx="2" fill="#fff" stroke="${L.col}" stroke-width="1.2"/>` : "";
       const txt = L.ls.map((t, k) => { const yy = y + lh[k] / 2; y += lh[k]; return `<text x="${cx.toFixed(1)}" y="${yy.toFixed(1)}" dominant-baseline="central" text-anchor="middle" font-size="${sz[k]}" font-weight="${wt[k]}" fill="${(L.cols || [])[k] || L.col}" stroke="#fff" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${esc(t)}</text>`; }).join("");
-      return `<g${L.lk ? ` class="lnl" data-lk="${L.lk}"` : ""} ${SYN_FONT}>${txt}</g>`;
+      return `<g${L.lk ? ` class="lnl" data-lk="${L.lk}"` : ""} ${SYN_FONT}>${box}${txt}</g>`;
     }).join("");
   }
   // Sens d'une liaison : aller-retour (deux câbles, ou un câble duplex), ou un seul sens (sortie MADI d'un appareil vers l'entrée d'un autre)
@@ -9888,9 +9892,188 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   const synMarkers = () => [...new Set(Object.values(PROTOS).map((P) => P.c))].map((c) => `<marker id="ar${synMk(c)}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`).join("");
   // Qui reçoit sur une liaison : les deux en aller-retour, sinon seulement l'extrémité d'arrivée
   const synRecv = (l, id) => (l.dir === "ab" ? (l.b || {}).n === id : l.dir === "ba" ? (l.a || {}).n === id : (l.a || {}).n === id || (l.b || {}).n === id);
-  function synEdges(nodes, forExport) {
+  // ---------- Tracé industriel (façon synoptique d'usine / P&ID) ----------
+  // Lignes à angle droit qui contournent les appareils, saut de ligne là où deux câbles se croisent sans être reliés,
+  // flèches de sens sur le câble, étiquette encadrée sur la liaison. « Lignes courbes » garde l'ancien tracé.
+  const synTraceGet = () => { try { return localStorage.getItem("patch-live-syntrace") || "ortho"; } catch (e) { return "ortho"; } };
+  const synOrtho = () => synTraceGet() !== "courbe";
+  // Départ d'un câble sans port nommé : milieu du côté qui fait face à l'autre appareil
+  function synSide(n, other) {
+    const [cx, cy] = synCenter(n), [ox, oy] = synCenter(other), dx = ox - cx, dy = oy - cy;
+    if (Math.abs(dx) / n.w >= Math.abs(dy) / n.h) return { x: dx >= 0 ? n.x + n.w : n.x, y: cy, vx: dx >= 0 ? 1 : -1, vy: 0 };
+    return { x: cx, y: dy >= 0 ? n.y + n.h : n.y, vx: 0, vy: dy >= 0 ? 1 : -1 };
+  }
+  // Routage orthogonal : graphe de couloirs entre les boîtes (bords écartés de M, milieux et voies parallèles), puis A* qui
+  // compte la longueur, chaque coude, les croisements et surtout les tronçons déjà pris par un autre câble.
+  const SYN_M = 16, SYN_STUB = 26;
+  function synRouteAll(nodes, reqs) {
+    const obs = nodes.map((n) => ({ x0: n.x - SYN_M, y0: n.y - SYN_M, x1: n.x + n.w + SYN_M, y1: n.y + n.h + SYN_M }));
+    const inside = (x, y) => obs.some((o) => x > o.x0 + 0.5 && x < o.x1 - 0.5 && y > o.y0 + 0.5 && y < o.y1 - 0.5);
+    reqs.forEach((r) => [r.a, r.b].forEach((p) => { p.x = Math.round(p.x * 2) / 2; p.y = Math.round(p.y * 2) / 2; p.sx = p.x + p.vx * SYN_STUB; p.sy = p.y + p.vy * SYN_STUB; }));
+    const lanes = (lo, hi, ends) => {
+      const s = new Set([...lo, ...hi, ...ends].map((v) => Math.round(v * 2) / 2)), base = [...s].sort((a, b) => a - b);
+      for (let i = 0; i + 1 < base.length; i++) { const a = base[i], b = base[i + 1]; if (b - a < 24) continue; const m = Math.round((a + b) / 2); s.add(m); if (b - a > 60) { s.add(m - 12); s.add(m + 12); } if (b - a > 110) { s.add(m - 24); s.add(m + 24); } }
+      const mn = Math.min(...base), mx = Math.max(...base); [mn - 30, mn - 54, mx + 30, mx + 54].forEach((v) => s.add(v));
+      return [...s].sort((a, b) => a - b);
+    };
+    const xs = lanes(obs.map((o) => o.x0), obs.map((o) => o.x1), reqs.flatMap((r) => [r.a.sx, r.b.sx]));
+    const ys = lanes(obs.map((o) => o.y0), obs.map((o) => o.y1), reqs.flatMap((r) => [r.a.sy, r.b.sy]));
+    const NX = xs.length, NY = ys.length, id = (i, j) => j * NX + i, ok = new Uint8Array(NX * NY);
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) ok[id(i, j)] = inside(xs[i], ys[j]) ? 0 : 1;
+    // 0 droite, 1 gauche, 2 bas, 3 haut
+    const DX = [1, -1, 0, 0], DY = [0, 0, 1, -1];
+    const edgeOk = new Map();
+    const step = (p, d) => {
+      const i = p % NX, j = (p - i) / NX, ni = i + DX[d], nj = j + DY[d];
+      if (ni < 0 || nj < 0 || ni >= NX || nj >= NY) return -1;
+      const q = id(ni, nj); if (!ok[q]) return -1;
+      const k = p < q ? p + "," + q : q + "," + p; let v = edgeOk.get(k);
+      if (v === undefined) { v = !inside((xs[i] + xs[ni]) / 2, (ys[j] + ys[nj]) / 2); edgeOk.set(k, v); }
+      return v ? q : -1;
+    };
+    const near = (x, y) => { const i = xs.findIndex((v) => Math.abs(v - x) < 0.6), j = ys.findIndex((v) => Math.abs(v - y) < 0.6); return i < 0 || j < 0 ? -1 : id(i, j); };
+    const usedE = new Map(), usedN = new Map(); // tronçons et nœuds déjà pris (h = horizontal, v = vertical)
+    const dirOf = (vx, vy) => (vx > 0 ? 0 : vx < 0 ? 1 : vy > 0 ? 2 : 3);
+    const out = reqs.map((r) => {
+      const s = near(r.a.sx, r.a.sy), t = near(r.b.sx, r.b.sy), d0 = dirOf(r.a.vx, r.a.vy), dEnd = dirOf(-r.b.vx, -r.b.vy);
+      let path = null;
+      if (s >= 0 && t >= 0 && ok[s] && ok[t]) {
+        const tx = xs[t % NX], ty = ys[(t - (t % NX)) / NX], H = (p) => Math.abs(xs[p % NX] - tx) + Math.abs(ys[(p - (p % NX)) / NX] - ty);
+        const g = new Map(), from = new Map(), heap = [];
+        const push = (k, f) => { heap.push([f, k]); let c = heap.length - 1; while (c) { const pa = (c - 1) >> 1; if (heap[pa][0] <= heap[c][0]) break; [heap[pa], heap[c]] = [heap[c], heap[pa]]; c = pa; } };
+        const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = 2 * c + 1, rr = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (rr < heap.length && heap[rr][0] < heap[m][0]) m = rr; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+        const k0 = s * 4 + d0; g.set(k0, 0); push(k0, H(s));
+        let goal = -1, n = 0;
+        while (heap.length && n++ < 60000) {
+          const [f, k] = pop(), p = k >> 2, d = k & 3, gk = g.get(k);
+          if (f - H(p) > gk + 0.01) continue;
+          if (p === t) { goal = k; break; }
+          for (let nd = 0; nd < 4; nd++) {
+            if (nd === (d ^ 1)) continue;
+            const q = step(p, nd); if (q < 0) continue;
+            const len = Math.abs(xs[q % NX] - xs[p % NX]) + Math.abs(ys[(q - (q % NX)) / NX] - ys[(p - (p % NX)) / NX]);
+            const ek = p < q ? p + "," + q : q + "," + p, ori = nd < 2 ? "h" : "v", un = usedN.get(q) || {};
+            let c = len + (nd !== d ? 34 : 0) + (usedE.get(ek) ? 80 + len * 3 : 0) + (un[ori === "h" ? "v" : "h"] ? 16 : 0) + (un[ori] && !usedE.get(ek) ? 30 : 0);
+            if (q === t && nd !== dEnd) c += 34;
+            const nk = q * 4 + nd, ng = gk + c;
+            if (ng < (g.has(nk) ? g.get(nk) : Infinity)) { g.set(nk, ng); from.set(nk, k); push(nk, ng + H(q)); }
+          }
+        }
+        if (goal >= 0) {
+          path = []; for (let k = goal; k !== undefined; k = from.get(k)) path.unshift(k >> 2);
+          for (let i = 0; i < path.length; i++) {
+            const p = path[i], q = path[i + 1];
+            if (q !== undefined) { const ek = p < q ? p + "," + q : q + "," + p; usedE.set(ek, (usedE.get(ek) || 0) + 1); const ori = p % NX === q % NX ? "v" : "h"; [p, q].forEach((z) => { const u = usedN.get(z) || {}; u[ori] = 1; usedN.set(z, u); }); }
+          }
+        }
+      }
+      let pts;
+      if (path) pts = [[r.a.x, r.a.y], ...path.map((p) => [xs[p % NX], ys[(p - (p % NX)) / NX]]), [r.b.x, r.b.y]];
+      else { // pas de couloir libre : coude simple
+        const mx = (r.a.sx + r.b.sx) / 2;
+        pts = [[r.a.x, r.a.y], [r.a.sx, r.a.sy], [mx, r.a.sy], [mx, r.b.sy], [r.b.sx, r.b.sy], [r.b.x, r.b.y]];
+      }
+      // On enlève les points inutiles (alignés ou en double)
+      const clean = [];
+      pts.forEach((p) => { const L = clean.length; if (L && Math.abs(clean[L - 1][0] - p[0]) < 0.01 && Math.abs(clean[L - 1][1] - p[1]) < 0.01) return; if (L >= 2) { const [a, b] = [clean[L - 2], clean[L - 1]]; if ((Math.abs(a[0] - b[0]) < 0.01 && Math.abs(b[0] - p[0]) < 0.01) || (Math.abs(a[1] - b[1]) < 0.01 && Math.abs(b[1] - p[1]) < 0.01)) { clean[L - 1] = p; return; } } clean.push(p); });
+      return clean;
+    });
+    return out;
+  }
+  // Sauts de ligne : un tronçon horizontal enjambe les tronçons verticaux des autres câbles qu'il croise
+  const SYN_HOP = 6;
+  function synHops(polys) {
+    const vert = polys.map((pts) => { const v = []; for (let i = 0; i + 1 < pts.length; i++) if (Math.abs(pts[i][0] - pts[i + 1][0]) < 0.01) v.push([pts[i][0], Math.min(pts[i][1], pts[i + 1][1]), Math.max(pts[i][1], pts[i + 1][1])]); return v; });
+    return polys.map((pts, k) => pts.map((p, i) => {
+      const q = pts[i + 1]; if (!q || Math.abs(p[1] - q[1]) > 0.01) return [];
+      const lo = Math.min(p[0], q[0]) + SYN_HOP + 2, hi = Math.max(p[0], q[0]) - SYN_HOP - 2, y = p[1], xs = [];
+      vert.forEach((V, j) => { if (j !== k) V.forEach(([x, y0, y1]) => { if (x > lo && x < hi && y > y0 + 3 && y < y1 - 3 && !xs.some((z) => Math.abs(z - x) < 2 * SYN_HOP + 2)) xs.push(x); }); });
+      return xs.sort((a, b) => (q[0] > p[0] ? a - b : b - a));
+    }));
+  }
+  function synPathD(pts, hops) {
+    let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+    for (let i = 1; i < pts.length; i++) {
+      const [x0] = pts[i - 1], [x, y] = pts[i], s = x > x0 ? 1 : -1;
+      (hops[i - 1] || []).forEach((hx) => { d += ` L${(hx - s * SYN_HOP).toFixed(1)} ${y.toFixed(1)} A${SYN_HOP} ${SYN_HOP} 0 0 ${s > 0 ? 1 : 0} ${(hx + s * SYN_HOP).toFixed(1)} ${y.toFixed(1)}`; });
+      d += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
+    }
+    return d;
+  }
+  // Flèche pleine posée sur le câble (au milieu des longs tronçons), dans le sens du signal
+  const synChev = (x, y, ang, c) => `<path d="M-6 -5L6 0L-6 5z" fill="${c}" stroke="#fff" stroke-width="1" paint-order="stroke" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang})"/>`;
+  function synFlow(pts, c, hops) {
+    let s = "";
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], L = Math.abs(x1 - x0) + Math.abs(y1 - y0); if (L < 56) continue;
+      const ang = x1 > x0 ? 0 : x1 < x0 ? 180 : y1 > y0 ? 90 : -90, n = L > 360 ? 2 : 1;
+      for (let k = 1; k <= n; k++) {
+        let t = k / (n + 1), x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+        if ((hops[i] || []).some((h) => Math.abs(h - x) < 14)) { t += 0.12; x = x0 + (x1 - x0) * t; y = y0 + (y1 - y0) * t; }
+        s += synChev(x, y, ang, c);
+      }
+    }
+    return s;
+  }
+  // Points où poser l'étiquette : milieu des plus longs tronçons (horizontaux d'abord), puis un peu de part et d'autre
+  function synLabPts(pts) {
+    const seg = []; for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]], L = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]); seg.push({ a, b, L: L * (a[1] === b[1] ? 1.4 : 1) }); }
+    seg.sort((p, q) => q.L - p.L);
+    const out = []; seg.slice(0, 3).forEach(({ a, b }) => [0.5, 0.3, 0.7].forEach((t) => out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])));
+    return out;
+  }
+  function synEdgesOrtho(nodes, forExport) {
     const S = synState(), byId = new Map(nodes.map((n) => [n.id, n])), sel = forExport ? null : synSel;
-    let ring = "", labels = ""; synLabQ = [];
+    synLabQ = [];
+    const reqs = [];
+    // 1. Anneau Optocore
+    loops().forEach((lp) => {
+      const ns = nodes.filter((n) => n.loop === lp); if (!ns.length) return;
+      if (ns.length > 1) (ns.length === 2 ? [[ns[0], ns[1]]] : ns.map((n, i) => [n, ns[(i + 1) % ns.length]])).forEach(([a, b]) => reqs.push({ a: synSide(a, b), b: synSide(b, a), pr: "Optocore", ring: true }));
+      const tot = loopUse(lp).tot, max = Number(lp.max) || 0;
+      const cx = ns.reduce((t, n) => t + synCenter(n)[0], 0) / ns.length, cy = ns.reduce((t, n) => t + synCenter(n)[1], 0) / ns.length;
+      if (ns.length > 2) synLabQ.push({ pts: [[cx, cy + 5], [cx, cy - 30], [cx, cy + 40], [cx - 60, cy + 5], [cx + 60, cy + 5]], ls: [lp.nom || "Loop", `Optocore · ${lp.freq === "96" ? "96" : "48"} kHz · ${tot}${max ? " / " + max : ""} canaux`], sizes: [15, 12], wts: [700, 400], cols: ["#b45309", "#4b5563"] });
+    });
+    // 2. Liaisons du tableau (sur le port nommé, sinon sur le côté qui fait face)
+    const share = new Map();
+    S.links.forEach((l) => [l.a, l.b].forEach((e) => { if (!e || !e.n || !e.p) return; const k = e.n + "|" + portKey(e.p); share.set(k, [...(share.get(k) || []), l.id]); }));
+    const nudge = (e, id) => { const L = (e && e.p && share.get(e.n + "|" + portKey(e.p))) || []; return L.length > 1 ? (L.indexOf(id) - (L.length - 1) / 2) * 6 : 0; };
+    const end = (n, port, other, e, id) => { const a = synAnchor(n, port, other); if (!a.dir) return synSide(n, other); return { x: a.x, y: a.y + nudge(e, id), vx: a.dir, vy: 0 }; };
+    S.links.forEach((l) => {
+      const A = byId.get((l.a || {}).n), B = byId.get((l.b || {}).n); if (!A || !B || A === B) return;
+      reqs.push({ a: end(A, l.a.p, B, l.a, l.id), b: end(B, l.b.p, A, l.b, l.id), pr: synLinkProto(l, nodes), l, hot: sel && (sel === A.id || sel === B.id) });
+    });
+    // 3. Word clock : du générateur vers l'appareil
+    synClock(nodes).edges.forEach(({ from, to }) => reqs.push({ a: synSide(from, to), b: synSide(to, from), pr: "Word clock", wc: true }));
+    // Plusieurs câbles qui partent du même côté d'une boîte : on les écarte
+    const sideK = new Map();
+    reqs.forEach((r) => [r.a, r.b].forEach((p) => { if (p.vy || p.vx) { const k = `${p.x.toFixed(1)}|${p.y.toFixed(1)}|${p.vx}|${p.vy}`; sideK.set(k, [...(sideK.get(k) || []), p]); } }));
+    sideK.forEach((ps) => { if (ps.length < 2) return; ps.forEach((p, i) => { const o = (i - (ps.length - 1) / 2) * 14; if (p.vx) p.y += o; else p.x += o; }); });
+    const polys = synRouteAll(nodes, reqs), hops = synHops(polys);
+    synLabSegs = polys.flatMap((pts, k) => pts.slice(1).map((q, i) => { const p = pts[i]; return { x: Math.min(p[0], q[0]) - 3, y: Math.min(p[1], q[1]) - 3, w: Math.abs(q[0] - p[0]) + 6, h: Math.abs(q[1] - p[1]) + 6, k: reqs[k].l ? reqs[k].l.id : "r" + k }; }));
+    let lines = "", over = "";
+    reqs.forEach((r, k) => {
+      const P = PROTOS[r.pr] || PROTOS.Autre, extra = r.hot ? 2 : 0;
+      let pts = polys[k], hp = hops[k];
+      const dir = r.wc ? "ab" : r.l ? r.l.dir || "" : "";
+      const d = synPathD(pts, hp), casing = `<path d="${d}" stroke="#fff" stroke-width="${P.w + extra + 5}" fill="none" stroke-linejoin="miter"/>`;
+      const fwd = dir === "ba" ? [...pts].reverse() : pts;
+      const flow = dir ? synFlow(fwd, P.c, dir === "ba" ? fwd.map((_, i) => hp[pts.length - 2 - i] || []) : hp) : "";
+      const mk = `marker-${dir === "ba" ? "start" : "end"}="url(#ar${synMk(P.c)})"`, both = !dir && !r.ring ? ` marker-start="url(#ar${synMk(P.c)})" marker-end="url(#ar${synMk(P.c)})"` : "";
+      const src = dir ? fwd[0] : null, dot = src ? `<circle cx="${src[0].toFixed(1)}" cy="${src[1].toFixed(1)}" r="3.5" fill="${P.c}"/>` : "";
+      const body = `${casing}<path d="${d}" ${synStroke(r.pr, extra).replace('stroke-linecap="round"', 'stroke-linecap="butt" stroke-linejoin="miter"')}${dir ? " " + mk : both}/>${flow}${dot}`;
+      lines += r.l ? `<g class="ln${r.hot ? " hot" : ""}" data-lk="${r.l.id}">${body}</g>` : `<g class="${r.wc ? "wc" : "ring"}">${body}</g>`;
+      // Le pont du saut redessiné par-dessus, pour qu'un câble tracé après ne le recouvre pas
+      pts.forEach((p, i) => (hp[i] || []).forEach((hx) => { const s = pts[i + 1][0] > p[0] ? 1 : -1, y = p[1], a = `M${(hx - s * SYN_HOP).toFixed(1)} ${y.toFixed(1)} A${SYN_HOP} ${SYN_HOP} 0 0 ${s > 0 ? 1 : 0} ${(hx + s * SYN_HOP).toFixed(1)} ${y.toFixed(1)}`; over += `<path d="${a}" stroke="#fff" stroke-width="${P.w + 5}" fill="none"/><path d="${a}" stroke="${P.c}" stroke-width="${P.w + extra}" fill="none"/>`; }));
+      const lab = r.l ? [r.pr === "Autre" ? "" : r.pr, r.l.cable].filter(Boolean).join(" · ") : r.wc ? "WC" : "";
+      if (lab) synLabQ.push({ pts: synLabPts(pts), ls: [lab], col: r.wc ? "#0f172a" : P.c, lk: r.l ? r.l.id : "", tag: true });
+    });
+    return lines + `<g class="hops" pointer-events="none">${over}</g>`;
+  }
+  function synEdges(nodes, forExport) {
+    if (synOrtho()) return synEdgesOrtho(nodes, forExport);
+    const S = synState(), byId = new Map(nodes.map((n) => [n.id, n])), sel = forExport ? null : synSel;
+    let ring = "", labels = ""; synLabQ = []; synLabSegs = [];
     loops().forEach((lp) => {
       const ns = nodes.filter((n) => n.loop === lp); if (!ns.length) return;
       if (ns.length > 1) {
@@ -9960,9 +10143,17 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const ly = Math.min(...boxes.map((n) => n.y)) - 40, top = ly - 18;
     let lx = x0 + pad;
     const legend = leg.map((k) => { const s = `<line x1="${lx}" y1="${ly}" x2="${lx + 30}" y2="${ly}" ${synStroke(k)}/><text x="${lx + 36}" y="${ly + 4}" font-size="12" fill="#374151" ${SYN_FONT}>${esc(k)}</text>`; lx += 52 + k.length * 7; return s; }).join("");
+    // Tracé à angle droit : la légende dit aussi comment lire les flèches et les sauts
+    const legX = !synOrtho() ? "" : (() => {
+      let t = ""; lx += 14; const g = "#4b5563";
+      t += `<line x1="${lx}" y1="${ly - 9}" x2="${lx}" y2="${ly + 9}" stroke="#d1d5db"/>`; lx += 16;
+      t += `<line x1="${lx}" y1="${ly}" x2="${lx + 34}" y2="${ly}" stroke="${g}" stroke-width="2.5"/>${synChev(lx + 17, ly, 0, g)}<text x="${lx + 40}" y="${ly + 4}" font-size="12" fill="#374151" ${SYN_FONT}>Sens du signal</text>`; lx += 40 + synTextW("Sens du signal", 12) + 18;
+      t += `<path d="M${lx} ${ly}h16a5 5 0 0 1 10 0h16" stroke="${g}" stroke-width="2.5" fill="none"/><line x1="${lx + 21}" y1="${ly - 10}" x2="${lx + 21}" y2="${ly + 10}" stroke="${g}" stroke-width="2.5"/><text x="${lx + 48}" y="${ly + 4}" font-size="12" fill="#374151" ${SYN_FONT}>Croisement sans liaison</text>`; lx += 48 + synTextW("Croisement sans liaison", 12) + 18;
+      return t;
+    })();
     const W = Math.max(x1 - x0, lx - x0), H = y1 - top;
     const size = forExport ? `width="${Math.round(W * 1.5)}" height="${Math.round(H * 1.5)}"` : `width="${Math.round(W * synZoom)}" height="${Math.round(H * synZoom)}"`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${legend}<g id="synZones">${zones.map((z) => synZoneMarkup(z, forExport)).join("")}</g><g id="synEdges">${synEdges(nodes, forExport)}</g><g id="synNodes">${nodes.map((n) => synNodeMarkup(n, forExport)).join("")}</g><g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${legend}${legX}<g id="synZones">${zones.map((z) => synZoneMarkup(z, forExport)).join("")}</g><g id="synEdges">${synEdges(nodes, forExport)}</g><g id="synNodes">${nodes.map((n) => synNodeMarkup(n, forExport)).join("")}</g><g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
   }
   const SYN_ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
   let synPick = null;
@@ -9982,7 +10173,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     if (synMulti.size) { const have = new Set(nodes.map((q) => q.id)); [...synMulti].forEach((id) => { if (!have.has(id)) synMulti.delete(id); }); if (synMulti.size < 2) synSetSel([...synMulti]); }
     if (!nodes.length) { stage.innerHTML = `<div class="empty-state">Le synoptique se dessine tout seul à partir de tes stage racks et I/O.<div class="es-go"><button class="btn small primary" type="button" data-go="materiel">Créer les stage racks</button></div></div>`; $("#synSide").innerHTML = ""; $("#synLinks").innerHTML = ""; return; }
     stage.innerHTML = synSvg(false).replace("<svg ", `<svg id="synSvg" role="img" aria-label="Synoptique" `);
-    $("#synZoomVal").textContent = Math.round(synZoom * 100) + " %";
+    $("#synZoomVal").textContent = Math.round(synZoom * 100) + " %"; $("#synTrace").value = synTraceGet();
     const opts = (cur) => `<option value="">—</option>` + nodes.map((n) => `<option value="${esc(n.id)}"${n.id === cur ? " selected" : ""}>${esc(n.title)}</option>`).join("");
     const protoOpts = (l) => `<option value="">Auto (${esc(synLinkProto({ ...l, proto: "" }, nodes))})</option>` + Object.keys(PROTOS).map((k) => `<option${l.proto === k ? " selected" : ""}>${esc(k)}</option>`).join("");
     const dls = nodes.map((n, i) => `<datalist id="dlSynP_${i}">${[...n.ports.filter((p) => !p.added).map((p) => p.nom), ...(n.sugg || []).filter((q) => !n.ports.some((p) => portKey(p.nom) === portKey(q)))].map((v) => `<option value="${esc(v)}">`).join("")}</datalist>`).join("");
@@ -10139,6 +10330,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     });
     $("#synAddNode").addEventListener("click", () => { const x = { id: nid(), nom: "Switch Dante", type: "Réseau", loopId: "" }; synState().nodes.push(x); synSel = x.id; commit(true); const i = $('#synSide [data-sp="nom"]'); if (i) { i.focus(); i.select(); } });
     $("#synAuto").addEventListener("click", () => { synState().pos = {}; commit(true); });
+    $("#synTrace").addEventListener("change", (e) => { try { localStorage.setItem("patch-live-syntrace", e.target.value); } catch (err) {} renderSyn(); });
     $("#synAddClk").addEventListener("click", () => { const x = { id: nid(), nom: "Nanoclocks", type: "Horloge", loopId: "", gen: { model: "nanoclocks", outs: 12, freq: loops()[0].freq || "48" }, clk: { src: "int", from: "" } }; synState().nodes.push(x); synSel = x.id; commit(true); });
     $("#synClock").addEventListener("toggle", (e) => { if (e.target.classList && e.target.classList.contains("clkhide")) clkHideOpen = e.target.open; }, true);
     $("#synClock").addEventListener("change", (e) => {
