@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "2a775de59f";</script>
+<script>window.PL_VER = "ba13876b8a";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -9918,6 +9918,12 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const obs = nodes.map((n) => ({ x0: n.x - SYN_M, y0: n.y - SYN_M, x1: n.x + n.w + SYN_M, y1: n.y + n.h + SYN_M }));
     const inside = (x, y) => obs.some((o) => x > o.x0 + 0.5 && x < o.x1 - 0.5 && y > o.y0 + 0.5 && y < o.y1 - 0.5);
     reqs.forEach((r) => [r.a, r.b].forEach((p) => { p.x = Math.round(p.x * 2) / 2; p.y = Math.round(p.y * 2) / 2; p.sx = p.x + p.vx * SYN_STUB; p.sy = p.y + p.vy * SYN_STUB; }));
+    // Deux ports face à face dans un passage étroit : on raccourcit leurs bouts de câble pour qu'ils ne se chevauchent pas (sinon on croirait les deux câbles reliés)
+    const ends = reqs.flatMap((r) => [r.a, r.b]);
+    ends.forEach((p) => ends.forEach((q) => {
+      if (p.vx === 1 && q.vx === -1 && q.x > p.x && Math.abs(p.y - q.y) < 12 && p.sx > q.sx - 12) { const L = Math.max(SYN_M, Math.floor((q.x - p.x) / 2 - 7)); p.sx = Math.min(p.sx, p.x + L); q.sx = Math.max(q.sx, q.x - L); }
+      if (p.vy === 1 && q.vy === -1 && q.y > p.y && Math.abs(p.x - q.x) < 12 && p.sy > q.sy - 12) { const L = Math.max(SYN_M, Math.floor((q.y - p.y) / 2 - 7)); p.sy = Math.min(p.sy, p.y + L); q.sy = Math.max(q.sy, q.y - L); }
+    }));
     const lanes = (lo, hi, ends) => {
       const s = new Set([...lo, ...hi, ...ends].map((v) => Math.round(v * 2) / 2)), base = [...s].sort((a, b) => a - b);
       for (let i = 0; i + 1 < base.length; i++) { const a = base[i], b = base[i + 1]; if (b - a < 24) continue; const m = Math.round((a + b) / 2); s.add(m); if (b - a > 60) { s.add(m - 12); s.add(m + 12); } if (b - a > 110) { s.add(m - 24); s.add(m + 24); } }
@@ -9931,6 +9937,10 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     // 0 droite, 1 gauche, 2 bas, 3 haut
     const DX = [1, -1, 0, 0], DY = [0, 0, 1, -1];
     const edgeOk = new Map();
+    // Devant chaque port : le bout de câble qui en sort est réservé (aucun autre câble ne passe dessus), et un peu plus loin on évite d'y passer
+    const zone = (e, extra, half) => { const len = Math.abs(e.sx - e.x) + Math.abs(e.sy - e.y) + extra, tx = e.x + e.vx * len, ty = e.y + e.vy * len; return e.vx ? { x0: Math.min(e.x, tx), x1: Math.max(e.x, tx), y0: e.y - half, y1: e.y + half } : { x0: e.x - half, x1: e.x + half, y0: Math.min(e.y, ty), y1: Math.max(e.y, ty) }; };
+    const keep = reqs.map((r) => [r.a, r.b].map((e) => ({ hard: zone(e, 6, 5), soft: zone(e, 26, 11) })));
+    const segIn = (x1, y1, x2, y2, o) => (Math.abs(y1 - y2) < 0.01 ? y1 > o.y0 && y1 < o.y1 && Math.max(x1, x2) > o.x0 && Math.min(x1, x2) < o.x1 : x1 > o.x0 && x1 < o.x1 && Math.max(y1, y2) > o.y0 && Math.min(y1, y2) < o.y1);
     const step = (p, d) => {
       const i = p % NX, j = (p - i) / NX, ni = i + DX[d], nj = j + DY[d];
       if (ni < 0 || nj < 0 || ni >= NX || nj >= NY) return -1;
@@ -9942,7 +9952,10 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const near = (x, y) => { const i = xs.findIndex((v) => Math.abs(v - x) < 0.6), j = ys.findIndex((v) => Math.abs(v - y) < 0.6); return i < 0 || j < 0 ? -1 : id(i, j); };
     const usedE = new Map(), usedN = new Map(); // tronçons et nœuds déjà pris (h = horizontal, v = vertical)
     const dirOf = (vx, vy) => (vx > 0 ? 0 : vx < 0 ? 1 : vy > 0 ? 2 : 3);
-    const out = reqs.map((r) => {
+    const out = reqs.map((r, ri) => {
+      // Deux ports face à face dans un passage étroit : leurs zones se chevauchent forcément, on n'interdit alors que ce qui ne gêne pas le départ
+      const mine = [[r.a.sx, r.a.sy], [r.b.sx, r.b.sy]], hits = (o) => mine.some(([x, y]) => x >= o.x0 && x <= o.x1 && y >= o.y0 && y <= o.y1);
+      const others = keep.filter((_, k) => k !== ri).flat().map((z) => (hits(z.hard) ? { hard: { x0: 0, x1: 0, y0: 0, y1: 0 }, soft: z.soft } : z));
       const s = near(r.a.sx, r.a.sy), t = near(r.b.sx, r.b.sy), d0 = dirOf(r.a.vx, r.a.vy), dEnd = dirOf(-r.b.vx, -r.b.vy);
       let path = null;
       if (s >= 0 && t >= 0 && ok[s] && ok[t]) {
@@ -9959,9 +9972,12 @@ tr.flash > td { animation: flash 1.6s ease-out; }
           for (let nd = 0; nd < 4; nd++) {
             if (nd === (d ^ 1)) continue;
             const q = step(p, nd); if (q < 0) continue;
+            const px = xs[p % NX], py = ys[(p - (p % NX)) / NX], qx = xs[q % NX], qy = ys[(q - (q % NX)) / NX];
+            if (others.some((z) => segIn(px, py, qx, qy, z.hard))) continue;
+            const crowd = others.some((z) => segIn(px, py, qx, qy, z.soft)) ? 70 : 0;
             const len = Math.abs(xs[q % NX] - xs[p % NX]) + Math.abs(ys[(q - (q % NX)) / NX] - ys[(p - (p % NX)) / NX]);
             const ek = p < q ? p + "," + q : q + "," + p, ori = nd < 2 ? "h" : "v", un = usedN.get(q) || {};
-            let c = len + (nd !== d ? 34 : 0) + (usedE.get(ek) ? 80 + len * 3 : 0) + (un[ori === "h" ? "v" : "h"] ? 45 : 0) + (un[ori] && !usedE.get(ek) ? 30 : 0);
+            let c = len + crowd + (nd !== d ? 34 : 0) + (usedE.get(ek) ? 80 + len * 3 : 0) + (un[ori === "h" ? "v" : "h"] ? 45 : 0) + (un[ori] && !usedE.get(ek) ? 30 : 0);
             if (q === t && nd !== dEnd) c += 34;
             const nk = q * 4 + nd, ng = gk + c;
             if (ng < (g.has(nk) ? g.get(nk) : Infinity)) { g.set(nk, ng); from.set(nk, k); push(nk, ng + H(q)); }
@@ -10020,6 +10036,15 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   }
   // Flèche pleine posée sur le câble (au milieu des longs tronçons), dans le sens du signal
   const synChev = (x, y, ang, c) => `<path d="M-6 -5L6 0L-6 5z" fill="${c}" stroke="#fff" stroke-width="1" paint-order="stroke" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang})"/>`;
+  const synDuo = (x, y, ang, c) => { const r = (ang * Math.PI) / 180, dx = Math.cos(r) * 8, dy = Math.sin(r) * 8; return synChev(x + dx, y + dy, ang, c) + synChev(x - dx, y - dy, ang + 180, c); };
+  function synFlow2(pts, c, hops) {
+    let best = null;
+    for (let i = 0; i + 1 < pts.length; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], L = Math.abs(x1 - x0) + Math.abs(y1 - y0); if (L >= 50 && (!best || L > best.L)) best = { i, L, x0, y0, x1, y1 }; }
+    if (!best) return "";
+    let t = 0.5, x = best.x0 + (best.x1 - best.x0) * t, y = best.y0 + (best.y1 - best.y0) * t;
+    if ((hops[best.i] || []).some((h) => Math.abs(h - (best.y0 === best.y1 ? x : y)) < 22)) { t = 0.3; x = best.x0 + (best.x1 - best.x0) * t; y = best.y0 + (best.y1 - best.y0) * t; }
+    return synDuo(x, y, best.x1 !== best.x0 ? 0 : 90, c);
+  }
   function synFlow(pts, c, hops) {
     let s = "";
     for (let i = 0; i + 1 < pts.length; i++) {
@@ -10102,8 +10127,9 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       const dir = r.wc ? "ab" : r.l ? r.l.dir || "" : "";
       const d = synPathD(pts, hp), casing = `<path d="${d}" stroke="#fff" stroke-width="${P.w + extra + 5}" fill="none" stroke-linejoin="miter"/>`;
       const fwd = dir === "ba" ? [...pts].reverse() : pts;
-      const flow = dir ? synFlow(fwd, P.c, dir === "ba" ? fwd.map((_, i) => hp[pts.length - 2 - i] || []) : hp) : "";
-      const mk = `marker-${dir === "ba" ? "start" : "end"}="url(#ar${synMk(P.c)})"`, both = !dir && !r.ring ? ` marker-start="url(#ar${synMk(P.c)})" marker-end="url(#ar${synMk(P.c)})"` : "";
+      // Aller-retour : une double flèche au milieu du plus long tronçon (plus de flèches serrées contre les ports)
+      const flow = dir ? synFlow(fwd, P.c, dir === "ba" ? fwd.map((_, i) => hp[pts.length - 2 - i] || []) : hp) : r.ring ? "" : synFlow2(pts, P.c, hp);
+      const mk = `marker-${dir === "ba" ? "start" : "end"}="url(#ar${synMk(P.c)})"`, both = "";
       const src = dir ? fwd[0] : null, dot = src ? `<circle cx="${src[0].toFixed(1)}" cy="${src[1].toFixed(1)}" r="3.5" fill="${P.c}"/>` : "";
       const body = `${casing}<path d="${d}" ${synStroke(r.pr, extra).replace('stroke-linecap="round"', 'stroke-linecap="butt" stroke-linejoin="miter"')}${dir ? " " + mk : both}/>${flow}${dot}`;
       // Appareil sélectionné : ses câbles ressortent, les autres s'effacent (comme le surlignage d'un circuit)
@@ -10199,6 +10225,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       let t = ""; lx += 14; const g = "#4b5563";
       t += `<line x1="${lx}" y1="${ly - 9}" x2="${lx}" y2="${ly + 9}" stroke="#d1d5db"/>`; lx += 16;
       t += `<line x1="${lx}" y1="${ly}" x2="${lx + 34}" y2="${ly}" stroke="${g}" stroke-width="2.5"/>${synChev(lx + 17, ly, 0, g)}<text x="${lx + 40}" y="${ly + 4}" font-size="12" fill="#374151" ${SYN_FONT}>Sens du signal</text>`; lx += 40 + synTextW("Sens du signal", 12) + 18;
+      t += `<line x1="${lx}" y1="${ly}" x2="${lx + 40}" y2="${ly}" stroke="${g}" stroke-width="2.5"/>${synDuo(lx + 20, ly, 0, g)}<text x="${lx + 46}" y="${ly + 4}" font-size="12" fill="#374151" ${SYN_FONT}>Aller-retour</text>`; lx += 46 + synTextW("Aller-retour", 12) + 18;
       t += `<path d="M${lx} ${ly}h16a5 5 0 0 1 10 0h16" stroke="${g}" stroke-width="2.5" fill="none"/><line x1="${lx + 21}" y1="${ly - 10}" x2="${lx + 21}" y2="${ly + 10}" stroke="${g}" stroke-width="2.5"/><text x="${lx + 48}" y="${ly + 4}" font-size="12" fill="#374151" ${SYN_FONT}>Croisement sans liaison</text>`; lx += 48 + synTextW("Croisement sans liaison", 12) + 18;
       return t;
     })();
