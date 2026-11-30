@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "ba13876b8a";</script>
+<script>window.PL_VER = "af0c2538d8";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -594,6 +594,16 @@ svg, svg text { letter-spacing: normal; word-spacing: normal; }
 .syntbl input[data-sl="num"] { width: 64px; }
 #synSvg .cnum { display: none; pointer-events: none; }
 #synSvg g.ln:hover .cnum, #synSvg g.ln.hov .cnum { display: inline; }
+/* Plans de rack, face arrière : un seul dessin pour tous les racks, câbles au tracé du synoptique */
+.rrstage { padding: 8px; }
+.rrstage svg { display: block; }
+#rrSvg g.rrc, #rrSvg g.ln, #rrSvg g.rrdev { cursor: pointer; }
+#rrSvg .cnum { display: none; pointer-events: none; }
+#rrSvg g.ln:hover .cnum, #rrSvg g.ln.hot .cnum { display: inline; }
+#rpFace { margin-right: 4px; }
+.rp-wrap.rear { grid-template-columns: minmax(0, 1fr); }
+.rrtbl td { white-space: nowrap; }
+.rrnum { display: inline-block; padding: 1px 6px; border-radius: var(--r-sm); color: #fff; font-weight: 700; font-size: var(--fs-xs, 12px); white-space: nowrap; }
 .syntbl select[data-sl="aff"] { min-width: 104px; }
 .loopbar { gap: 14px; }
 .loopbar .inl { display: inline-flex; gap: 6px; align-items: center; font-size: var(--fs-md); }
@@ -2448,9 +2458,10 @@ tr.flash > td { animation: flash 1.6s ease-out; }
 </section>
 
 <section id="v-rackplan" hidden>
-  <div class="toolbar planbar"><button id="rpAddCase" class="btn small primary" type="button">+ Flight rack</button><span class="zoom"><button id="rpZoomOut" class="btn small" type="button" aria-label="Dézoomer">−</button><span id="rpZoomVal" class="mono">100 %</span><button id="rpZoomIn" class="btn small" type="button" aria-label="Zoomer">+</button></span><span class="hint">Vue de face, U numérotés depuis le haut. Les appareils viennent de Racks et I/O et du synoptique. Alt + glisser un appareil le duplique.</span></div>
+  <div class="toolbar planbar"><button id="rpAddCase" class="btn small primary" type="button">+ Flight rack</button><span class="seg" id="rpFace" role="group" aria-label="Face du rack"><button type="button" data-face="" aria-pressed="true">Face avant</button><button type="button" data-face="dos" aria-pressed="false">Face arrière</button></span><span class="zoom"><button id="rpZoomOut" class="btn small" type="button" aria-label="Dézoomer">−</button><span id="rpZoomVal" class="mono">100 %</span><button id="rpZoomIn" class="btn small" type="button" aria-label="Zoomer">+</button></span><span class="hint" id="rpHint">Vue de face, U numérotés depuis le haut. Les appareils viennent de Racks et I/O et du synoptique. Alt + glisser un appareil le duplique.</span></div>
   <div class="plan-wrap rp-wrap">
     <div id="rpCases" class="rpcases"></div>
+    <div id="rpRear" class="rprear" hidden></div>
     <aside class="panel plan-side" id="rpSide"></aside>
   </div>
   <datalist id="dlRpLieu"><option value="FOH"><option value="Monitor"><option value="Plateau"><option value="Jardin"><option value="Cour"><option value="HF"><option value="Régie"></datalist>
@@ -9547,11 +9558,279 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const top = forExport ? 40 : 0;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${-top} ${W} ${H + top}"${forExport ? ` width="${W}" height="${H + top}"` : n > 1 ? ` style="min-width:calc(${n * 260}px * var(--rpz, 1))"` : ""} class="rpsvg" data-rpc="${c.id}" role="img" aria-label="${esc(c.nom || "Rack")}"><rect x="0" y="${-top}" width="${W}" height="${H + top}" fill="#ffffff"/>${title}${s}${items}</svg>`;
   }
+  // ---------- Plans de rack, face arrière : les racks vus de dos, avec leurs câbles (tracé du synoptique) ----------
+  // Chaque appareil montre ses connecteurs (faces arrière schématiques) ; les câbles sont les liaisons du dossier (state.syn.links),
+  // tracés comme le synoptique : angles droits, sauts aux croisements, flèches de sens, numéro au survol.
+  // On câble en touchant un connecteur puis un autre. Un câble qui part vers un appareil hors rack (console…) finit sur un renvoi étiqueté.
+  const rpFaceGet = () => { try { return localStorage.getItem("patch-live-rpface") === "dos" ? "dos" : ""; } catch (e) { return ""; } };
+  let rpFace = rpFaceGet(), rrPend = null, rrSel = null;
+  // Un connecteur : groupe (écrit au-dessus), repère court (dessous), nom du port (celui des liaisons), type (bnc, xlr, rj45, iec, fibre)
+  const RRC = (g, l, p, t) => ({ g, l, p, t });
+  const RR_DANTE = /dante|ad4[qd]|ulxd4q|adtq|ew\s*-?\s*dx\s*em\s*4/i;
+  function rrHfConns(d) {
+    const m = normModel(d.model), out = [];
+    if (d.kind === "tx") {
+      const L = hfSlots(d);
+      for (let k = 1; k <= L; k++) out.push(RRC("Antennes", String(k), `Antenne ${k}`, "bnc"));
+      for (let k = 1; k <= L; k++) out.push(RRC("Entrées", k + "L", `Entrée ${k}L`, "xlr"), RRC("Entrées", k + "R", `Entrée ${k}R`, "xlr"));
+    } else {
+      out.push(RRC("Antennes", "A", "Antenne A", "bnc"), RRC("Antennes", "B", "Antenne B", "bnc"));
+      if (!/^(EWDXEM2|EM3732)$/.test(m)) out.push(RRC("Cascade", "A", "Cascade A", "bnc"), RRC("Cascade", "B", "Cascade B", "bnc"));
+      for (let k = 1; k <= d.n; k++) out.push(RRC("Sorties", String(k), `Sortie ${k}`, "xlr"));
+      if (/^AD4[QD]$/.test(m)) { out.push(RRC("AES3", "1-2", "AES3 1-2", "xlr")); if (m === "AD4Q") out.push(RRC("AES3", "3-4", "AES3 3-4", "xlr")); }
+      if (/^EM(6000|9046)$/.test(m)) out.push(RRC("AES3", "AES", "AES3", "xlr"), RRC("Horloge", "WC", "Word clock", "bnc"));
+    }
+    if (RR_DANTE.test(d.model || "")) out.push(RRC("Dante", "P", "Dante primaire", "rj45"), RRC("Dante", "S", "Dante secondaire", "rj45"));
+    else out.push(RRC("Réseau", "LAN", "Réseau (contrôle)", "rj45"));
+    return out;
+  }
+  // Repère court d'un port : « Sortie A 3 » → A3, « RF in 5 » → 5, « Antenne out » → OUT
+  function rrShort(p) {
+    const s = String(p).replace(/\(.*?\)/g, "").replace(/\b(entrée|entree|sortie|antenne|antennes|rf|in|fibre|réseau|contrôle|controle|port)\b/gi, "").replace(/\s+/g, "");
+    return (s || String(p).split(/\s/)[0]).slice(0, 5).toUpperCase();
+  }
+  // Repère sous un connecteur d'un groupe : le nom du groupe n'est pas répété (« MADI 2 » sous MADI → 2)
+  const rrShortIn = (nom, g) => { const r = String(nom).replace(new RegExp(String(g).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), "").replace(/[()]/g, " ").trim(); return r ? rrShort(r) : rrShort(nom); };
+  // Type de connecteur d'après le protocole et le nom du port
+  function rrType(proto, nom) {
+    if (/fibre|optical|opto|\bsfp\b|lc\b|st\b/i.test(nom || "") || proto === "Optocore") return "fibre";
+    if (proto === "MADI" || proto === "Antenne" || proto === "Word clock" || /\bbnc\b|coax|word ?clock|\bwc\b/i.test(nom || "")) return "bnc";
+    if (/Dante|AES50|AVB|SoundGrid|Réseau|HyperMAC/.test(proto)) return "rj45";
+    if (/AES|Analogique|Intercom/.test(proto)) return "xlr";
+    return "gen";
+  }
+  function rrExtraConns(x) {
+    const m = extraModel(x), out = [];
+    (m ? EXTRA_MODELS[m].ports : []).forEach(([p, pr]) => {
+      const t = /fibre|optical/i.test(p) ? "fibre" : pr === "Antenne" ? "bnc" : pr === "Réseau" || pr === "Dante" ? "rj45" : /AES|Analogique/.test(pr) ? "xlr" : rrType(pr, p);
+      const g = /réseau|dante|\blan\b/i.test(p) ? "Réseau" : /fibre/i.test(p) ? "Fibre" : /sortie|\bout\b|cascade/i.test(p) ? "Sorties" : "Entrées";
+      // Une sortie « A/B » est deux BNC (A et B) : un câble chacun
+      if (/\(A\/B\)/.test(p)) { const b = p.replace(/\s*\(A\/B\)/, ""); ["A", "B"].forEach((s) => out.push(RRC(g, rrShort(b) + s, `${b} ${s}`, t))); }
+      else out.push(RRC(g, rrShort(p), p, t));
+    });
+    return out;
+  }
+  // Connecteurs d'un élément de rack : ceux de son modèle, ses ports (Réglages racks), puis les ports nommés dans les liaisons ; secteur à gauche
+  function rrConns(it, synN) {
+    let out = [];
+    if (it.kind === "hf") { const d = hfDevById(it.ref); if (!d) return []; out = rrHfConns(d); }
+    else if (it.kind === "extra") { const x = rpExtra(it.ref); if (!x) return []; out = rrExtraConns(x); }
+    else if (it.kind === "rack") { const n = synN.get(it.ref); if (!n) return []; out = n.ports.filter((p) => !p.added).map((p) => RRC(p.proto === "Autre" ? "Ports" : p.proto, rrShortIn(p.nom, p.proto), p.nom, rrType(p.proto, p.nom))); }
+    else return [];
+    const has = (p) => out.some((c) => portKey(c.p) === portKey(p));
+    synState().links.forEach((l) => [l.a, l.b].forEach((e) => { if (e && e.n === it.ref && e.p && !has(e.p)) { const pr = l.proto || protoOfName(e.p) || "Autre"; out.push(RRC(pr === "Autre" ? "Ports" : pr, rrShortIn(e.p, pr), e.p.trim(), rrType(pr, e.p))); } }));
+    if (!out.length) return [];
+    out.unshift(RRC("Secteur", "", "Secteur", "iec"));
+    return out;
+  }
+  const RRC_W = { bnc: 20, xlr: 24, rj45: 20, iec: 24, fibre: 20, gen: 18 };
+  const RRC_PROTO = (c) => (c.t === "bnc" ? (/word|\bwc\b/i.test(c.p) ? "Word clock" : /madi/i.test(c.p) ? "MADI" : "Antenne") : c.t === "rj45" ? protoOfName(c.p) || "Réseau" : c.t === "xlr" ? (/aes/i.test(c.p) ? "AES" : "Analogique") : c.t === "fibre" ? protoOfName(c.p) || "Optocore" : protoOfName(c.p) || "Autre");
+  // Face arrière : plaque, groupes de connecteurs de gauche à droite ; renvoie le dessin, les repères (dessinés au-dessus des câbles) et la place de chaque connecteur
+  function rrArt(conns, w, h, name) {
+    const F = `font-family="Arial, Helvetica, sans-serif"`, x0 = w > 300 ? 26 : 8, x1 = w > 300 ? w - 26 : w - 8;
+    let s = `<rect x="${x0 - 6}" y="1" width="${x1 - x0 + 12}" height="${h - 2}" rx="2" fill="#41474e" stroke="#1d2125" stroke-width="1.2"/>`, lab = "";
+    if (!conns.length) return { s: s + (name ? `<text x="${w / 2}" y="${h / 2 + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="#aab3bb" ${F}>${esc(name)}</text>` : ""), lab, pos: [] };
+    const groups = []; conns.forEach((c) => { let g = groups.find((q) => q.g === c.g); if (!g) groups.push((g = { g: c.g, cs: [] })); g.cs.push(c); });
+    const GAP = 12, tot = groups.reduce((t, g) => t + g.cs.reduce((a, c) => a + RRC_W[c.t], 0), 0) + GAP * Math.max(0, groups.length - 1);
+    const k = Math.min(1.25, (x1 - x0) / Math.max(1, tot)), cy = Math.min(h / 2 + 3, RP_UH / 2 + 3);
+    let x = x0 + Math.max(0, (x1 - x0 - tot * k) / 2);
+    const pos = [];
+    groups.forEach((g) => {
+      const gw = g.cs.reduce((a, c) => a + RRC_W[c.t], 0) * k;
+      // Un groupe d'un seul connecteur n'a pas de titre : son repère suffit (WC, LAN, DANTE), sans titre coupé
+      if (g.g !== "Secteur" && g.cs.length > 1) lab += `<text x="${(x + gw / 2).toFixed(1)}" y="10.5" text-anchor="middle" font-size="8.5" font-weight="700" fill="#e5e7eb" stroke="#41474e" stroke-width="2.5" paint-order="stroke" ${F}>${esc(synFit(g.g.toUpperCase(), Math.max(14, gw + 6), 8.5, 700))}</text>`;
+      g.cs.forEach((c) => { const cw = RRC_W[c.t] * k, cx = x + cw / 2; pos.push({ c, x: cx, y: cy, r: Math.min(cw / 2, 9) }); if (g.cs.length === 1 && g.g !== "Secteur" && !c.l) c.l = rrShort(c.p); if (c.l) lab += `<text x="${cx.toFixed(1)}" y="${(cy + 19).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff" stroke="#41474e" stroke-width="2.5" paint-order="stroke" ${F}>${esc(c.l)}</text>`; x += cw; });
+      x += GAP * k;
+    });
+    if (name) lab += `<text x="${x1 - 2}" y="9" text-anchor="end" font-size="8" fill="#cbd5e1" stroke="#41474e" stroke-width="2.5" paint-order="stroke" ${F}>${esc(name)}</text>`;
+    return { s, lab, pos };
+  }
+  function rrConnSvg(t, x, y, r, ring) {
+    const X = x.toFixed(1), Y = y.toFixed(1), q = r / 8;
+    let s;
+    if (t === "bnc") s = `<circle cx="${X}" cy="${Y}" r="${(7 * q).toFixed(1)}" fill="#c9ccd0" stroke="#6b7280" stroke-width="0.8"/><circle cx="${X}" cy="${Y}" r="${(4 * q).toFixed(1)}" fill="#8a8f95"/><circle cx="${X}" cy="${Y}" r="${(1.6 * q).toFixed(1)}" fill="#1d2125"/>`;
+    else if (t === "xlr") s = `<circle cx="${X}" cy="${Y}" r="${(8.5 * q).toFixed(1)}" fill="#15181b" stroke="#aab3bb" stroke-width="0.9"/>` + [[-3, -2], [3, -2], [0, 3]].map(([a, b]) => `<circle cx="${(x + a * q).toFixed(1)}" cy="${(y + b * q).toFixed(1)}" r="${(1.3 * q).toFixed(1)}" fill="#d1d5db"/>`).join("");
+    else if (t === "rj45") s = `<rect x="${(x - 6 * q).toFixed(1)}" y="${(y - 5.5 * q).toFixed(1)}" width="${(12 * q).toFixed(1)}" height="${(11 * q).toFixed(1)}" rx="1" fill="#15181b" stroke="#aab3bb" stroke-width="0.9"/><rect x="${(x - 2.5 * q).toFixed(1)}" y="${(y + 3 * q).toFixed(1)}" width="${(5 * q).toFixed(1)}" height="${(2.5 * q).toFixed(1)}" fill="#41474e"/>`;
+    else if (t === "iec") s = `<rect x="${(x - 8 * q).toFixed(1)}" y="${(y - 6 * q).toFixed(1)}" width="${(16 * q).toFixed(1)}" height="${(12 * q).toFixed(1)}" rx="2" fill="#15181b" stroke="#aab3bb" stroke-width="0.9"/>` + [-4, 0, 4].map((a) => `<rect x="${(x + a * q - 0.7).toFixed(1)}" y="${(y - 2.5 * q).toFixed(1)}" width="1.4" height="${(5 * q).toFixed(1)}" fill="#aab3bb"/>`).join("");
+    else if (t === "fibre") s = `<rect x="${(x - 6.5 * q).toFixed(1)}" y="${(y - 6.5 * q).toFixed(1)}" width="${(13 * q).toFixed(1)}" height="${(13 * q).toFixed(1)}" rx="${(6.5 * q).toFixed(1)}" fill="#1e3a8a" stroke="#93c5fd" stroke-width="0.9"/>`;
+    else s = `<circle cx="${X}" cy="${Y}" r="${(6 * q).toFixed(1)}" fill="#6b7280" stroke="#aab3bb" stroke-width="0.8"/>`;
+    return s + (ring ? `<circle cx="${X}" cy="${Y}" r="${(r + 2.5).toFixed(1)}" fill="none" stroke="${ring}" stroke-width="2.6"/>` : "");
+  }
+  // Couleur d'un câble sur fond sombre : celle du protocole (comme au synoptique), éclaircie quand elle est trop foncée pour se voir sur un rack
+  const RR_LIGHT = { "Word clock": "#f1f5f9", Analogique: "#a3acb9", Antenne: "#dbe4ee", Autre: "#cbd5e1" };
+  const rrCol = (pr) => RR_LIGHT[pr] || (PROTOS[pr] || PROTOS.Autre).c;
+  // Tous les racks côte à côte (à la ligne quand ça devient trop large), vus de dos : colonnes et moitiés inversées
+  function rrLayout() {
+    const P = rpState(), synN = new Map(synNodes().map((n) => [n.id, n])), conns = new Map(), list = [], devs = [];
+    let ox = 0, oy = 46, rowH = 0;
+    const cases = P.cases.map((c) => {
+      const n = rpCols(c), CW = n * RP_CW + (n - 1) * RP_GAP, K = { c, n, u: c.u, cw: CW, w: CW + (n === 1 ? 330 : 0), h: RP_TOP * 2 + c.u * RP_UH, title: c.nom || "Rack" };
+      if (ox > 0 && ox + K.w > 2300) { ox = 0; oy += rowH + 90; rowH = 0; }
+      K.x = ox; K.y = oy; ox += K.w + 70; rowH = Math.max(rowH, K.h);
+      K.items = [...c.items].sort((a, b) => a.at - b.at).map((it) => {
+        const rc = n - 1 - Math.min(rpCol(it), n - 1), w = it.half ? 241.5 : 483, r = { it, K, h: it.h, at: it.at, half: it.half, w, hh: it.h * RP_UH };
+        r.x = K.x + rpX(rc) + RP_SIDE + (it.half === "l" ? 241.5 : 0); r.y = K.y + RP_TOP + (it.at - 1) * RP_UH;
+        r.id = it.kind === "rack" || it.kind === "hf" || it.kind === "extra" ? it.ref : ""; r.title = rpLabel(it);
+        const twin = it.half && c.items.some((q) => q !== it && q.half && q.at === it.at && rpCol(q) === rpCol(it));
+        const art = rrArt(r.id ? rrConns(it, synN) : [], w, r.hh, n > 1 || twin ? r.title : it.kind === "free" ? r.title : "");
+        r.art = art.s; r.lab = art.lab; devs.push(r);
+        art.pos.forEach((p) => { const key = `${r.id}|${portKey(p.c.p)}`; if (conns.has(key)) return; const o = { key, n: r.id, title: r.title, c: p.c, x: r.x + p.x, y: r.y + p.y, r: p.r, dev: r }; conns.set(key, o); list.push(o); });
+        return r;
+      });
+      return K;
+    });
+    const W = Math.max(400, ...cases.map((K) => K.x + K.w)), H = Math.max(0, ...cases.map((K) => K.y + K.h)) + 40;
+    return { cases, conns, list, devs, synN, W, H };
+  }
+  // Câbles visibles : les deux bouts dans un rack, ou un bout dans un rack et l'autre ailleurs (renvoi)
+  function rrCables(L) {
+    const key = (e) => `${(e || {}).n}|${portKey((e || {}).p)}`, nodes = [...L.synN.values()], names = new Map(nodes.map((n) => [n.id, n.title]));
+    hfDevs().forEach((d) => names.set(d.id, d.nom));
+    return synState().links.map((l, i) => ({ l, i, A: L.conns.get(key(l.a)), B: L.conns.get(key(l.b)), pr: synLinkProto(l, nodes), num: synNum(l, i), nameA: names.get((l.a || {}).n) || "?", nameB: names.get((l.b || {}).n) || "?" })).filter((k) => (k.A || k.B) && k.A !== k.B);
+  }
+  function rrSvg(forExport) {
+    const L = rrLayout(); if (!L.cases.length) return "";
+    const F = `font-family="Arial, Helvetica, sans-serif"`, cab = rrCables(L), on = new Map(), sel = forExport ? null : rrSel, selDev = forExport ? null : rpSel && (rpFind(rpSel) || {}).it;
+    const selId = selDev && (selDev.kind === "rack" || selDev.kind === "hf" || selDev.kind === "extra") ? selDev.ref : "";
+    let s = "";
+    // 1. Racks et appareils (plaques)
+    L.cases.forEach((K) => {
+      const X = K.x, Y = K.y, IH = K.u * RP_UH;
+      s += `<text x="${X}" y="${Y - 16}" font-size="22" font-weight="700" fill="#111827" ${F}>${esc(K.title)}<tspan font-weight="400" fill="#6b7280"> · ${K.n > 1 ? (K.n === 2 ? "double " : "triple ") : ""}${K.u} U · vue de dos${K.c.lieu ? " · " + esc(K.c.lieu) : ""}</tspan></text>`;
+      s += `<rect x="${X}" y="${Y}" width="${K.cw}" height="${K.h}" rx="8" fill="#3a3f45"/><rect x="${X + 4}" y="${Y + 4}" width="${K.cw - 8}" height="${K.h - 8}" rx="6" fill="#2b2f33"/>`;
+      for (let k = 0; k < K.n; k++) {
+        const cx = X + rpX(k);
+        s += `<rect x="${cx + RP_SIDE}" y="${Y + RP_TOP}" width="483" height="${IH}" fill="#0c0e10"/>`;
+        // Vu de dos, les numéros d'U passent sur le montant de droite
+        for (let u = 0; u < K.u; u++) s += `<text x="${cx + RP_SIDE + 483 + RP_SIDE / 2}" y="${Y + RP_TOP + u * RP_UH + RP_UH / 2 + 4.5}" text-anchor="middle" font-size="13" font-weight="700" fill="#aab3bb" ${F}>${u + 1}</text>`;
+        if (K.n > 1) s += `<text x="${cx + RP_CW / 2}" y="${Y + RP_TOP - 7}" text-anchor="middle" font-size="14" font-weight="700" fill="#aab3bb" ${F}>${RP_COLN[K.n][K.n - 1 - k].toUpperCase()}</text>`;
+      }
+      K.items.forEach((r) => {
+        const pick = !forExport && rpSel === r.it.id;
+        s += `<g class="rrdev${pick ? " on" : ""}" data-rpi="${r.it.id}" transform="translate(${r.x.toFixed(1)} ${r.y.toFixed(1)})">${r.art}${pick ? `<rect x="1" y="1" width="${r.w - 2}" height="${r.hh - 2}" fill="none" stroke="#f59e0b" stroke-width="3" rx="2"/>` : ""}</g>`;
+        // Nom dans la marge, comme en face avant
+        if (K.n === 1 && !(r.half && K.items.some((q) => q !== r && q.half && q.at === r.at && q.x < r.x))) {
+          const twin = r.half && K.items.find((q) => q !== r && q.half && q.at === r.at), lab = twin ? `${r.title} / ${twin.title}` : r.title, cy = r.y + r.hh / 2, lx = X + K.cw + 14;
+          s += `<line x1="${X + K.cw - 4}" y1="${cy}" x2="${lx - 4}" y2="${cy}" stroke="#9aa3ab" stroke-width="1.2" stroke-dasharray="3 3"/><text x="${lx}" y="${cy + 7}" font-size="20" font-weight="700" fill="#111827" ${F}><tspan fill="#6b7280" font-weight="400">U${r.at} </tspan>${esc(lab.slice(0, 26))}</text>`;
+        }
+      });
+    });
+    // 2. Câbles : tracé à angle droit qui contourne les connecteurs, sauts aux croisements, flèches de sens
+    const reqs = [], renv = [];
+    const port = (o, other) => { const vy = other && other.y < o.y - 2 ? -1 : 1; return { x: o.x, y: o.y + vy * o.r, vx: 0, vy }; };
+    cab.forEach((k) => {
+      const dim = (sel && sel !== k.l.id) || (selId && ![k.l.a.n, k.l.b.n].includes(selId));
+      if (k.A && k.B) reqs.push({ a: port(k.A, k.B), b: port(k.B, k.A), k, dim });
+      else renv.push({ o: k.A || k.B, other: k.A ? `${k.nameB}${k.l.b.p ? " · " + k.l.b.p : ""}` : `${k.nameA}${k.l.a.p ? " · " + k.l.a.p : ""}`, out: k.A ? k.l.dir !== "ba" : k.l.dir === "ba" || !k.l.dir, k, dim });
+    });
+    const obst = L.list.map((o) => ({ x: o.x - o.r, y: o.y - o.r, w: o.r * 2, h: o.r * 2 }));
+    const polys = reqs.length ? synRouteAll(obst, reqs, { m: 3, stub: 4, gap: 10, fan: [-6, 0, 6], hard: 1, soft: 3 }) : [], hops = synHops(polys);
+    let lines = "", over = "";
+    reqs.forEach((r, i) => {
+      const { k } = r, P = PROTOS[k.pr] || PROTOS.Autre, c = rrCol(k.pr), hot = sel === k.l.id, w = P.w + (hot ? 2 : 0), pts = polys[i], hp = hops[i], dir = k.l.dir || "";
+      on.set(k.A.key, c); on.set(k.B.key, c);
+      const d = synPathD(pts, hp), fwd = dir === "ba" ? [...pts].reverse() : pts;
+      const flow = dir ? synFlow(fwd, c, dir === "ba" ? fwd.map((_, j) => hp[pts.length - 2 - j] || []) : hp) : synFlow2(pts, c, hp);
+      const op = r.dim ? ' opacity="0.25"' : "", tip = [k.num, `${k.A.title} · ${k.A.c.p} → ${k.B.title} · ${k.B.c.p}`, k.pr === "Autre" ? "" : k.pr, k.l.cable].filter(Boolean).join(" · ");
+      lines += `<g class="ln${hot ? " hot" : ""}" data-lk="${k.l.id}"${op}>${forExport ? "" : `<path d="${d}" stroke="transparent" stroke-width="14" fill="none"/>`}<title>${esc(tip)}</title><path d="${d}" stroke="#050607" stroke-width="${w + 3}" fill="none" stroke-linejoin="miter" opacity="0.9"/><path d="${d}" stroke="${c}" stroke-width="${w}"${P.d ? ` stroke-dasharray="${P.d}"` : ""} fill="none" stroke-linejoin="miter"/>${flow}${forExport ? "" : synNumTag(r.a, k.num, (PROTOS[k.pr] || PROTOS.Autre).c) + synNumTag(r.b, k.num, (PROTOS[k.pr] || PROTOS.Autre).c)}</g>`;
+      pts.forEach((p, j) => (hp[j] || []).forEach((v) => { const H = synHopArc(p, pts[j + 1], v), a = `M${H.a[0].toFixed(1)} ${H.a[1].toFixed(1)} ${H.arc}`; over += `<g${op}><path d="${a}" stroke="#050607" stroke-width="${w + 3}" fill="none"/><path d="${a}" stroke="${c}" stroke-width="${w}" fill="none"/></g>`; }));
+    });
+    renv.forEach((r) => {
+      const c = rrCol(r.k.pr), p = { x: r.o.x, y: r.o.y + r.o.r, vx: 0, vy: 1 }; on.set(r.o.key, c);
+      lines += `<g class="ln${sel === r.k.l.id ? " hot" : ""}" data-lk="${r.k.l.id}"${r.dim ? ' opacity="0.25"' : ""}><title>${esc(`${r.k.num} · ${r.o.title} · ${r.o.c.p} → ${r.other}${r.k.l.cable ? " · " + r.k.l.cable : ""}`)}</title>${synRenvoi(p, "→ " + r.other, c, (PROTOS[r.k.pr] || PROTOS.Autre).w, r.out).replace('fill="#fff"', 'fill="#111827"')}</g>`;
+    });
+    // 3. Connecteurs par-dessus (anneau de la couleur du câble, orange quand on vient de le toucher), puis les repères
+    let cs = "", labs = "";
+    L.list.forEach((o) => {
+      const pend = !forExport && rrPend === o.key, ring = pend ? "#f59e0b" : on.get(o.key) || "";
+      cs += `<g class="rrc${pend ? " pend" : ""}" data-rr="${esc(o.key)}">${rrConnSvg(o.c.t, o.x, o.y, o.r, ring)}${forExport ? "" : `<circle cx="${o.x.toFixed(1)}" cy="${o.y.toFixed(1)}" r="${Math.max(10, o.r + 3).toFixed(1)}" fill="transparent"><title>${esc(`${o.title} · ${o.c.p}`)}</title></circle>`}</g>`;
+    });
+    L.devs.forEach((r) => { if (r.lab) labs += `<g pointer-events="none" transform="translate(${r.x.toFixed(1)} ${r.y.toFixed(1)})">${r.lab}</g>`; });
+    const W = L.W + 20, H = L.H + (renv.length ? 30 : 0), size = forExport ? `width="${W}" height="${H}"` : `width="${Math.round(W * rpZoom)}" height="${Math.round(H * rpZoom)}"`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 0 ${W} ${H}" ${size}><defs>${synMarkers()}</defs><rect x="-10" y="0" width="${W}" height="${H}" fill="#fff"/>${s}${lines}<g class="hops" pointer-events="none">${over}</g>${cs}${labs}</svg>`;
+  }
+  // Tableau des câbles vus de dos : même numéro qu'au synoptique
+  const RR_HEAD = ["N°", "De", "Connecteur", "Vers", "Connecteur", "Type", "Câble / notes"];
+  function rrRows() {
+    const L = rrLayout();
+    return rrCables(L).map((k) => ({ k, cells: [k.num, k.A ? k.A.title : k.nameA, k.l.a.p || "", k.B ? k.B.title : k.nameB, k.l.b.p || "", k.pr, k.l.cable || ""] }));
+  }
+  function rrLink(a, b) {
+    const pa = RRC_PROTO(a.c), pb = RRC_PROTO(b.c), pr = pa === pb ? pa : protoOfName(a.c.p) || protoOfName(b.c.p) || "";
+    const l = { id: nid(), a: { n: a.n, p: a.c.p }, b: { n: b.n, p: b.c.p }, proto: PROTOS[pr] && pr !== "Autre" ? pr : "", cable: "" };
+    synState().links.push(l); return l;
+  }
+  function rrDel(id) { const S = synState(); S.links = S.links.filter((l) => l.id !== id); if (rrSel === id) rrSel = null; commit(true); }
+  function renderRackRear() {
+    const host = $("#rpRear");
+    if (!rpState().cases.length) { host.innerHTML = `<div class="panel"><p class="hint" style="margin:0">Aucun rack pour l'instant. « + Flight rack » en crée un ; la face arrière montre ensuite les connecteurs de chaque appareil.</p></div>`; return; }
+    host.innerHTML = `<div class="rpstage rrstage">${rrSvg(false).replace("<svg ", `<svg id="rrSvg" role="img" aria-label="Racks vus de dos, avec leurs câbles" `)}</div>${rrTable()}`;
+  }
+  function rrTable() {
+    const rows = rrRows();
+    return `<h2 class="synh">Câbles vus de dos</h2>` + (rows.length ? `<div class="table-wrap"><table class="master rrtbl"><thead><tr>${RR_HEAD.map((h) => `<th>${h}</th>`).join("")}<th></th></tr></thead><tbody>${rows.map(({ k, cells }) => `<tr data-lk="${k.l.id}"${rrSel === k.l.id ? ' class="hit"' : ""}><td><span class="rrnum" style="background:${(PROTOS[k.pr] || PROTOS.Autre).c}">${esc(cells[0])}</span></td>${cells.slice(1).map((v) => `<td>${esc(v)}</td>`).join("")}<td class="x"><button type="button" data-rrdel="${k.l.id}" title="Retirer le câble" aria-label="Retirer le câble">×</button></td></tr>`).join("")}</tbody></table></div><p class="hint">Ce sont les liaisons du synoptique : même numéro, même protocole. Le type de câble et les notes se changent dans <button class="btn small" type="button" data-go="syn">Synoptique</button></p>` : `<p class="hint">Pas encore de câble. Touche un connecteur puis un autre pour les relier.</p>`);
+  }
+  function rrSetFace(f) {
+    rpFace = f === "dos" ? "dos" : ""; rrPend = null; rrSel = null;
+    try { localStorage.setItem("patch-live-rpface", rpFace); } catch (e) { /* ignore */ }
+    renderRackplan();
+  }
+  function rackRearBind() {
+    $("#rpFace").addEventListener("click", (e) => { const b = e.target.closest("button[data-face]"); if (b) rrSetFace(b.dataset.face); });
+    $("#rpRear").addEventListener("click", (e) => {
+      if (!e.target.closest("#rrSvg")) return;
+      const c = e.target.closest("g.rrc"), cb = e.target.closest("g.ln[data-lk]"), dv = e.target.closest("g.rrdev");
+      if (c) {
+        const L = rrLayout(), o = L.conns.get(c.dataset.rr); if (!o) return;
+        if (rrPend === o.key) { rrPend = null; renderRackplan(); return; }
+        if (rrPend) { const a = L.conns.get(rrPend); rrPend = null; if (a) { const l = rrLink(a, o); rrSel = l.id; commit(true); notice(`Câble ${esc(synNum(l, -1))} : ${esc(a.title)} · ${esc(a.c.p)} → ${esc(o.title)} · ${esc(o.c.p)}.`); } return; }
+        const has = rrCables(L).find((k) => (k.A && k.A.key === o.key) || (k.B && k.B.key === o.key));
+        if (has) { rrSel = has.l.id; renderRackplan(); return; }
+        rrPend = o.key; rrSel = null; renderRackplan(); notice(`${esc(o.title)} · ${esc(o.c.p)} : touche maintenant le connecteur d'arrivée (le même pour annuler).`); return;
+      }
+      if (cb) { rrSel = rrSel === cb.dataset.lk ? null : cb.dataset.lk; rrPend = null; renderRackplan(); return; }
+      if (dv) { rpSel = rpSel === dv.dataset.rpi ? null : dv.dataset.rpi; rrSel = null; rrPend = null; renderRackplan(); return; }
+      if (rrPend || rrSel || rpSel) { rrPend = null; rrSel = null; rpSel = null; renderRackplan(); }
+    });
+    // Tableau sous le dessin : toucher une ligne surligne le câble
+    $("#rpRear").addEventListener("click", (e) => {
+      if (!e.target.closest(".rrtbl")) return;
+      const b = e.target.closest("[data-rrdel]"); if (b) { rrDel(b.dataset.rrdel); return; }
+      const tr = e.target.closest("tr[data-lk]"); if (tr) { rrSel = rrSel === tr.dataset.lk ? null : tr.dataset.lk; renderRackplan(); }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (view !== "rackplan" || rpFace !== "dos" || /INPUT|SELECT|TEXTAREA/.test((document.activeElement && document.activeElement.tagName) || "")) return;
+      if ((e.key === "Delete" || e.key === "Backspace") && rrSel) { e.preventDefault(); rrDel(rrSel); }
+      if (e.key === "Escape" && (rrSel || rrPend)) { rrSel = null; rrPend = null; renderRackplan(); }
+    });
+  }
+  function ctxRackRear(e, t) {
+    const cb = t.closest("#rrSvg g.ln[data-lk]"), dv = t.closest("#rrSvg g.rrdev");
+    if (cb) { const id = cb.dataset.lk; rrSel = id; renderRackplan(); return ["Câble", [{ t: "Voir dans le synoptique", fn: () => { setView("syn"); tdFlashSel(`#synLinks tr[data-lk="${id}"]`); } }, "-", { t: "Retirer le câble", danger: true, fn: () => rrDel(id) }]]; }
+    if (dv) { const f = rpFind(dv.dataset.rpi); if (!f) return null; rpSel = f.it.id; return [rpLabel(f.it), [{ t: "Voir en face avant", fn: () => rrSetFace("") }, f.it.kind === "extra" || f.it.kind === "rack" ? { t: "Voir dans le synoptique", fn: () => { synSel = f.it.ref; setView("syn"); } } : null].filter(Boolean)]; }
+    return null;
+  }
+  function rrPng() {
+    return new Promise((resolve) => {
+      const svg = rrSvg(true); if (!svg) return resolve(null);
+      const img = new Image();
+      img.onload = () => { try { const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; c.getContext("2d").drawImage(img, 0, 0); resolve({ data: c.toDataURL("image/png"), w: img.width, h: img.height }); } catch (err) { resolve(null); } };
+      img.onerror = () => resolve(null);
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    });
+  }
   const RP_ZOOMS = [0.4, 0.55, 0.75, 1, 1.5, 2];
   let rpZoom = (() => { try { const z = Number(localStorage.getItem("patch-live-rpzoom")); return RP_ZOOMS.includes(z) ? z : 1; } catch (e) { return 1; } })();
   function rpSetZoom(d) { rpZoom = RP_ZOOMS[Math.max(0, Math.min(RP_ZOOMS.length - 1, RP_ZOOMS.indexOf(rpZoom) + d))]; try { localStorage.setItem("patch-live-rpzoom", String(rpZoom)); } catch (e) { /* ignore */ } renderRackplan(); }
   function renderRackplan() {
     const P = rpState(); rpAddDatalist();
+    // Face arrière : tous les racks vus de dos sur un seul dessin, avec les câbles
+    const dos = rpFace === "dos";
+    $("#rpFace").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.face === "dos") === dos)));
+    $("#rpCases").hidden = dos; $("#rpRear").hidden = !dos;
+    $("#rpHint").textContent = dos ? "Vue de dos : gauche et droite inversées. Touche un connecteur puis un autre pour tirer un câble ; les câbles sont ceux du synoptique." : "Vue de face, U numérotés depuis le haut. Les appareils viennent de Racks et I/O et du synoptique. Alt + glisser un appareil le duplique.";
+    $("#rpCases").closest(".rp-wrap").classList.toggle("rear", dos); $("#rpSide").hidden = dos;
+    if (dos) { $("#rpZoomVal").textContent = Math.round(rpZoom * 100) + " %"; renderRackRear(); return; }
     // Zoom : en dessous de 100 %, les racks sont plus petits et se rangent à plusieurs par ligne ; au-dessus, ils grandissent et défilent
     const cs = $("#rpCases"); cs.style.setProperty("--rpz", Math.min(1, rpZoom)); cs.style.setProperty("--rpzi", Math.max(1, rpZoom)); cs.classList.toggle("zin", rpZoom > 1); $("#rpZoomVal").textContent = Math.round(rpZoom * 100) + " %";
     $("#rpCases").innerHTML = P.cases.length ? P.cases.map((c) => {
@@ -9914,19 +10193,23 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   // Routage orthogonal : graphe de couloirs entre les boîtes (bords écartés de M, milieux et voies parallèles), puis A* qui
   // compte la longueur, chaque coude, les croisements et surtout les tronçons déjà pris par un autre câble.
   const SYN_M = 16, SYN_STUB = 26;
-  function synRouteAll(nodes, reqs) {
-    const obs = nodes.map((n) => ({ x0: n.x - SYN_M, y0: n.y - SYN_M, x1: n.x + n.w + SYN_M, y1: n.y + n.h + SYN_M }));
+  function synRouteAll(nodes, reqs, opt) {
+    // opt : marge autour des obstacles et longueur du bout de câble devant un port (plus serrés pour les racks vus de dos)
+    const M = opt && opt.m != null ? opt.m : SYN_M, STUB = opt && opt.stub != null ? opt.stub : SYN_STUB;
+    // gap : passage le plus étroit qui reçoit des voies ; fan : voies posées dans un passage étroit ; hard / soft : zones gardées devant les ports
+    const GAP = (opt && opt.gap) || 24, FAN = (opt && opt.fan) || [0], HARD = opt && opt.hard != null ? opt.hard : 6, SOFT = opt && opt.soft != null ? opt.soft : 26;
+    const obs = nodes.map((n) => ({ x0: n.x - M, y0: n.y - M, x1: n.x + n.w + M, y1: n.y + n.h + M }));
     const inside = (x, y) => obs.some((o) => x > o.x0 + 0.5 && x < o.x1 - 0.5 && y > o.y0 + 0.5 && y < o.y1 - 0.5);
-    reqs.forEach((r) => [r.a, r.b].forEach((p) => { p.x = Math.round(p.x * 2) / 2; p.y = Math.round(p.y * 2) / 2; p.sx = p.x + p.vx * SYN_STUB; p.sy = p.y + p.vy * SYN_STUB; }));
+    reqs.forEach((r) => [r.a, r.b].forEach((p) => { p.x = Math.round(p.x * 2) / 2; p.y = Math.round(p.y * 2) / 2; p.sx = p.x + p.vx * STUB; p.sy = p.y + p.vy * STUB; }));
     // Deux ports face à face dans un passage étroit : on raccourcit leurs bouts de câble pour qu'ils ne se chevauchent pas (sinon on croirait les deux câbles reliés)
     const ends = reqs.flatMap((r) => [r.a, r.b]);
     ends.forEach((p) => ends.forEach((q) => {
-      if (p.vx === 1 && q.vx === -1 && q.x > p.x && Math.abs(p.y - q.y) < 12 && p.sx > q.sx - 12) { const L = Math.max(SYN_M, Math.floor((q.x - p.x) / 2 - 7)); p.sx = Math.min(p.sx, p.x + L); q.sx = Math.max(q.sx, q.x - L); }
-      if (p.vy === 1 && q.vy === -1 && q.y > p.y && Math.abs(p.x - q.x) < 12 && p.sy > q.sy - 12) { const L = Math.max(SYN_M, Math.floor((q.y - p.y) / 2 - 7)); p.sy = Math.min(p.sy, p.y + L); q.sy = Math.max(q.sy, q.y - L); }
+      if (p.vx === 1 && q.vx === -1 && q.x > p.x && Math.abs(p.y - q.y) < 12 && p.sx > q.sx - 12) { const L = Math.max(M, Math.floor((q.x - p.x) / 2 - 7)); p.sx = Math.min(p.sx, p.x + L); q.sx = Math.max(q.sx, q.x - L); }
+      if (p.vy === 1 && q.vy === -1 && q.y > p.y && Math.abs(p.x - q.x) < 12 && p.sy > q.sy - 12) { const L = Math.max(M, Math.floor((q.y - p.y) / 2 - 7)); p.sy = Math.min(p.sy, p.y + L); q.sy = Math.max(q.sy, q.y - L); }
     }));
     const lanes = (lo, hi, ends) => {
       const s = new Set([...lo, ...hi, ...ends].map((v) => Math.round(v * 2) / 2)), base = [...s].sort((a, b) => a - b);
-      for (let i = 0; i + 1 < base.length; i++) { const a = base[i], b = base[i + 1]; if (b - a < 24) continue; const m = Math.round((a + b) / 2); s.add(m); if (b - a > 60) { s.add(m - 12); s.add(m + 12); } if (b - a > 110) { s.add(m - 24); s.add(m + 24); } }
+      for (let i = 0; i + 1 < base.length; i++) { const a = base[i], b = base[i + 1]; if (b - a < GAP) continue; const m = Math.round((a + b) / 2); if (b - a < 24) { FAN.forEach((o) => { if (m + o > a + 2 && m + o < b - 2) s.add(m + o); }); continue; } s.add(m); if (b - a > 60) { s.add(m - 12); s.add(m + 12); } if (b - a > 110) { s.add(m - 24); s.add(m + 24); } }
       const mn = Math.min(...base), mx = Math.max(...base); [mn - 30, mn - 54, mx + 30, mx + 54].forEach((v) => s.add(v));
       return [...s].sort((a, b) => a - b);
     };
@@ -9939,7 +10222,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const edgeOk = new Map();
     // Devant chaque port : le bout de câble qui en sort est réservé (aucun autre câble ne passe dessus), et un peu plus loin on évite d'y passer
     const zone = (e, extra, half) => { const len = Math.abs(e.sx - e.x) + Math.abs(e.sy - e.y) + extra, tx = e.x + e.vx * len, ty = e.y + e.vy * len; return e.vx ? { x0: Math.min(e.x, tx), x1: Math.max(e.x, tx), y0: e.y - half, y1: e.y + half } : { x0: e.x - half, x1: e.x + half, y0: Math.min(e.y, ty), y1: Math.max(e.y, ty) }; };
-    const keep = reqs.map((r) => [r.a, r.b].map((e) => ({ hard: zone(e, 6, 5), soft: zone(e, 26, 11) })));
+    const keep = reqs.map((r) => [r.a, r.b].map((e) => ({ hard: zone(e, HARD, 5), soft: zone(e, SOFT, 11) })));
     const segIn = (x1, y1, x2, y2, o) => (Math.abs(y1 - y2) < 0.01 ? y1 > o.y0 && y1 < o.y1 && Math.max(x1, x2) > o.x0 && Math.min(x1, x2) < o.x1 : x1 > o.x0 && x1 < o.x1 && Math.max(y1, y2) > o.y0 && Math.min(y1, y2) < o.y1);
     const step = (p, d) => {
       const i = p % NX, j = (p - i) / NX, ni = i + DX[d], nj = j + DY[d];
@@ -12151,7 +12434,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   }
 
   // ---------- Impression ----------
-  const PRINT_PARTS = [["master", "Master patch", true], ["sorties", "Sorties", true], ["hf", "Distribution HF", true], ["boites", "Boîtiers", true], ["racks", "Racks et I/O", true], ["m8", "Patch M8", true], ["liste", "Liste matériel", true], ["plan", "Plan de scène", true], ["syn", "Synoptique", true], ["rackplan", "Plans de rack", true], ["cond", "Conditionnement", true], ["charge", "Plan de chargement", true], ["local", "Local console", true], ["com", "Intercom", true], ["net", "Réseau", true], ["todo", "To-do", false], ["journal", "Journal", false]];
+  const PRINT_PARTS = [["master", "Master patch", true], ["sorties", "Sorties", true], ["hf", "Distribution HF", true], ["boites", "Boîtiers", true], ["racks", "Racks et I/O", true], ["m8", "Patch M8", true], ["liste", "Liste matériel", true], ["plan", "Plan de scène", true], ["syn", "Synoptique", true], ["rackplan", "Plans de rack", true], ["rackrear", "Racks vus de dos (câbles)", true], ["cond", "Conditionnement", true], ["charge", "Plan de chargement", true], ["local", "Local console", true], ["com", "Intercom", true], ["net", "Réseau", true], ["todo", "To-do", false], ["journal", "Journal", false]];
   const PRINT_CSS = `@page { size: A4 landscape; margin: 10mm; }
     .rpblk { display: grid; grid-template-columns: 1.3fr 1fr; gap: 6mm; align-items: start; break-inside: avoid; margin-bottom: 6mm; } .rpblk tr.muted td { color: #9aa3ad; }
     .prcover { height: 32mm; margin-bottom: 4mm; border-radius: 2mm; background-size: cover; background-repeat: no-repeat; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -12215,6 +12498,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     liste: () => { renderListe(); return `<div class="cols">${[...$("#v-liste").querySelectorAll(".two .panel")].map((p) => `<div class="blk">${printTables(p)}</div>`).join("")}</div>${(state.materiel || []).length ? printTables($("#manTbl").closest(".panel")) : ""}`; },
     plan: () => (planState().items.length ? planSvgMarkup(true) : ""),
     rackplan: () => rpState().cases.map((c) => `<div class="blk rpblk"><div class="rpimg">${rpCaseSvg(c, true).replace(/ width="\d+" height="\d+"/, ' style="width:100%;height:auto;max-height:170mm"')}</div><table><thead><tr>${rpHead().map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rpRows(c).map((r) => `<tr${r[1] === "libre" ? ' class="muted"' : ""}>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`).join(""),
+    rackrear: () => { const rows = rrRows(); if (!rows.length) return ""; const svg = rrSvg(true); return `<div class="blk">${svg.replace(/ width="\d+" height="\d+"/, ' style="width:100%;height:auto;max-height:150mm"')}</div><h2>Câbles</h2><table><thead><tr>${RR_HEAD.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.cells.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`; },
     syn: () => { const svg = synSvg(true); if (!svg || (!synState().links.length && state.racks.length < 2)) return ""; const rows = synLinkRows(); return `<div class="blk">${svg.replace(/ width="\d+" height="\d+"/, ' style="width:100%;height:auto;max-height:150mm"')}</div>${rows.length ? `<h2>Liaisons</h2><table><thead><tr>${SYN_HEAD.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""}<h2>Horloge</h2><table><thead><tr>${CLK_HEAD.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${synClockRows().map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`; },
     cond: () => cdPrint(),
     charge: () => chPrint(),
@@ -13718,6 +14002,16 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       sy.addImage(id, { tl: { col: 0, row: sy.rowCount + 1 }, ext: { width: sp.w * scale, height: sp.h * scale } });
       page(sy, true);
     }
+    const rrr = rrRows(), rp = rrr.length ? await rrPng() : null;
+    if (rp) {
+      const rs2 = wb.addWorksheet("Racks vus de dos");
+      rs2.addRow([`Racks vus de dos · ${titre} · câbles`]).font = { bold: true, size: 14 };
+      styleHead(rs2.addRow(RR_HEAD)); rrr.forEach((r) => rs2.addRow(r.cells));
+      [8, 26, 18, 26, 18, 14, 30].forEach((w, i) => { rs2.getColumn(i + 1).width = w; });
+      const id = wb.addImage({ base64: rp.data, extension: "png" }), scale = Math.min(1, 1100 / rp.w);
+      rs2.addImage(id, { tl: { col: 0, row: rs2.rowCount + 1 }, ext: { width: rp.w * scale, height: rp.h * scale } });
+      page(rs2, true);
+    }
     cdSheet(wb, titre);
     await chSheet(wb, titre);
     freeSheet(wb, "locaux", titre);
@@ -14258,7 +14552,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       commit(true);
     });
     $("#manTbl").addEventListener("click", (e) => { const b = e.target.closest("button[data-delman]"); if (!b) return; state.materiel = state.materiel.filter((m) => m.id !== b.dataset.delman); commit(true); });
-    planBind(); rackplanBind(); tdBind(); chBind(); cdBind();
+    planBind(); rackplanBind(); rackRearBind(); tdBind(); chBind(); cdBind();
     synBind();
     hfBind(); kbBind(); spxPatchBind(); m8Bind();
     ["#v-materiel", "#v-reglbox"].forEach((sel) => { const setup = $(sel); setup.addEventListener("change", onSetupChange); setup.addEventListener("click", onSetupClick); });
@@ -15521,7 +15815,8 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     let x = e.clientX, y = e.clientY;
     if (!x && !y) { const r = t.getBoundingClientRect(); x = r.left + 12; y = r.bottom + 2; }
     let m = null, g;
-    if ((g = t.closest("svg.rpsvg") || (t.closest(".rpstage") && t.closest(".rpstage").querySelector("svg.rpsvg")))) m = ctxRackplan(e, g, t);
+    if (t.closest("#rrSvg")) m = ctxRackRear(e, t);
+    else if ((g = t.closest("svg.rpsvg") || (t.closest(".rpstage") && t.closest(".rpstage").querySelector("svg.rpsvg")))) m = ctxRackplan(e, g, t);
     else if (t.closest("#v-plan .plan-stage")) m = ctxPlan(e, t);
     else if (t.closest("#v-charge") && t.closest("g.chit[data-chc], .chchip[data-chc], [data-chrow]") && !t.closest("textarea")) m = ctxCharge(e, t);
     else if (t.closest("#synStage")) m = ctxSyn(e, t);
