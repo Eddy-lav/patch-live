@@ -590,6 +590,9 @@ svg, svg text { letter-spacing: normal; word-spacing: normal; }
 /* Plans de rack, face arrière : un seul dessin pour tous les racks, câbles au tracé du synoptique */
 .rrstage { padding: 8px; }
 .rrstage svg { display: block; }
+g.rhd, g.rhauto { cursor: pointer; touch-action: none; }
+g.rhd[data-o="h"] { cursor: ns-resize; }
+g.rhd[data-o="v"] { cursor: ew-resize; }
 #rrSvg g.rrc, #rrSvg g.ln, #rrSvg g.rrdev { cursor: pointer; }
 #rrSvg .cnum { display: none; pointer-events: none; }
 #rrSvg g.ln:hover .cnum, #rrSvg g.ln.hot .cnum { display: inline; }
@@ -10396,7 +10399,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   }
   // Câbles d'une vue de dos (Plans de rack, Câblage HF) : même tracé que le synoptique. cabs : { l, A, B, pr, num, dim, nameA, nameB } ;
   // un câble dont un seul bout est dessiné finit sur un renvoi étiqueté. Renvoie les câbles, les ponts des sauts et la couleur de chaque connecteur pris.
-  function rrCableLayer(list, cabs, sel, forExport) {
+  function rrCableLayer(list, cabs, sel, forExport, view) {
     const reqs = [], renv = [], on = new Map();
     const port = (o, other) => { const vy = other && other.y < o.y - 2 ? -1 : 1; return { x: o.x, y: o.y + vy * o.r, vx: 0, vy }; };
     cabs.forEach((k) => {
@@ -10404,7 +10407,11 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       else if (k.A || k.B) renv.push({ o: k.A || k.B, other: k.A ? `${k.nameB}${k.l.b.p ? " · " + k.l.b.p : ""}` : `${k.nameA}${k.l.a.p ? " · " + k.l.a.p : ""}`, out: k.A ? k.l.dir !== "ba" : k.l.dir === "ba" || !k.l.dir, k, dim: k.dim });
     });
     const obst = list.map((o) => ({ x: o.x - o.r, y: o.y - o.r, w: o.r * 2, h: o.r * 2 }));
-    const polys = reqs.length ? synRouteAll(obst, reqs, { m: 3, stub: 4, gap: 10, fan: [-6, 0, 6], hard: 1, soft: 3 }) : [], hops = synHops(polys);
+    // Tracé fait à la main (poignées) : gardé tant que les deux connecteurs n'ont pas bougé l'un par rapport à l'autre, sinon on revient au tracé auto
+    const man = reqs.map((r) => rrManual(r.k.l, view, r.a, r.b)), auto = reqs.filter((_, i) => !man[i]);
+    const ap = auto.length ? synRouteAll(obst, auto, { m: 3, stub: 4, gap: 10, fan: [-6, 0, 6], hard: 1, soft: 3, sp: 6 }) : [];
+    let ai = 0; const polys = reqs.map((_, i) => man[i] || ap[ai++]), hops = synHops(polys);
+    let hand = "";
     let lines = "", over = "";
     reqs.forEach((r, i) => {
       const { k } = r, P = PROTOS[k.pr] || PROTOS.Autre, c = k.col || rrCol(k.pr), hot = sel === k.l.id, w = P.w + (hot ? 2 : 0), pts = polys[i], hp = hops[i], dir = k.l.dir || "";
@@ -10414,12 +10421,65 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       const op = r.dim ? ' opacity="0.25"' : "", tip = [k.num, `${k.A.title} · ${k.A.c.p} → ${k.B.title} · ${k.B.c.p}`, k.pr === "Autre" ? "" : k.pr, k.l.cable].filter(Boolean).join(" · ");
       lines += `<g class="ln${hot ? " hot" : ""}" data-lk="${k.l.id}"${op}>${forExport ? "" : `<path d="${d}" stroke="transparent" stroke-width="14" fill="none"/>`}<title>${esc(tip)}</title><path d="${d}" stroke="#050607" stroke-width="${w + 3}" fill="none" stroke-linejoin="miter" opacity="0.9"/><path d="${d}" stroke="${c}" stroke-width="${w}"${P.d ? ` stroke-dasharray="${P.d}"` : ""} fill="none" stroke-linejoin="miter"/>${flow}${forExport ? "" : synNumTag(r.a, k.num, k.col || P.c) + synNumTag(r.b, k.num, k.col || P.c)}</g>`;
       pts.forEach((p, j) => (hp[j] || []).forEach((v) => { const H = synHopArc(p, pts[j + 1], v), a = `M${H.a[0].toFixed(1)} ${H.a[1].toFixed(1)} ${H.arc}`; over += `<g${op}><path d="${a}" stroke="#050607" stroke-width="${w + 3}" fill="none"/><path d="${a}" stroke="${c}" stroke-width="${w}" fill="none"/></g>`; }));
+      if (hot && !forExport && view) hand = rrHandles(k.l, pts, view, !!man[i]);
     });
     renv.forEach((r) => {
       const c = r.k.col || rrCol(r.k.pr), p = { x: r.o.x, y: r.o.y + r.o.r, vx: 0, vy: 1 }; on.set(r.o.key, c);
       lines += `<g class="ln${sel === r.k.l.id ? " hot" : ""}" data-lk="${r.k.l.id}"${r.dim ? ' opacity="0.25"' : ""}><title>${esc(`${r.k.num} · ${r.o.title} · ${r.o.c.p} → ${r.other}${r.k.l.cable ? " · " + r.k.l.cable : ""}`)}</title>${synRenvoi(p, "→ " + r.other, c, (PROTOS[r.k.pr] || PROTOS.Autre).w, r.out).replace('fill="#fff"', 'fill="#111827"')}</g>`;
     });
-    return { lines, over, on };
+    return { lines, over, on, hand };
+  }
+  // Tracé à la main d'un câble (comme dans OmniGraffle) : l.route[view] = { a, b, p } ; a et b : connecteurs au moment du réglage, p : coudes.
+  function rrManual(l, view, a, b) {
+    const R = view && l.route && l.route[view]; if (!R || !Array.isArray(R.p) || !R.a || !R.b) return null;
+    const dax = a.x - R.a[0], day = a.y - R.a[1];
+    if (Math.abs(b.x - R.b[0] - dax) > 1 || Math.abs(b.y - R.b[1] - day) > 1) return null;
+    return [[a.x, a.y], ...R.p.map(([x, y]) => [x + dax, y + day]), [b.x, b.y]];
+  }
+  // Poignées du câble choisi : une par tronçon déplaçable (ceux qui ne touchent pas un connecteur), et une pastille pour revenir au tracé auto
+  function rrHandles(l, pts, view, isMan) {
+    let s = `<g class="rhds" data-lk="${l.id}" data-v="${view}" data-pts="${pts.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ")}">`;
+    for (let i = 1; i + 2 < pts.length; i++) {
+      const [x1, y1] = pts[i], [x2, y2] = pts[i + 1], h = Math.abs(y1 - y2) < 0.01; if (Math.abs(x1 - x2) + Math.abs(y1 - y2) < 8) continue;
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      s += `<g class="rhd" data-i="${i}" data-o="${h ? "h" : "v"}"><title>Glisser pour déplacer ce tronçon</title><rect x="${(mx - (h ? 11 : 6)).toFixed(1)}" y="${(my - (h ? 6 : 11)).toFixed(1)}" width="${h ? 22 : 12}" height="${h ? 12 : 22}" rx="4" fill="#f59e0b" stroke="#111827" stroke-width="1.5"/><path d="${h ? `M${mx - 4} ${my - 2}h8M${mx - 4} ${my + 2}h8` : `M${mx - 2} ${my - 4}v8M${mx + 2} ${my - 4}v8`}" stroke="#111827" stroke-width="1.2"/></g>`;
+    }
+    if (isMan) { const [x, y] = pts[Math.floor(pts.length / 2)]; s += `<g class="rhauto"><title>Revenir au tracé automatique</title><rect x="${(x + 14).toFixed(1)}" y="${(y - 11).toFixed(1)}" width="62" height="22" rx="11" fill="#111827"/><text x="${(x + 45).toFixed(1)}" y="${(y + 4.5).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Arial, Helvetica, sans-serif">↺ Auto</text></g>`; }
+    return s + "</g>";
+  }
+  // Glisser une poignée : le tronçon suit la souris (ou le doigt) perpendiculairement à lui-même, puis le tracé est enregistré sur la liaison
+  function rrDragBind(host, svgSel, rerender) {
+    let D = null;
+    const pt = (e) => { const svg = host.querySelector(svgSel), m = svg.getScreenCTM(); if (!m) return null; const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(m.inverse()); };
+    const toD = (P) => "M" + P.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L");
+    host.addEventListener("pointerdown", (e) => {
+      const hd = e.target.closest(svgSel + " g.rhd"), au = e.target.closest(svgSel + " g.rhauto");
+      if (au) { e.preventDefault(); e.stopPropagation(); const g = au.closest("g.rhds"), l = synState().links.find((q) => q.id === g.dataset.lk); if (l && l.route) { delete l.route[g.dataset.v]; if (!Object.keys(l.route).length) delete l.route; commit(true); } return; }
+      if (!hd) return;
+      e.preventDefault(); e.stopPropagation();
+      const g = hd.closest("g.rhds"), P = g.dataset.pts.split(" ").map((v) => v.split(",").map(Number)), p0 = pt(e); if (!p0) return;
+      const pre = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      pre.setAttribute("fill", "none"); pre.setAttribute("stroke", "#f59e0b"); pre.setAttribute("stroke-width", "4"); pre.setAttribute("stroke-dasharray", "8 5"); pre.setAttribute("d", toD(P)); pre.style.pointerEvents = "none";
+      g.parentNode.insertBefore(pre, g);
+      const ln = host.querySelector(`${svgSel} g.ln[data-lk="${g.dataset.lk}"]`); if (ln) ln.style.opacity = "0.25";
+      D = { g, P, P0: P.map((p) => p.slice()), i: +hd.dataset.i, h: hd.dataset.o === "h", p0, pre, id: g.dataset.lk, view: g.dataset.v, moved: false };
+      try { hd.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+    });
+    host.addEventListener("pointermove", (e) => {
+      if (!D) return; const p = pt(e); if (!p) return;
+      const ax = D.h ? 1 : 0, d = Math.round(((D.h ? p.y - D.p0.y : p.x - D.p0.x)) / 2) * 2;
+      if (Math.abs(d) >= 2) D.moved = true;
+      D.P[D.i][ax] = D.P0[D.i][ax] + d; D.P[D.i + 1][ax] = D.P0[D.i + 1][ax] + d; D.pre.setAttribute("d", toD(D.P));
+    });
+    const end = () => {
+      if (!D) return; const X = D; D = null;
+      if (!X.moved) { X.pre.remove(); const ln = host.querySelector(`${svgSel} g.ln[data-lk="${X.id}"]`); if (ln) ln.style.opacity = ""; return; }
+      const l = synState().links.find((q) => q.id === X.id); if (!l) { rerender(); return; }
+      const P = X.P, n = P.length;
+      l.route = { ...(l.route || {}), [X.view]: { a: P[0].slice(), b: P[n - 1].slice(), p: P.slice(1, n - 1).map((q) => [+q[0].toFixed(1), +q[1].toFixed(1)]) } };
+      commit(true);
+    };
+    host.addEventListener("pointerup", end); host.addEventListener("pointercancel", end);
   }
   function rrSvg(forExport) {
     const L = rrLayout(); if (!L.cases.length) return "";
@@ -10449,7 +10509,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       });
     });
     // 2. Câbles : tracé à angle droit qui contourne les connecteurs, sauts aux croisements, flèches de sens
-    const { lines, over, on: onC } = rrCableLayer(L.list, cab.map((k) => ({ ...k, dim: (sel && sel !== k.l.id) || (selId && ![k.l.a.n, k.l.b.n].includes(selId)) })), sel, forExport);
+    const { lines, over, on: onC, hand } = rrCableLayer(L.list, cab.map((k) => ({ ...k, dim: (sel && sel !== k.l.id) || (selId && ![k.l.a.n, k.l.b.n].includes(selId)) })), sel, forExport, "rr");
     onC.forEach((v, k) => on.set(k, v));
     const renv = cab.filter((k) => !(k.A && k.B));
     // 3. Connecteurs par-dessus (anneau de la couleur du câble, orange quand on vient de le toucher), puis les repères
@@ -10460,7 +10520,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     });
     L.devs.forEach((r) => { if (r.lab) labs += `<g pointer-events="none" transform="translate(${r.x.toFixed(1)} ${r.y.toFixed(1)})">${r.lab}</g>`; });
     const W = L.W + 20, H = L.H + (renv.length ? 30 : 0), size = forExport ? `width="${W}" height="${H}"` : `width="${Math.round(W * rpZoom)}" height="${Math.round(H * rpZoom)}"`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 0 ${W} ${H}" ${size}><defs>${synMarkers()}</defs><rect x="-10" y="0" width="${W}" height="${H}" fill="#fff"/>${s}${lines}<g class="hops" pointer-events="none">${over}</g>${cs}${labs}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 0 ${W} ${H}" ${size}><defs>${synMarkers()}</defs><rect x="-10" y="0" width="${W}" height="${H}" fill="#fff"/>${s}${lines}<g class="hops" pointer-events="none">${over}</g>${cs}${labs}${hand || ""}</svg>`;
   }
   // Tableau des câbles vus de dos : même numéro qu'au synoptique
   const RR_HEAD = ["N°", "De", "Connecteur", "Vers", "Connecteur", "Type", "Câble / notes"];
@@ -10490,8 +10550,9 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   }
   function rackRearBind() {
     $("#rpFace").addEventListener("click", (e) => { const b = e.target.closest("button[data-face]"); if (b) rrSetFace(b.dataset.face); });
+    rrDragBind($("#rpRear"), "#rrSvg", renderRackplan);
     $("#rpRear").addEventListener("click", (e) => {
-      if (!e.target.closest("#rrSvg")) return;
+      if (!e.target.closest("#rrSvg") || e.target.closest("g.rhds")) return;
       const c = e.target.closest("g.rrc"), cb = e.target.closest("g.ln[data-lk]"), dv = e.target.closest("g.rrdev");
       if (c) {
         const L = rrLayout(), o = L.conns.get(c.dataset.rr); if (!o) return;
@@ -10517,9 +10578,11 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       if (e.key === "Escape" && (rrSel || rrPend)) { rrSel = null; rrPend = null; renderRackplan(); }
     });
   }
+  // Menu du câble : revenir au tracé automatique quand il a été déplacé à la main
+  function rrAutoItem(id, view) { const l = synState().links.find((q) => q.id === id); return l && l.route && l.route[view] ? { t: "Tracé automatique", fn: () => { delete l.route[view]; if (!Object.keys(l.route).length) delete l.route; commit(true); } } : null; }
   function ctxRackRear(e, t) {
     const cb = t.closest("#rrSvg g.ln[data-lk]"), dv = t.closest("#rrSvg g.rrdev");
-    if (cb) { const id = cb.dataset.lk; rrSel = id; renderRackplan(); return ["Câble", [{ t: "Voir dans le synoptique", fn: () => { setView("syn"); tdFlashSel(`#synLinks tr[data-lk="${id}"]`); } }, "-", { t: "Retirer le câble", danger: true, fn: () => rrDel(id) }]]; }
+    if (cb) { const id = cb.dataset.lk; rrSel = id; renderRackplan(); return ["Câble", [{ t: "Voir dans le synoptique", fn: () => { setView("syn"); tdFlashSel(`#synLinks tr[data-lk="${id}"]`); } }, rrAutoItem(id, "rr"), "-", { t: "Retirer le câble", danger: true, fn: () => rrDel(id) }].filter(Boolean)]; }
     if (dv) { const f = rpFind(dv.dataset.rpi); if (!f) return null; rpSel = f.it.id; return [rpLabel(f.it), [{ t: "Voir en face avant", fn: () => rrSetFace("") }, f.it.kind === "hf" || (f.it.kind === "extra" && isHfExtra(rpExtra(f.it.ref))) ? { t: "Voir dans le câblage HF", fn: () => setView("hfcab") } : f.it.kind === "extra" || f.it.kind === "rack" ? { t: "Voir dans le synoptique", fn: () => { synSel = f.it.ref; setView("syn"); } } : null].filter(Boolean)]; }
     return null;
   }
@@ -11000,7 +11063,32 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       pts.forEach((p) => { const L = clean.length; if (L && Math.abs(clean[L - 1][0] - p[0]) < 0.01 && Math.abs(clean[L - 1][1] - p[1]) < 0.01) return; if (L >= 2) { const [a, b] = [clean[L - 2], clean[L - 1]]; if ((Math.abs(a[0] - b[0]) < 0.01 && Math.abs(b[0] - p[0]) < 0.01) || (Math.abs(a[1] - b[1]) < 0.01 && Math.abs(b[1] - p[1]) < 0.01)) { clean[L - 1] = p; return; } } clean.push(p); });
       return clean;
     });
-    return out;
+    return synNudge(out, (opt && opt.sp) || 8);
+  }
+  // Câbles côte à côte : quand plusieurs tracés empruntent le même couloir (tronçons alignés qui se recouvrent), on les écarte
+  // en voies parallèles espacées de sp, rangées dans l'ordre de leurs départs et arrivées pour ne pas se croiser inutilement.
+  // Les tronçons qui touchent un port ne bougent pas (le câble doit sortir du connecteur) ; décaler un tronçon allonge simplement ses voisins.
+  function synNudge(polys, sp) {
+    const segs = [];
+    polys.forEach((pts, k) => { for (let i = 1; i + 2 < pts.length; i++) { const p = pts[i], q = pts[i + 1], h = Math.abs(p[1] - q[1]) < 0.01, v = Math.abs(p[0] - q[0]) < 0.01; if (h === v) continue; segs.push({ k, i, h, c: h ? p[1] : p[0], lo: h ? Math.min(p[0], q[0]) : Math.min(p[1], q[1]), hi: h ? Math.max(p[0], q[0]) : Math.max(p[1], q[1]) }); } });
+    const groups = [], seen = new Set();
+    segs.forEach((a, ia) => {
+      if (seen.has(ia)) return; const g = [a]; seen.add(ia);
+      for (let m = 0; m < g.length; m++) segs.forEach((b, ib) => { if (seen.has(ib) || b.h !== g[m].h || Math.abs(b.c - g[m].c) > 1 || Math.min(b.hi, g[m].hi) - Math.max(b.lo, g[m].lo) < 2) return; seen.add(ib); g.push(b); });
+      if (new Set(g.map((z) => z.k)).size > 1) groups.push(g);
+    });
+    const shift = new Map();
+    groups.forEach((g) => {
+      const one = []; g.forEach((z) => { if (!one.some((o) => o.k === z.k)) one.push(z); });
+      // Côté où part chaque câble aux deux bouts du tronçon : celui qui part vers le haut (ou la gauche) prend la voie du haut
+      const side = (z) => { const P = polys[z.k], a = P[z.i - 1], b = P[z.i + 2], ax = z.h ? 1 : 0; return ((a ? a[ax] : z.c) + (b ? b[ax] : z.c)) / 2 - z.c; };
+      one.sort((x, y) => side(x) - side(y) || x.k - y.k).forEach((z, j) => shift.set(z.k + ":" + z.i, (j - (one.length - 1) / 2) * sp));
+    });
+    return polys.map((pts, k) => {
+      const P = pts.map((p) => [p[0], p[1]]);
+      for (let i = 1; i + 2 < pts.length; i++) { const d = shift.get(k + ":" + i); if (!d) continue; const h = Math.abs(pts[i][1] - pts[i + 1][1]) < 0.01, ax = h ? 1 : 0; P[i][ax] = pts[i][ax] + d; P[i + 1][ax] = pts[i + 1][ax] + d; }
+      return P;
+    });
   }
   // Sauts de ligne : au croisement de deux câbles non reliés, l'un enjambe l'autre. Le saut se fait sur le tronçon horizontal,
   // ou sur le vertical si le croisement tombe trop près d'un coude ou d'un port ; trop près des deux, pas de saut (jamais collé à un angle).
@@ -11656,7 +11744,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const F = `font-family="Arial, Helvetica, sans-serif"`, marks = hfPatchMarks(), cab = hcCables(L), sel = forExport ? null : hcSel;
     // Câbles au tracé du synoptique (angles droits, sauts, flèches de sens, numéro au survol), comme Plans de rack › Face arrière
     // Câblage HF : presque tout est de l'antenne, alors chaque câble a sa couleur (la même que dans le tableau) pour le suivre d'un bout à l'autre
-    const { lines, over, on } = rrCableLayer(L.list, cab.map((l, i) => { const A = L.conns.get(`${l.a.n}|${portKey(l.a.p)}`), B = L.conns.get(`${l.b.n}|${portKey(l.b.p)}`); return { l, A, B, pr: hcProto(l, A), num: synNum(l, -1), col: HFCAB_COLS[i % HFCAB_COLS.length], dim: sel && sel !== l.id }; }), sel, forExport);
+    const { lines, over, on, hand } = rrCableLayer(L.list, cab.map((l, i) => { const A = L.conns.get(`${l.a.n}|${portKey(l.a.p)}`), B = L.conns.get(`${l.b.n}|${portKey(l.b.p)}`); return { l, A, B, pr: hcProto(l, A), num: synNum(l, -1), col: HFCAB_COLS[i % HFCAB_COLS.length], dim: sel && sel !== l.id }; }), sel, forExport, "hc");
     let s = "";
     L.cases.forEach((K) => {
       const X = K.x, Y = K.y, IH = K.u * RP_UH;
@@ -11690,7 +11778,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       s += `<g class="hcc${pend ? " pend" : ""}" data-hc="${esc(o.key)}">${rrConnDraw(o, ring)}<circle cx="${o.x.toFixed(1)}" cy="${o.y.toFixed(1)}" r="${Math.max(10, o.r + 3).toFixed(1)}" fill="transparent"><title>${esc(tip)}</title></circle></g>`;
     });
     const conns = s, labs = L.devs.map((r) => (r.lab ? `<g pointer-events="none" transform="translate(${r.x.toFixed(1)} ${r.y.toFixed(1)})">${r.lab}</g>` : "")).join("");
-    s = racks + lines + `<g class="hops" pointer-events="none">${over}</g>` + conns + labs;
+    s = racks + lines + `<g class="hops" pointer-events="none">${over}</g>` + conns + labs + (hand || "");
     const W = L.W + 20, H = L.H, size = forExport ? `width="${W}" height="${H}"` : `width="${Math.round(W * hcZoom)}" height="${Math.round(H * hcZoom)}"`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 0 ${W} ${H}" ${size}><defs>${synMarkers()}</defs><rect x="-10" y="0" width="${W}" height="${H}" fill="#fff"/>${s}</svg>`;
   }
@@ -11751,7 +11839,9 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     $("#hcZoomIn").addEventListener("click", () => hcSetZoom(1));
     $("#hcZoomOut").addEventListener("click", () => hcSetZoom(-1));
     $("#hcAddX").addEventListener("change", (e) => { const k = e.target.value; e.target.value = ""; const m = EXTRA_MODELS[k]; if (!m) return; synState().nodes.push({ id: nid(), nom: m.nom, model: k, loopId: "" }); commit(true); notice(`${esc(m.nom)} ajouté. Range-le dans un rack avec Plans de rack (ou clic droit dessus).`); });
+    rrDragBind($("#hfcStage"), "#hcSvg", renderHfCab);
     $("#hfcStage").addEventListener("click", (e) => {
+      if (e.target.closest("g.rhds")) return;
       const c = e.target.closest("g.hcc"), cb = e.target.closest("g.ln[data-lk]");
       if (c) {
         const L = hcLayout(), o = L.conns.get(c.dataset.hc); if (!o) return;
@@ -11781,7 +11871,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   }
   function ctxHfc(e, t) {
     const cb = t.closest("#hcSvg g.ln[data-lk]"), dv = t.closest("#hcSvg g.hcdev");
-    if (cb) { hcSel = cb.dataset.lk; renderHfCab(); return ["Câble", [{ t: "Retirer le câble", danger: true, fn: () => hcDel(cb.dataset.lk) }]]; }
+    if (cb) { hcSel = cb.dataset.lk; renderHfCab(); return ["Câble", [rrAutoItem(cb.dataset.lk, "hc"), "-", { t: "Retirer le câble", danger: true, fn: () => hcDel(cb.dataset.lk) }].filter((x, i, a) => x && !(x === "-" && i === 1 && !a[0]))]; }
     if (dv) {
       const id = dv.dataset.hn, d = hfDevById(id), x = !d && synState().nodes.find((q) => q.id === id); if (!d && !x) return null;
       return [d ? d.nom : x.nom || "Élément", [

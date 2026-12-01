@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "3b7f516789";</script>
+<script>window.PL_VER = "1b4fd7e15a";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -604,6 +604,9 @@ svg, svg text { letter-spacing: normal; word-spacing: normal; }
 /* Plans de rack, face arrière : un seul dessin pour tous les racks, câbles au tracé du synoptique */
 .rrstage { padding: 8px; }
 .rrstage svg { display: block; }
+g.rhd, g.rhauto { cursor: pointer; touch-action: none; }
+g.rhd[data-o="h"] { cursor: ns-resize; }
+g.rhd[data-o="v"] { cursor: ew-resize; }
 #rrSvg g.rrc, #rrSvg g.ln, #rrSvg g.rrdev { cursor: pointer; }
 #rrSvg .cnum { display: none; pointer-events: none; }
 #rrSvg g.ln:hover .cnum, #rrSvg g.ln.hot .cnum { display: inline; }
@@ -9688,23 +9691,23 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   //   place du repère : "b" dessous (défaut), "t" dessus, "r" à droite, "l" à gauche, "" aucun.
   // r : pavés [x, y, l, h, couleur, arrondi mm, contour] ; g : grilles [x, y, l, h, "dots" | "fente" | "fh"] ; t : textes imprimés [x, y, texte, taille mm, gras, ancre, couleur]
   // e : oreilles / poignées [largeur %, couleur] ; free : où ranger les ports sans place sur la photo [x0, x1, y] ; front : ports qui sont en façade (regex)
-  const RR_J = { bnc: 6.3, bncs: 4.3, n: 8, xlr: 10.5, xlrm: 10.5, xlr4: 10, combo: 11.5, jack: 5.5, rj45: 7, ethercon: 11, iec: 13, iecf: 13, iecout: 14, dc: 4.5, sc: 5, lc: 6.5, optocon: 11, sfp: 6.5, usb: 4, usba: 6, dsub: 15, din: 7.5, rca: 4.5, sw: 7, swg: 7, gnd: 2.6, screw: 2.2, led: 1.3, blank: 9 };
+  const RR_J = { bnc: 6.3, bncs: 4.3, n: 8, xlr: 10.5, xlrm: 10.5, xlr4: 10, combo: 11.5, jack: 5.5, rj45: 7, ethercon: 11, iec: 13, iecf: 13, iecout: 14, dc: 4.5, sc: 5, lc: 6.5, optocon: 11, sfp: 6.5, usb: 4, usba: 6, dsub: 15, din: 7.5, rca: 4.5, sw: 7, swg: 7, gnd: 2.6, screw: 2.2, led: 1.3, blank: 9, ziec: 9, zrj45: 6, zxlr: 9, zbnc: 7, zfib: 6 };
   // Type « logique » d'un connecteur (couleur et protocole du câble quand la liaison n'en dit rien)
-  const RR_JT = { bnc: "bnc", bncs: "bnc", n: "bnc", xlr: "xlr", xlrm: "xlr", xlr4: "xlr", combo: "xlr", jack: "xlr", din: "xlr", rca: "xlr", rj45: "rj45", ethercon: "rj45", sfp: "fibre", iec: "iec", iecf: "iec", iecout: "iec", dc: "iec", sc: "fibre", lc: "fibre", optocon: "fibre", blank: "fibre" };
+  const RR_JT = { bnc: "bnc", bncs: "bnc", n: "bnc", xlr: "xlr", xlrm: "xlr", xlr4: "xlr", combo: "xlr", jack: "xlr", din: "xlr", rca: "xlr", rj45: "rj45", ethercon: "rj45", sfp: "fibre", iec: "iec", iecf: "iec", iecout: "iec", dc: "iec", sc: "fibre", lc: "fibre", optocon: "fibre", blank: "fibre", ziec: "iec", zrj45: "rj45", zxlr: "xlr", zbnc: "bnc", zfib: "fibre" };
   // Dessin d'un connecteur à sa taille réelle (k : échelle), centré en x, y
   function rrJack(t, x, y, k) {
     const f = (v) => (+v).toFixed(2), C = (dx, dy, r, c, st) => `<circle cx="${f(x + dx * k)}" cy="${f(y + dy * k)}" r="${f(r * k)}" fill="${c}"${st || ""}/>`, R = (dx, dy, w, h, c, rx, st) => `<rect x="${f(x + dx * k)}" y="${f(y + dy * k)}" width="${f(w * k)}" height="${f(h * k)}"${rx ? ` rx="${f(rx * k)}"` : ""} fill="${c}"${st || ""}/>`, ST = (c, w) => ` stroke="${c}" stroke-width="${f((w || 0.6) * k)}"`;
     switch (t) {
       case "bnc": case "bncs": case "n": {
         const r = RR_J[t];
-        return C(0, 0, r, "#cfd3d7", ST("#6b7280")) + (t === "n" ? C(0, 0, r * 0.82, "none", ST("#9aa0a6", 0.8)) : "") + C(0, 0, r * 0.66, "#8f959b") + C(0, 0, r * 0.36, "#f4f4f2") + C(0, 0, r * 0.14, "#c08a1e");
+        return C(0, 0, r, "#d3d6d9", ST("#7b8187", 0.7)) + C(0, 0, r * 0.8, "#a7acb1", ST("#80868c", 0.4)) + (t === "n" ? C(0, 0, r * 0.7, "#c4c8cc", ST("#80868c", 0.4)) : "") + C(0, 0, r * 0.6, "#dcdfe2", ST("#7b8187", 0.4)) + C(0, 0, r * 0.4, "#5b6066") + C(0, 0, r * 0.3, "#f4f4f2") + C(0, 0, r * 0.1, "#7c5a12");
       }
       case "xlr": case "xlrm": case "xlr4": {
         const r = RR_J[t], m = t !== "xlr", pins = t === "xlr4" ? [[-3, -3], [3, -3], [-3, 3], [3, 3]] : [[-3.4, -2.6], [3.4, -2.6], [0, 3.6]];
-        return C(0, 0, r, "#c9cdd1", ST("#6b7280")) + C(0, 0, r * 0.84, "#16181b") + pins.map(([a, b]) => C(a, b, m ? 1.05 : 1.35, m ? "#e7e5e4" : "#4b5056")).join("") + (m ? "" : R(-2, -r * 0.84, 4, 2.2, "#6b7280", 0.6));
+        return C(0, 0, r, "#d0d3d6", ST("#7b8187", 0.7)) + C(0, 0, r * 0.88, "#b6bbc0") + C(0, 0, r * 0.77, "#141618", ST("#5b6066", 0.4)) + pins.map(([a, b]) => C(a * 0.82, b * 0.82, m ? 1.05 : 1.3, m ? "#e7e5e4" : "#4b5056", m ? ST("#9aa0a6", 0.3) : "")).join("") + (m ? "" : R(-1.8, -r * 0.77, 3.6, 2, "#6b7280", 0.6));
       }
       case "combo": return C(0, 0, 11.5, "#c9cdd1", ST("#6b7280")) + C(0, 0, 9.8, "#16181b") + [[-4.2, -3], [4.2, -3], [0, 5]].map(([a, b]) => C(a, b, 1.3, "#4b5056")).join("") + C(0, 0, 3.4, "#2c3035", ST("#8a9097", 0.8)) + C(0, 0, 1.5, "#0b0c0d") + R(-3, -12.6, 6, 3, "#d6d3d1", 0.8);
-      case "jack": return C(0, 0, 5.5, "#c9cdd1", ST("#6b7280")) + C(0, 0, 3.7, "#16181b") + C(0, 0, 1.6, "#3f444a");
+      case "jack": return C(0, 0, 5.5, "#d0d3d6", ST("#7b8187", 0.6)) + C(0, 0, 4.4, "#b6bbc0") + C(0, 0, 3.4, "#141618") + C(0, 0, 1.5, "#2c3035");
       case "rj45": return R(-7, -6, 14, 12, "#b9bec3", 1, ST("#6b7280")) + R(-5.2, -4.2, 10.4, 7.4, "#111315", 0.5) + R(-2, 3.2, 4, 1.6, "#111315");
       case "ethercon": return C(0, 0, 11, "#c9cdd1", ST("#6b7280")) + C(0, 0, 9.4, "#1b1d20") + R(-5, -4.4, 10, 8.8, "#b9bec3", 0.8) + R(-3.8, -3.2, 7.6, 5.4, "#111315", 0.4) + R(-1.6, 2.2, 3.2, 1.2, "#111315") + R(-2.2, -11, 4.4, 2.6, "#9aa0a6", 0.6);
       case "iec": case "iecf": return R(-13, -9.5, 26, 19, "#121416", 2.5, ST("#4b5056")) + `<path d="M${f(x - 9 * k)} ${f(y - 6 * k)}h${f(18 * k)}v${f(7 * k)}l${f(-4 * k)} ${f(5 * k)}h${f(-10 * k)}l${f(-4 * k)} ${f(-5 * k)}z" fill="#24272b"/>` + [-4.5, 0, 4.5].map((a, i) => R(a - 0.9, i === 1 ? -4.5 : -2.5, 1.8, 5, "#c9cdd1")).join("") + (t === "iecf" ? R(13.5, -9.5, 7, 19, "#1b1d20", 1.2, ST("#4b5056")) + R(14.8, -3, 4.4, 6, "#3f444a", 0.6) : "");
@@ -9724,200 +9727,587 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       case "screw": return C(0, 0, 2.2, "#9aa0a6", ST("#4b5056")) + R(-1.3, -0.25, 2.6, 0.5, "#3f444a");
       case "led": return C(0, 0, 1.3, "#22c55e");
       case "blank": return R(-9, -14, 18, 28, "#8f959b", 1.2, ST("#5b6066")) + C(-6, -11, 1, "#4b5056") + C(6, 11, 1, "#4b5056");
+      // z… : connecteur déjà dessiné par la face (d), seulement la zone câblable
+      case "ziec": case "zrj45": case "zxlr": case "zbnc": case "zfib": return "";
       default: return C(0, 0, 5, "#6b7280", ST("#aab3bb"));
     }
   }
   const rrE = (x0, n, dx, y, names, type, lab, lp) => Array.from({ length: n }, (_, i) => [type || "bnc", +(x0 + i * dx).toFixed(2), y, typeof names === "function" ? names(i) : names, typeof lab === "function" ? lab(i) : lab || "", lp || "b"]);
   // Panneau à en-tête clair (Shure Axient, PSM1000)
   const rrPanel = (x, w, head, light) => [[x, 7, w, 86, light ? "#e9ecef" : "#2e3236", 1.2, light ? "#9aa0a6" : "#4a4f55"], [x, 7, w, 13, light ? "#cfd5db" : "#c9d0d6", 1.2]];
+  // Pièces de dessin réutilisées (ops « d ») : coordonnées en %, tailles en mm
+  // Prise RJ45 blindée (cadre métal, ouverture noire, ergot en haut ou en bas, deux voyants)
+  const rrRJ = (x, y, w, h, down, led) => [["r", x, y, w, h, "#b4b9be", 0.6, "#6f757b", 0.3], ["r", x + w * 0.1, y + h * (down ? 0.12 : 0.26), w * 0.8, h * 0.62, "#141618", 0.4], ["r", x + w * 0.36, down ? y + h * 0.74 : y + h * 0.1, w * 0.28, h * 0.14, "#141618", 0.2], ...(led === false ? [] : [["r", x + w * 0.04, down ? y + h * 0.86 : y + h * 0.04, w * 0.14, h * 0.08, "#a3e635", 0.2], ["r", x + w * 0.82, down ? y + h * 0.86 : y + h * 0.04, w * 0.14, h * 0.08, "#facc15", 0.2]])];
+  // Inverseur à glissière (fente noire, curseur clair en bas ou en haut)
+  const rrSlide = (x, y, h, up, w) => [["r", x - (w || 0.42), y - h / 2, (w || 0.42) * 2, h, "#16181a", 1], ["c", x, up ? y - h / 4 : y + h / 4, 1.1, "#e5e7eb", "#6b7280", 0.25]];
+  // Vis à tête fendue
+  const rrScrew = (x, y, r) => [["c", x, y, r || 1.7, "#a9aeb3", "#3f444a", 0.35], ["l", x - 0.2, y - 2.6, x + 0.2, y + 2.6, "#3f444a", 0.4]];
+  // Fiche secteur IEC C14 couchée (encoche à gauche) avec porte-fusible, et prise C13 de recopie
+  const rrC14 = (x, y, w, h, fuse) => [["r", x, y, w, h, "#2a2d31", 1.2, "#1a1c1f", 0.4], ["p", [x + w * 0.07, y + h * 0.17, x + w * 0.15, y + h * 0.08, x + w * (fuse ? 0.58 : 0.93), y + h * 0.08, x + w * (fuse ? 0.58 : 0.93), y + h * 0.92, x + w * 0.15, y + h * 0.92, x + w * 0.07, y + h * 0.83], "#0d0e10"], ["r", x + w * 0.3, y + h * 0.24, w * 0.12, h * 0.07, "#c9cdd1"], ["r", x + w * 0.16, y + h * 0.47, w * 0.12, h * 0.07, "#c9cdd1"], ["r", x + w * 0.3, y + h * 0.7, w * 0.12, h * 0.07, "#c9cdd1"], ...(fuse ? [["r", x + w * 0.6, y + h * 0.08, w * 0.34, h * 0.84, "#34383d", 0.6, "#1a1c1f", 0.3], ["r", x + w * 0.62, y + h * 0.42, w * 0.3, h * 0.16, "#2a2d31", 0.4]] : [])];
+  const rrC13 = (x, y, w, h) => [["r", x, y, w, h, "#2a2d31", 1.2, "#1a1c1f", 0.4], ["p", [x + w * 0.08, y + h * 0.1, x + w * 0.92, y + h * 0.1, x + w * 0.92, y + h * 0.62, x + w * 0.78, y + h * 0.9, x + w * 0.22, y + h * 0.9, x + w * 0.08, y + h * 0.62], "#0d0e10"], ["r", x + w * 0.26, y + h * 0.3, w * 0.07, h * 0.24, "#2e3236"], ["r", x + w * 0.67, y + h * 0.3, w * 0.07, h * 0.24, "#2e3236"], ["r", x + w * 0.465, y + h * 0.5, w * 0.07, h * 0.24, "#2e3236"]];
+  // Panneau Axient / PSM1000 : cadre sombre bordé, bandeau clair en tête avec son titre
+  const rrPan = (x, w, title, tx, ico) => [["r", x, 6, w, 85, "#303337", 1, "#5b6066", 0.35], ["r", x, 6, w, 14, "#c9d3da", 1], ["t", tx || x + w - 1, 13.3, title, 3.3, "#3b4148", 0, tx ? "middle" : "end"], ...(ico ? [["p", [x + w - 2.4, 10, x + w - 1.6, 10, x + w - 2, 13.5], "#3b4148"], ["l", x + w - 2, 13, x + w - 2, 17.5, "#3b4148", 0.4]] : [])];
+  // Inverseur de niveau Axient : boîtier noir à glissière, crochet de repère au-dessus
+  const rrAxSw = (x, y) => [["r", x - 0.55, y - 8, 1.1, 16, "#0d0e10", 0.5, "#4b5056", 0.3], ["c", x, y + 3, 1.1, "#9aa0a6"]];
+  // Embase combo XLR / jack (Neutrik) : collerette noire, bague, prise jack au centre ; ar = proportions de la photo (pour passer des mm aux %)
+  const rrCombo = (x, y, R, ar, tab) => { const dx = (v) => v / 4.83, dy = (v) => (v * ar) / 4.83; return [["c", x, y, R, "#1b1d20"], ...(tab ? [["r", x - dx(3.8), tab, dx(7.6), dy(5.5), "#c9cdd1", 1.5, "#6b7280", 0.3], ["t", x, tab + dy(2.75), "PUSH", 1.4, "#6b7280", 1]] : []), ["c", x, y, R * 0.83, "#141618", "#a9aeb3", 0.8], ["c", x, y, R * 0.28, "#2a2d31", "#6b7280", 0.5], ["c", x, y, R * 0.13, "#0b0c0d"], ["p", [x - dx(1.1), y - dy(R * 0.3), x + dx(1.1), y - dy(R * 0.3), x + dx(0.5), y - dy(R * 0.62), x - dx(0.5), y - dy(R * 0.62)], "#2a2d31"], ["c", x - dx(R * 0.4), y + dy(R * 0.42), R * 0.09, "#2a2d31"], ["c", x + dx(R * 0.4), y + dy(R * 0.42), R * 0.09, "#2a2d31"]]; };
+  // Dessin au trait (photos qui sont elles-mêmes des plans au trait, ex. Wisycom SPL) : BNC, N, vis cruciforme
+  const rrLBnc = (x, y, R) => [["c", x, y, R, "#ffffff", "#111315", 0.8], ["c", x, y, R * 0.78, "none", "#111315", 0.5], ["c", x, y, R * 0.66, "none", "#111315", 0.4], ["c", x, y, R * 0.2, "#ffffff", "#111315", 0.45]];
+  const rrLN = (x, y, R) => [["c", x, y, R, "#ffffff", "#111315", 0.9], ["c", x, y, R * 0.82, "none", "#111315", 0.5], ["c", x, y, R * 0.62, "none", "#111315", 1.2], ["c", x, y, R * 0.38, "#ffffff", "#111315", 0.6], ["c", x, y, R * 0.16, "#111315"]];
+  const rrLScrew = (x, y, r, ar) => [["c", x, y, r || 2, "#ffffff", "#111315", 0.9], ["l", x - (r || 2) * 0.12, y, x + (r || 2) * 0.12, y, "#111315", 0.5], ["l", x, y - ((r || 2) * 0.12 * (ar || 9.4)), x, y + ((r || 2) * 0.12 * (ar || 9.4)), "#111315", 0.5]];
   const RR_REAR = {
     // ----- Shure -----
-    ad4q: { bg: "#d6d9dc", ink: "#1f2328", e: [1.8, "#111315"], src: "RF/HF/Shure/AD4Q Back.png", free: [2.4, 8.6, 50],
-      r: [[24.6, 18, 0.25, 64, "#6b7280"], [34.2, 10, 0.25, 80, "#6b7280"], [52.4, 10, 0.25, 80, "#6b7280"], [63, 10, 0.25, 80, "#6b7280"], [73.6, 10, 0.25, 80, "#6b7280"], [84, 10, 0.25, 80, "#6b7280"]],
-      t: [[12, 11, "AC Power", 2.4], [44.5, 11, "AES3 3&4", 2.8, 1], [55.2, 11, "AES3 1&2", 2.8, 1], [89.9, 55, "cascade", 2.3], [89.9, 90, "quadversity", 2.3], [23.2, 50, "PoE", 2.4]],
-      el: [["iec", 11.3, 55, "Secteur", ""], ["iecout", 20, 55, "", ""], ["rj45", 27.5, 36, "Contrôle 1", "ctrl 1", "t"], ["rj45", 31.5, 36, "Dante primaire", "Dante 1", "t"], ["rj45", 27.5, 73, "Contrôle 2", "ctrl 2"], ["rj45", 31.5, 73, "Dante secondaire", "Dante 2"],
-        ["bnc", 36.3, 30, "Word clock", "WC in", "t"], ["bnc", 36.3, 72, "Word clock thru", "thru"],
-        ["xlrm", 44.5, 50, "Sortie 4|AES3 3-4", "out 4"], ["jack", 49.5, 74, "", ""], ["xlrm", 55.2, 50, "Sortie 3|AES3 1-2", "out 3"], ["jack", 60, 74, "", ""], ["xlrm", 65.8, 50, "Sortie 2", "out 2"], ["jack", 70.5, 74, "", ""], ["xlrm", 76.3, 50, "Sortie 1", "out 1"], ["jack", 81, 74, "", ""],
-        ["bnc", 86.3, 30, "Antenne B", "B", "t"], ["bnc", 93.5, 30, "Antenne A", "A", "t"], ["bnc", 86.3, 72, "Cascade B", "D"], ["bnc", 93.5, 72, "Cascade A", "C"]] },
-    ad4d: { bg: "#d6d9dc", ink: "#1f2328", e: [1.8, "#111315"], src: "RF/HF/Shure/AD4D Back.jpg", free: [50, 62, 50],
-      r: [[25.1, 18, 0.25, 64, "#6b7280"], [34.6, 10, 0.25, 80, "#6b7280"], [62.3, 10, 0.25, 80, "#6b7280"], [73.6, 10, 0.25, 80, "#6b7280"], [84, 10, 0.25, 80, "#6b7280"]],
-      t: [[12.5, 11, "AC Power", 2.4], [44.7, 11, "AES3 1&2", 2.8, 1], [89.9, 55, "cascade", 2.3], [23.6, 50, "PoE", 2.4]],
-      el: [["iec", 11.5, 57, "Secteur", ""], ["iecout", 19.5, 57, "", ""], ["rj45", 27.7, 36, "Contrôle 1", "ctrl 1", "t"], ["rj45", 31.5, 36, "Dante primaire", "Dante 1", "t"], ["rj45", 27.7, 73, "Contrôle 2", "ctrl 2"], ["rj45", 31.5, 73, "Dante secondaire", "Dante 2"],
-        ["bnc", 37, 30, "Word clock", "WC in", "t"], ["bnc", 37, 72, "Word clock thru", "thru"], ["xlrm", 44.7, 52, "AES3 1-2", "AES3"],
-        ["xlrm", 66, 50, "Sortie 2", "out 2"], ["jack", 70.5, 74, "", ""], ["xlrm", 76.5, 50, "Sortie 1", "out 1"], ["jack", 81, 74, "", ""],
-        ["bnc", 86.5, 30, "Antenne B", "B", "t"], ["bnc", 93.5, 30, "Antenne A", "A", "t"], ["bnc", 86.5, 72, "Cascade B", "D"], ["bnc", 93.5, 72, "Cascade A", "C"]] },
-    adtq: { bg: "#e4e8eb", ink: "#1f2328", e: [2.2, "#111315"], src: "RF/HF/Shure/ADTQ back.png",
-      r: [[23.2, 12, 0.25, 76, "#6b7280"], [32.4, 12, 0.25, 76, "#6b7280"], [84.2, 12, 0.25, 76, "#6b7280"]],
-      t: [[38.5, 10, "transmitter 4", 2.4], [50.8, 10, "transmitter 3", 2.4], [63, 10, "transmitter 2", 2.4], [75.4, 10, "transmitter 1", 2.4], [5, 50, "AC Power", 2.2]],
-      el: [["iec", 8.5, 55, "Secteur", ""], ["iecout", 17.5, 55, "", ""], ["rj45", 25.8, 36, "Contrôle 1", "ctrl 1", "t"], ["rj45", 29.3, 36, "Dante primaire", "Dante 1", "t"], ["rj45", 25.8, 72, "Contrôle 2", "ctrl 2"], ["rj45", 29.3, 72, "Dante secondaire", "Dante 2"],
-        ...[4, 3, 2, 1].flatMap((n, i) => [["combo", +(35.5 + i * 12.3).toFixed(1), 52, `Entrée ${n}L`, `${n}L`], ["combo", +(41.6 + i * 12.3).toFixed(1), 52, `Entrée ${n}R`, `${n}R`]]), ["sw", 82, 72, "", ""],
-        ["bnc", 86, 30, "Antenne 2", "B", "t"], ["bnc", 93, 30, "Antenne 1", "A", "t"], ["bnc", 86, 72, "Antenne 4", "D"], ["bnc", 93, 72, "Antenne 3", "C"]] },
-    ad8c: { bg: "#e4e8eb", ink: "#1f2328", e: [2.2, "#111315"], src: "RF/IEM/AD8C back.png",
-      r: [[30.2, 8, 3.6, 50, "#111315", 0.5], [36, 62, 24, 24, "#bef264", 1], [67.5, 62, 17, 24, "#1f2328", 1]],
-      t: [[33.6, 90, "B", 7, 1], [94.2, 90, "A", 7, 1], [5, 50, "AC Power", 2.2]],
-      el: [["iec", 8.5, 55, "Secteur", ""], ["iecout", 17, 55, "", ""], ["rj45", 27, 35, "Réseau", "", ""], ["rj45", 27, 75, "", ""],
-        ...[8, 7, 6, 5].map((n, i) => ["bnc", 37 + i * 7.5, 75, `Entrée ${n}`, `in ${n}`]), ...[4, 3, 2, 1].map((n, i) => ["bnc", 69 + i * 7.5, 75, `Entrée ${n}`, `in ${n}`]),
-        ["bnc", 48.5, 30, "Out B", "out B", "t"], ["bnc", 64, 30, "Out A+B", "A+B", "t"], ["bnc", 80, 30, "Out A", "out A", "t"]] },
-    ua845: { bg: "#1f2124", ink: "#d1d5db", e: [1.5, "#0e0f10"], src: "RF/IEM/UA845WB back.png", free: [44, 64, 30],
-      r: [[22.5, 4, 5.6, 92, "#9aa0a6", 1], [84, 6, 8.5, 22, "#e5e7eb", 0.6]],
-      t: [[40, 30, "SHURE", 5, 1], [47, 97, "RF output B", 2.3], [73, 97, "RF output A", 2.3]],
-      el: [["iec", 10.5, 50, "Secteur", ""], ["iecout", 18, 50, "", ""], ["bnc", 24.5, 78, "Antenne B in", "ant. B", "t"], ["bncs", 28, 28, "", ""], ["bncs", 34, 28, "", ""], ["bncs", 67.5, 28, "", ""], ["bncs", 73.5, 28, "", ""],
-        ["bnc", 31, 78, "Cascade B", "casc.", "t"], ...rrE(37.5, 4, 6.35, 78, (i) => `Sortie ${i + 1} B`, "bnc", (i) => `${i + 1}B`, "t"), ...rrE(64, 4, 6.35, 78, (i) => `Sortie ${i + 1} A`, "bnc", (i) => `${i + 1}A`, "t"),
-        ["bnc", 89.5, 78, "Cascade A", "casc.", "t"], ["bnc", 95.5, 78, "Antenne A in", "ant. A", "t"]] },
-    sbrc: { bg: "#232629", ink: "#d1d5db", e: [1.8, "#0e0f10"], src: "DIVERS/SBRC back.png",
-      g: [[39, 20, 25.5, 58, "dots"], [68, 20, 25.5, 58, "dots"]], r: [[27.4, 6, 0.6, 88, "#d1d5db"]],
-      t: [[6, 14, "SHURE", 3.6, 1, "start"], [11, 88, "AC Power", 2.2, 0, "start"]],
-      el: [["iec", 13, 50, "Secteur", ""], ["sw", 18.2, 50, "", ""], ["rj45", 32, 45, "Réseau", "", ""]] },
-    axt400: { bg: "#232629", ink: "#d1d5db", e: [1.8, "#0e0f10"], src: "RF/HF/Shure/AXT400 Ar.png",
-      r: [...rrPanel(35, 14.5), ...rrPanel(50, 16.5), ...rrPanel(66.7, 16.5), ...rrPanel(83.5, 13), [27.6, 6, 0.6, 88, "#d1d5db"]],
-      t: [[4.2, 14, "SHURE AXT400", 3, 1, "start"], [42.2, 16.5, "AES3 output", 2.6, 1, "middle", "#1f2328"], [58.2, 16.5, "analog outputs rx 2", 2.6, 1, "middle", "#1f2328"], [75, 16.5, "analog outputs rx 1", 2.6, 1, "middle", "#1f2328"], [90, 16.5, "ant. in", 2.6, 1, "middle", "#1f2328"]],
-      el: [["swg", 6.5, 52, "", ""], ["iec", 14, 50, "Secteur", ""], ["iecout", 23, 50, "", ""], ["rj45", 32.3, 34, "Réseau (contrôle)", "", ""], ["rj45", 32.3, 74, "Réseau 2", ""],
-        ["bncs", 37.8, 38, "Word clock", "in", "r"], ["bncs", 37.8, 72, "Word clock thru", "thru", "r"], ["xlrm", 46.3, 56, "AES3", ""],
-        ["xlrm", 55.5, 58, "Sortie 2", "", ""], ["jack", 64, 46, "", ""], ["xlrm", 72, 58, "Sortie 1", "", ""], ["jack", 80.5, 46, "", ""],
-        ["bnc", 86, 38, "Antenne B", "", ""], ["bnc", 93, 38, "Antenne A", "", ""], ["bnc", 86, 76, "Cascade B", "B"], ["bnc", 93, 76, "Cascade A", "A"]] },
-    axt600: { bg: "#232629", ink: "#d1d5db", e: [1.8, "#0e0f10"], src: "RF/HF/Shure/AXT600 Ar.jpeg", free: [40, 78, 50],
-      r: [[83.5, 7, 13, 86, "#2e3236", 1.2, "#4a4f55"], [27.6, 6, 0.6, 88, "#d1d5db"]],
-      t: [[4.2, 22, "SHURE", 3.6, 1, "start"], [4.2, 34, "AXT600 Spectrum Manager", 2.2, 0, "start"], [90, 52, "cascade out", 2], [97, 18, "ant. in", 2, 0, "end"]],
-      el: [["iecf", 13.5, 50, "Secteur", ""], ["iecout", 23, 50, "", ""], ["rj45", 32.3, 34, "Réseau", "", ""], ["rj45", 32.3, 74, "Réseau 2", ""],
-        ["bnc", 86, 28, "Antenne B", "", ""], ["bnc", 93.5, 28, "Antenne A", "", ""], ["bnc", 86, 75, "Cascade B", "B"], ["bnc", 93.5, 75, "Cascade A", "A"]] },
-    axt630: { bg: "#232629", ink: "#d1d5db", e: [1.8, "#0e0f10"], src: "RF/HF/Shure/AXT630 Ar.jpeg",
-      r: [...rrPanel(39.5, 21), ...rrPanel(61.5, 21), ...rrPanel(83.5, 13), [27.6, 6, 0.6, 88, "#d1d5db"]],
-      t: [[4, 14, "SHURE AXT630", 3, 1, "start"], [50, 16.5, "RF outputs B", 2.6, 1, "middle", "#1f2328"], [72, 16.5, "RF outputs A", 2.6, 1, "middle", "#1f2328"], [90, 16.5, "ant. in", 2.6, 1, "middle", "#1f2328"]],
-      el: [["swg", 6.3, 52, "", ""], ["iec", 14, 50, "Secteur", ""], ["iecout", 23.5, 50, "", ""], ["rj45", 32.3, 34, "Réseau", "", ""], ["rj45", 32.3, 74, "Réseau 2", ""],
-        ...[4, 3, 2, 1].map((n, i) => ["bnc", +(43.5 + i * 4.67).toFixed(2), 66, `Sortie ${n} B`, `${n}B`, "t"]), ...[4, 3, 2, 1].map((n, i) => ["bnc", +(65.5 + i * 4.83).toFixed(2), 66, `Sortie ${n} A`, `${n}A`, "t"]),
-        ["bnc", 86, 38, "Antenne B in", "", ""], ["bnc", 93, 38, "Antenne A in", "", ""], ["bnc", 86, 76, "Cascade B", "B"], ["bnc", 93, 76, "Cascade A", "A"]] },
-    p10t: { bg: "#232629", ink: "#d1d5db", e: [2, "#0e0f10"], src: "RF/IEM/P10T Back.png",
-      r: [...rrPanel(28.6, 7.4), ...rrPanel(36.6, 20), ...rrPanel(67.4, 20), ...rrPanel(88, 7.4), [57.6, 7, 1.2, 86, "#d1d5db"]],
-      t: [[4.5, 14, "SHURE P10T", 2.8, 1, "start"], [32.3, 16.5, "antenna 2 out", 2.3, 1, "middle", "#1f2328"], [46.6, 16.5, "transmitter 2 inputs", 2.4, 1, "middle", "#1f2328"], [77.4, 16.5, "transmitter 1 inputs", 2.4, 1, "middle", "#1f2328"], [91.7, 16.5, "antenna 1 out", 2.3, 1, "middle", "#1f2328"], [41.3, 62, "loop out", 2]],
-      el: [["swg", 6.5, 52, "", ""], ["iec", 16, 48, "Secteur", ""], ["iecout", 24, 48, "", ""], ["bnc", 32.3, 66, "Antenne 2", "", ""],
-        ["jack", 39.8, 36, "Loop out 2L", "L", "l"], ["jack", 39.8, 76, "Loop out 2R", "R", "l"], ["combo", 46.3, 56, "Entrée 2L", "L/CH1"], ["combo", 53.5, 56, "Entrée 2R", "R/CH2"],
-        ["rj45", 62, 35, "Réseau (contrôle)", "", ""], ["rj45", 62, 72, "Réseau 2", ""],
-        ["combo", 70.8, 56, "Entrée 1L", "L/CH1"], ["combo", 77.8, 56, "Entrée 1R", "R/CH2"], ["jack", 84.3, 36, "Loop out 1L", "L", "r"], ["jack", 84.3, 76, "Loop out 1R", "R", "r"], ["bnc", 91.5, 66, "Antenne 1", "", ""]] },
-    pa821: { bg: "#232629", ink: "#d1d5db", e: [1.8, "#0e0f10"], src: "RF/IEM/PA821 Back.png", free: [40, 90, 20], front: /main out|a in|b in|a\+b out/i,
-      g: [[20.5, 30, 5, 44, "fh"], [31, 10, 65, 9, "fh"]],
-      t: [[4, 14, "SHURE", 3.4, 1, "start"], [10, 15, "MADE IN MEXICO", 2.6, 1, "start"], [63, 95, "RF ANTENNA INPUTS", 2.5]],
-      el: [["iec", 12, 50, "Secteur", ""], ...[8, 7, 6, 5, 4, 3, 2, 1].map((n, i) => ["bnc", +(34.5 + i * 8.17).toFixed(2), 55, `Entrée ${n}`, String(n), "t"])] },
+    ad4q: { bg: "#d3d6d9", ink: "#2a2e33", e: [2.6, "#1e2023"], src: "RF/HF/Shure/AD4Q Back.png", ar: 9.77, free: [2.6, 6, 50],
+      d: [["r", 0, 0, 100, 4, "#25282c"], ["r", 0, 96, 100, 4, "#25282c"],
+        ["r", 2.5, 9, 3.5, 87, "#e4e6e8", 0.4, "#9aa0a6", 0.2], ["t", 3.2, 52, "MODEL: AD4Q · Wireless Receiver", 1.1, "#4b5056", 0, "middle", -90], ["t", 4.1, 52, "UL · CE · FCC · IC · RCM", 1.1, "#4b5056", 0, "middle", -90], ["t", 5.3, 80, "FC CE", 2.3, "#1f2328", 1, "middle", -90], ["c", 5.2, 38, 1.5, "none", "#1f2328", 0.3], ["c", 5.2, 26, 1.2, "none", "#1f2328", 0.3],
+        ["t", 7, 58, "AC Power", 2.3, "", 0, "middle", -90],
+        ...rrC14(7.6, 25, 7.6, 65, 1), ...rrC13(15.6, 26, 8.4, 64),
+        ["t", 11.5, 13, "Input: 100-240 V ~ 50/60 Hz 0.68A max.", 1.8], ["t", 11.5, 19.5, "(5.68A max outlet loaded)", 1.8], ["t", 20, 13, "Output: 100-240 V~", 1.8], ["t", 20, 19.5, "5A max. 50/60 Hz UNSW.", 1.8],
+        ["p", [26.8, 14, 25, 14, 25, 84, 26.8, 84], "none", "#2a2e33", 0.3], ["r", 24.3, 47, 1.4, 10, "#d3d6d9"], ["t", 25, 52, "PoE", 2.5],
+        ["t", 27.9, 14.5, "ctrl 1", 2.9], ["t", 31.6, 14.5, "ⓓDante™1", 2.9], ["t", 27.9, 90, "ctrl 2", 2.9], ["t", 31.6, 90, "ⓓDante™2", 2.9],
+        ["r", 25.9, 20, 7.7, 64, "#8d9399", 0.8, "#5b6066", 0.3], ...rrRJ(26.3, 22, 3.3, 24), ...rrRJ(29.9, 22, 3.3, 24), ...rrRJ(26.3, 56, 3.3, 24, 1), ...rrRJ(29.9, 56, 3.3, 24, 1),
+        ["r", 34.0, 42, 0.6, 5, "none", 0, "#2a2e33", 0.3], ["r", 33.55, 53, 0.6, 5, "none", 0, "#2a2e33", 0.3], ["r", 34.45, 53, 0.6, 5, "none", 0, "#2a2e33", 0.3], ["p", [33.85, 53, 33.85, 50, 34.75, 50, 34.75, 53], "none", "#2a2e33", 0.3], ["l", 34.3, 47, 34.3, 50, "", 0.3],
+        ["t", 39, 39, "in", 2.5], ["t", 36.9, 85, "word", 2.5], ["t", 36.9, 92.5, "clock", 2.5],
+        ["t", 40.2, 13.5, "AES3", 2.5], ["t", 40.2, 20, "on", 2.5], ...rrSlide(40.25, 33, 12), ["t", 40.2, 60, "thru", 2.5], ...rrSlide(40.25, 72, 12, 1), ["t", 40.6, 85.6, "75 Ω term", 2.5], ["l", 39.2, 72, 39.6, 72, "", 0.3],
+        ["p", [41.1, 31, 41.6, 31, 41.6, 13.4, 42.4, 13.4], "none", "", 0.3], ["t", 44.6, 13.4, "AES3 3&4", 3.1], ["l", 46.8, 13.4, 53, 13.4, "", 0.3], ["t", 55.1, 13.4, "AES3 1&2", 3.1],
+        ...[44.6, 55.1, 65.6, 76.1].flatMap((x, i) => [...rrScrew(x + 2.4, 14, 1.6), ...rrScrew(x - 2.3, 72, 1.6), ["l", x + 3, 31, x + 3.4, 31, "", 0.3], ["t", x + 4.1, 20, "line", 2.5], ...rrSlide(x + 4.1, 31, 10), ["t", x + 4.1, 45, "mic", 2.5], ["t", x + 6.3, 20, "lift", 2.5], ...rrSlide(x + 6.3, 31, 10), ["t", x + 6.3, 45, "gnd", 2.5],
+          ["t", x + 1.4, 86, "output", 3.5, "", 0, "end"], ["t", x + 1.8, 86, String(4 - i), 4.1, "", 1, "start"], ["t", x + 4.8, 92.5, "-10dB", 2.5], ["l", x + 7.1, 20, x + 7.1, 90, "", 0.35]]),
+        ["t", 88.2, 15, "B", 3.4, "", 1], ["t", 95.7, 15, "A", 3.4, "", 1], ["t", 88.2, 55, "D", 3.4, "", 1], ["t", 95.7, 55, "C", 3.4, "", 1],
+        ["t", 89.8, 34, "12 V DC out", 1.9], ["c", 89.75, 42, 0.9, "#1f2328"], ["t", 89.8, 49, "150mA", 1.9], ["t", 89.8, 66, "-cascade-", 2.5], ["c", 89.75, 79, 0.9, "#1f2328"], ["l", 89.75, 81, 89.75, 85, "", 0.25], ["t", 89.8, 92, "quadversity", 2.5]],
+      el: [["ziec", 10.2, 57, "Secteur", "", "", 10], ["ziec", 19.8, 58, "", "", "", 10], ["zrj45", 27.95, 34, "Contrôle 1", "", "", 6], ["zrj45", 31.55, 34, "Dante primaire", "", "", 6], ["zrj45", 27.95, 68, "Contrôle 2", "", "", 6], ["zrj45", 31.55, 68, "Dante secondaire", "", "", 6],
+        ["bnc", 36.9, 24, "Word clock", "", "", 8.6], ["bnc", 36.9, 63, "Word clock thru", "", "", 8.6],
+        ["xlrm", 44.6, 49, "Sortie 4|AES3 3-4", "", "", 12.7], ["jack", 49.4, 69, "", "", "", 8.6], ["xlrm", 55.1, 49, "Sortie 3|AES3 1-2", "", "", 12.7], ["jack", 59.9, 69, "", "", "", 8.6], ["xlrm", 65.6, 49, "Sortie 2", "", "", 12.7], ["jack", 70.4, 69, "", "", "", 8.6], ["xlrm", 76.1, 49, "Sortie 1", "", "", 12.7], ["jack", 80.9, 69, "", "", "", 8.6],
+        ["bnc", 86.2, 28, "Antenne B", "", "", 8.6], ["bnc", 93.4, 28, "Antenne A", "", "", 8.6], ["bnc", 86.2, 67, "Cascade B", "", "", 8.6], ["bnc", 93.4, 67, "Cascade A", "", "", 8.6]] },
+    ad4d: { bg: "#d3d6d9", ink: "#2a2e33", e: [2.5, "#1e2023"], src: "RF/HF/Shure/AD4D Back.jpg", ar: 9.25, free: [50, 60, 50],
+      d: [["r", 0, 0, 100, 4, "#25282c"], ["r", 0, 96, 100, 4, "#25282c"],
+        ["r", 2.9, 9, 3.4, 87, "#e4e6e8", 0.4, "#9aa0a6", 0.2], ["t", 3.6, 52, "MODEL: AD4D · Wireless Receiver", 1.1, "#4b5056", 0, "middle", -90], ["t", 4.5, 52, "UL · CE · FCC · IC · RCM", 1.1, "#4b5056", 0, "middle", -90], ["t", 5.6, 80, "FC CE", 2.3, "#1f2328", 1, "middle", -90], ["c", 5.5, 38, 1.5, "none", "#1f2328", 0.3], ["c", 5.5, 26, 1.2, "none", "#1f2328", 0.3],
+        ["t", 7.5, 57, "AC Power", 2.5, "", 0, "middle", -90],
+        ...rrC14(8, 23, 8, 65, 1), ...rrC13(16.1, 26, 8.3, 61),
+        ["t", 12, 13, "Input: 100-240 V ~ 50/60 Hz 0.55A max.", 1.8], ["t", 12, 19.5, "(5.55A max outlet loaded)", 1.8], ["t", 20.1, 13, "Output: 100-240 V~", 1.8], ["t", 20.1, 19.5, "5A max. 50/60 Hz UNSW.", 1.8],
+        ["p", [27.2, 14, 25.4, 14, 25.4, 86, 27.2, 86], "none", "#2a2e33", 0.3], ["r", 24.7, 46, 1.4, 10, "#d3d6d9"], ["t", 25.4, 51, "PoE", 2.5],
+        ["t", 28.2, 14.5, "ctrl 1", 2.9], ["t", 31.9, 14.5, "ⓓDante™1", 2.9], ["t", 28.2, 87, "ctrl 2", 2.9], ["t", 31.9, 87, "ⓓDante™2", 2.9],
+        ["r", 26.3, 21, 7.6, 60, "#8d9399", 0.8, "#5b6066", 0.3], ...rrRJ(26.7, 23, 3.2, 23), ...rrRJ(30.3, 23, 3.2, 23), ...rrRJ(26.7, 55, 3.2, 23, 1), ...rrRJ(30.3, 55, 3.2, 23, 1),
+        ["r", 34.3, 42, 0.6, 5, "none", 0, "#2a2e33", 0.3], ["r", 33.85, 53, 0.6, 5, "none", 0, "#2a2e33", 0.3], ["r", 34.75, 53, 0.6, 5, "none", 0, "#2a2e33", 0.3], ["p", [34.15, 53, 34.15, 50, 35.05, 50, 35.05, 53], "none", "#2a2e33", 0.3], ["l", 34.6, 47, 34.6, 50, "", 0.3],
+        ["t", 39.2, 35, "in", 2.5], ["t", 37.2, 80, "word", 2.5], ["t", 37.2, 87, "clock", 2.5],
+        ["t", 40.45, 56, "thru", 2.5], ...rrSlide(40.5, 69, 11, 1), ["t", 40.7, 80, "75 Ω term", 2.5], ["l", 39.1, 68, 39.5, 68, "", 0.3],
+        ["t", 44.75, 11, "AES3 1&2", 3.1], ...rrScrew(47.3, 21, 1.6), ...rrScrew(42.3, 67, 1.6), ["l", 62.3, 16, 62.3, 81, "", 0.35],
+        ...[65.6, 76.2].flatMap((x, i) => [...rrScrew(x + 2.2, 23, 1.6), ...rrScrew(x - 2.4, 69, 1.6), ["l", x + 3.1, 30, x + 3.5, 30, "", 0.3], ["t", x + 4, 19, "line", 2.4], ...rrSlide(x + 4, 30, 10), ["t", x + 4, 43, "mic", 2.4], ["t", x + 6.3, 19, "lift", 2.4], ...rrSlide(x + 6.3, 30, 10), ["t", x + 6.3, 43, "gnd", 2.4],
+          ["t", x + 1.4, 82, "output", 3.5, "", 0, "end"], ["t", x + 1.8, 82, String(2 - i), 4.1, "", 1, "start"], ["t", x + 4.8, 88, "-10dB", 2.4], ["l", x + 7.2, 17, x + 7.2, 87, "", 0.35]]),
+        ["t", 88.1, 13.4, "B", 3.4, "", 1], ["t", 95.7, 13.4, "A", 3.4, "", 1], ["t", 88.1, 52, "D", 3.4, "", 1], ["t", 95.7, 52, "C", 3.4, "", 1],
+        ["t", 89.7, 32, "12 V DC out", 1.9], ["c", 89.8, 38.5, 0.9, "#1f2328"], ["t", 89.7, 46, "150mA", 1.9], ["t", 89.7, 63, "-cascade-", 2.4]],
+      el: [["ziec", 10.5, 55, "Secteur", "", "", 10], ["ziec", 20.2, 56, "", "", "", 10], ["zrj45", 28.3, 34, "Contrôle 1", "", "", 6], ["zrj45", 31.9, 34, "Dante primaire", "", "", 6], ["zrj45", 28.3, 66, "Contrôle 2", "", "", 6], ["zrj45", 31.9, 66, "Dante secondaire", "", "", 6],
+        ["bnc", 37.1, 20, "Word clock", "", "", 8.6], ["bnc", 37.2, 58, "Word clock thru", "", "", 8.6], ["xlrm", 44.75, 45, "AES3 1-2", "", "", 12.6],
+        ["xlrm", 65.6, 45, "Sortie 2", "", "", 12.6], ["jack", 70.4, 63, "", "", "", 8.2], ["xlrm", 76.2, 45, "Sortie 1", "", "", 12.6], ["jack", 81, 63, "", "", "", 8.2],
+        ["bnc", 86, 27.5, "Antenne B", "", "", 9], ["bnc", 93.5, 27.5, "Antenne A", "", "", 9], ["bnc", 86, 64, "Cascade B", "", "", 9], ["bnc", 93.5, 64, "Cascade A", "", "", 9]] },
+    adtq: { bg: "#e5eaee", ink: "#4b525a", e: [3.4, "#1e2023"], src: "RF/HF/Shure/ADTQ back.png", ar: 10.12, free: [84, 96, 46],
+      d: [["r", 0, 0, 100, 4, "#25282c"], ["r", 0, 96, 100, 4, "#25282c"], ["c", 1.7, 50, 1.6, "#2e3236", "#111315", 0.3],
+        ["t", 5.3, 56, "AC Power", 2.2, "", 0, "middle", -90],
+        ...rrC14(5.8, 21, 7.9, 66, 1), ...rrC13(13.75, 22, 8.4, 64),
+        ["p", [24.7, 13, 23, 13, 23, 92, 24.7, 92], "none", "#4b525a", 0.3], ["r", 22.4, 45, 1.2, 12, "#e5eaee"], ["t", 23, 51, "PoE", 1.9],
+        ["t", 26.2, 13, "ctrl 1", 2.4], ["t", 29.6, 13, "ⓓDante™1", 2.4], ["t", 26.2, 92, "ctrl 2", 2.4], ["t", 29.6, 92, "ⓓDante™2", 2.4],
+        ["r", 23.9, 18, 7.7, 66, "#8d9399", 0.8, "#5b6066", 0.3], ...rrRJ(24.4, 20, 3.4, 28), ...rrRJ(28.0, 20, 3.4, 28), ...rrRJ(24.4, 53, 3.4, 28, 1), ...rrRJ(28.0, 53, 3.4, 28, 1),
+        ["r", 32.3, 46, 0.6, 5, "none", 0, "#4b525a", 0.3], ["r", 32.3, 54, 0.6, 5, "none", 0, "#4b525a", 0.3], ["l", 32.6, 51, 32.6, 54, "", 0.3],
+        ...[4, 3, 2, 1].flatMap((n, i) => { const x = 35.5 + i * 12.2; return [["t", x + 1.2, 10, "L", 2, "", 1], ["t", x + 3.05, 10, "transmitter " + n, 2.1], ["t", x + 4.9, 10, "R", 2, "", 1]]; }),
+        ["l", 23, 13, 23.9, 13, "", 0.3], ["l", 32.2, 10, 34.7, 10, "", 0.3], ["p", [80.4, 10, 82.2, 10, 82.2, 50], "none", "#4b525a", 0.3],
+        ...[8, 7, 6, 5, 4, 3, 2, 1].flatMap((n, i) => { const x = 35.5 + i * 6.1; return [["c", x, 53, 12.8, "#1b1d20"], ["r", x - 0.8, 11, 1.6, 12, "#1b1d20", 1], ["r", x - 0.5, 12.5, 1.0, 7, "#b8bdc2", 0.6, "#6b7280", 0.2], ["c", x - 2.6, 24, 1.5, "#1b1d20"], ["c", x + 2.6, 76, 1.5, "#1b1d20"],
+          ["t", x, 89, "transmitter " + n, 2.1], ...(i < 7 ? [["l", x + 2.3, 89, x + 3.8, 89, "", 0.35]] : [])]; }), ["l", 80.4, 89, 81.7, 89, "", 0.35], ["t", 82.8, 89, "AES3", 2.1],
+        ["t", 81.9, 56, "analog", 1.7], ...rrSlide(82.3, 71, 11, 0),
+        ["t", 88, 17, "B", 3, "", 1], ["c", 88, 27, 0.8, "#4b525a"], ["t", 90.6, 17, "A", 3, "", 1], ["c", 90.6, 27, 0.8, "#4b525a"], ["t", 88, 58, "D", 3, "", 1], ["c", 88, 68, 0.8, "#4b525a"], ["t", 90.6, 58, "C", 3, "", 1], ["c", 90.6, 68, 0.8, "#4b525a"]],
+      d2: [...[8, 7, 6, 5, 4, 3, 2, 1].flatMap((n, i) => { const x = 35.5 + i * 6.1; return [["c", x, 53, 10.6, "#141618", "#a9aeb3", 0.9], ["c", x, 53, 3.6, "#2a2d31", "#6b7280", 0.5], ["c", x, 53, 1.7, "#0b0c0d"], ["p", [x - 0.9, 47, x + 0.9, 47, x + 0.35, 41, x - 0.35, 41], "#2a2d31"], ["c", x - 0.95, 59.5, 1, "#2a2d31"], ["c", x + 0.95, 59.5, 1, "#2a2d31"]]; })],
+      el: [["ziec", 8.5, 54, "Secteur", "", "", 10], ["ziec", 17.9, 54, "", "", "", 10], ["zrj45", 26.1, 34, "Contrôle 1", "", "", 6], ["zrj45", 29.7, 34, "Dante primaire", "", "", 6], ["zrj45", 26.1, 67, "Contrôle 2", "", "", 6], ["zrj45", 29.7, 67, "Dante secondaire", "", "", 6],
+        ...[4, 3, 2, 1].flatMap((n, i) => [["zxlr", +(35.5 + i * 12.2).toFixed(2), 53, `Entrée ${n}L`, "", "", 12.8], ["zxlr", +(41.6 + i * 12.2).toFixed(2), 53, `Entrée ${n}R`, "", "", 12.8]]),
+        ["bnc", 85.6, 25, "Antenne 2", "", "", 8.3], ["bnc", 93.3, 25, "Antenne 1", "", "", 8.3], ["bnc", 85.6, 66, "Antenne 4", "", "", 8.3], ["bnc", 93.3, 66, "Antenne 3", "", "", 8.3]] },
+    ad8c: { bg: "#e5eaee", ink: "#3f454c", e: [3.1, "#1e2023"], src: "RF/IEM/AD8C back.png", ar: 10.14, free: [3.5, 6, 50],
+      d: [["r", 0, 0, 100, 4, "#25282c"], ["r", 0, 96, 100, 4, "#25282c"], ["r", 14.2, 88, 8.6, 8, "#2a2d31"],
+        ["t", 5.2, 53, "AC Power", 2.1, "", 0, "middle", -90],
+        ...rrC14(6.25, 18, 7.95, 69, 1), ...rrC13(14.2, 21, 8.5, 64),
+        ["t", 10.6, 8, "Input: 100-240 V AC ~ 50/60 Hz 1.15A", 1.5], ["t", 10.6, 13.5, "(4.0A max outlet loaded)", 1.5], ["t", 18.8, 8, "output: 100-240 V AC", 1.5], ["t", 18.8, 13.5, "5A max. 50/60 Hz UNSW.", 1.5],
+        ["r", 25, 16, 4.8, 64, "#8d9399", 0.6, "#5b6066", 0.3], ...rrRJ(25.3, 18, 4.2, 27), ...rrRJ(25.3, 52, 4.2, 27, 1),
+        ["r", 30.5, 0, 4.5, 60, "#1a1c1f", 1], ...[31.3, 32.3, 33.3, 34.2].map((x) => ["r", x, 6, 0.5, 48, "#3a3e43", 0.3]),
+        ["t", 33.6, 77, "B", 7.2, "#2a2e33", 1], ["t", 94.1, 77, "A", 7.2, "#2a2e33", 1],
+        ["r", 35.6, 44, 23.8, 41, "#bef264", 4], ["r", 67, 43.5, 25, 40.5, "#25282c", 4], ["r", 78, 50, 3.4, 11, "#e5eaee", 1.2],
+        ...[37.1, 44.5, 52, 59.5, 68.7, 76, 83.5, 91.2].map((x, i) => ["t", x, 89, "input " + (8 - i), 2]),
+        ["t", 48.3, 58, "output B", 2], ["t", 64, 57, "output", 2], ["t", 64, 64, "A + B", 2, "", 1], ["t", 79.7, 56, "output A", 2]],
+      el: [["ziec", 8.5, 53, "Secteur", "", "", 10], ["ziec", 18.4, 53, "", "", "", 10], ["zrj45", 27.4, 31, "Réseau", "", "", 6], ["zrj45", 27.4, 66, "", "", "", 6],
+        ...[37.1, 44.5, 52, 59.5, 68.7, 76, 83.5, 91.2].map((x, i) => ["bnc", x, 64, `Entrée ${8 - i}`, "", "", 8.3]),
+        ["bnc", 48.3, 31, "Out B", "", "", 8.3], ["bnc", 64, 30, "Out A+B", "", "", 8.3], ["bnc", 79.9, 30, "Out A", "", "", 8.3]] },
+    ua845: { bg: "#26282b", ink: "#c3c7cc", e: [0.6, "#151618"], src: "RF/IEM/UA845WB back.png", ar: 9.92, free: [3, 7.5, 50],
+      d: [["t", 2.5, 18, "CE", 2.6, "#9aa0a6", 1], ["c", 2.5, 33, 1.3, "none", "#9aa0a6", 0.3], ["t", 2.5, 33, "UL", 1.2, "#9aa0a6", 1], ["r", 2, 45, 1, 12, "none", 0, "#9aa0a6", 0.3], ["l", 2, 64, 3, 64, "#9aa0a6", 0.5], ["p", [1.9, 82, 2.5, 70, 3.1, 82], "none", "#9aa0a6", 0.3], ["c", 2.6, 89, 1.4, "none", "#9aa0a6", 0.3],
+        ["r", 8, 6, 14, 76, "#1c1e20", 1], ...rrC14(8.4, 13, 4.9, 66, 0), ...rrC13(13.9, 9, 7.7, 70),
+        ["t", 11.6, 87, "Input: 0.35A MAX / 1.6A MAX", 1.3], ["t", 11.6, 93, "100-240 V~  50/60 Hz", 1.3], ["t", 18.8, 87, "Output: 1.25 A MAX", 1.3], ["t", 18.8, 93, "100-240 V~  50/60 Hz", 1.3],
+        ["p", [22.3, 13.5, 26.6, 13.5, 26.9, 42, 28, 56, 28, 100, 22.3, 100], "#a7abaf"], ["t", 24.2, 28, "12V max", 1.6, "#2a2e33"], ["t", 24.2, 34, "150 mA", 1.6, "#2a2e33"], ["t", 24.2, 40, "class 2", 1.6, "#2a2e33"], ["t", 25.1, 94, "antenna B", 3.2, "#2a2e33", 1],
+        ["p", [98.3, 13.5, 92.7, 13.5, 92.7, 100, 98.3, 100], "#a7abaf"], ["t", 95.6, 28, "12V max", 1.6, "#2a2e33"], ["t", 95.6, 34, "150 mA", 1.6, "#2a2e33"], ["t", 95.6, 40, "class 2", 1.6, "#2a2e33"], ["t", 95.4, 94, "antenna A", 3.2, "#2a2e33", 1],
+        ["t", 30.9, 26, "class 2", 1.4], ["t", 30.9, 32, "out 1.25 A", 1.4], ["t", 30.9, 38, "max total", 1.4], ["t", 70.1, 26, "class 2", 1.4], ["t", 70.1, 32, "out 1.25 A", 1.4], ["t", 70.1, 38, "max total", 1.4],
+        ["t", 40.2, 27, "SHURE", 9, "#d1d5db", 1], ["t", 47.8, 22, "antenna/", 1.9, "", 0, "start"], ["t", 47.8, 30, "distribution system", 1.9, "", 0, "start"], ["t", 47.8, 38, "made in China", 1.3, "", 0, "start"],
+        ["t", 76.6, 23, "all DC connectors", 1.7, "", 0, "start"], ["t", 76.6, 30, "use class 2 wiring", 1.7, "", 0, "start"],
+        ["r", 83.4, 13.5, 9.4, 28.5, "#e5e7eb", 0.6], ["r", 84, 16, 1.2, 6, "#4b5056"], ["r", 91, 16, 1.2, 6, "#4b5056"], ["t", 88.1, 19, "UA845UWB", 1.6, "#1f2328", 1], ...Array.from({ length: 40 }, (_, i) => ["r", 84.3 + i * 0.19, 24, i % 3 ? 0.06 : 0.11, 9, "#1f2328"]), ["t", 88.1, 37.5, "2101631 2073", 1.6, "#1f2328", 1],
+        ["t", 30.9, 96, "cascade", 2.1], ["t", 89.9, 96, "cascade", 2.1], ["l", 37.3, 97, 43.75, 97, "", 0.3], ["l", 50, 97, 56.6, 97, "", 0.3], ["l", 64, 97, 70.5, 97, "", 0.3], ["l", 76.5, 97, 83, 97, "", 0.3],
+        ["t", 46.8, 85, "RF", 2.3], ["t", 46.8, 92, "output B", 2.3], ["t", 73.2, 85, "RF", 2.3], ["t", 73.2, 92, "output A", 2.3]],
+      el: [["ziec", 10.8, 46, "Secteur", "", "", 9], ["ziec", 17.7, 44, "", "", "", 9], ["bnc", 24.5, 76, "Antenne B in", "", "", 9], ["bncs", 27.9, 32, "", "", "", 6.8], ["bncs", 34.2, 34, "", "", "", 6.8], ["bncs", 67, 34, "", "", "", 6.8], ["bncs", 73.4, 34, "", "", "", 6.8],
+        ["bnc", 30.9, 76, "Cascade B", "", "", 9], ...[37.3, 43.75, 50, 56.6].map((x, i) => ["bnc", x, 76, `Sortie ${i + 1} B`, "", "", 9]), ...[64, 70.5, 77, 83.5].map((x, i) => ["bnc", x, 76, `Sortie ${i + 1} A`, "", "", 9]),
+        ["bnc", 90, 76, "Cascade A", "", "", 9], ["bnc", 96.6, 75, "Antenne A in", "", "", 9]] },
+    sbrc: { bg: "#26282b", ink: "#c3c7cc", e: [2.4, "#151618"], src: "DIVERS/SBRC back.png", ar: 9.47, free: [21, 26, 50],
+      d: [["r", 0, 0, 100, 3, "#3a3d41"], ["r", 0, 97, 100, 3, "#3a3d41"], ["t", 5.6, 11, "SHURE", 3.8, "#e5e7eb", 1], ["t", 4.5, 18.5, "SBRC", 1.4],
+        ["t", 10.6, 52, "AC Power", 2.1, "", 0, "middle", -90], ["r", 11.4, 17, 7.7, 66, "#1c1e20", 1.2, "#3a3d41", 0.4], ...rrC14(11.6, 21, 4.4, 60, 0), ["r", 16.3, 24, 2.4, 53, "#151618", 0.8, "#3a3d41", 0.3], ["r", 16.6, 27, 1.8, 47, "#2a2d31", 0.6], ["l", 17.5, 30, 17.5, 42, "#d1d5db", 0.4], ["c", 17.5, 64, 1.4, "none", "#d1d5db", 0.4],
+        ["t", 15.3, 92, "Input: 100-240 V ~ 50/60 Hz 0.3A max", 1.3], ["t", 23.3, 92, "Made in China", 1.3],
+        ["r", 27.1, 8, 2, 83, "#d6d9dc", 0.6], ["r", 27.8, 12, 0.6, 75, "#b4b9be", 0.3],
+        ["r", 29.5, 36, 5.2, 55, "#3a3d41", 0.6, "#6b7280", 0.3], ...rrRJ(30.3, 40, 3.6, 38, 0, false), ["r", 30, 80, 4.2, 10, "#e5e7eb", 0.3], ["t", 32.1, 85, "network", 1.2, "#1f2328"],
+        ["r", 39.2, 17, 23.9, 63, "#1e2023", 2], ["r", 68.2, 17, 24.4, 63, "#1e2023", 2],
+        ...[39.85, 68.7].flatMap((x0) => Array.from({ length: 100 }, (_, i) => ["c", x0 + (i % 20) * 1.22, 25 + Math.floor(i / 20) * 12, 1.35, "#0b0c0d"]))],
+      el: [["ziec", 13.8, 51, "Secteur", "", "", 7], ["zrj45", 32.1, 59, "Réseau", "", "", 6]] },
+    axt400: { bg: "#232629", ink: "#c3c7cc", e: [0.8, "#151618"], src: "RF/HF/Shure/AXT400 Ar.png", ar: 9.97, free: [27.6, 29.6, 50],
+      d: [["r", 0, 0, 100, 2.5, "#3a3d41"], ["r", 0, 97, 100, 3, "#3a3d41"], ["t", 6, 11, "SHURE", 3.6, "#e5e7eb", 1], ["t", 9.3, 11, "AXT400", 2.4, "#9aa0a6"],
+        ["r", 3.1, 18, 5.75, 75, "#1a1c1f", 1, "#3a3d41", 0.4], ["r", 3.7, 24, 4.6, 57, "#14904a", 0.8, "#0b5d2e", 0.4], ["l", 6, 33, 6, 45, "#e5e7eb", 0.5], ["c", 6, 61, 2, "none", "#e5e7eb", 0.5],
+        ["t", 10.3, 46, "AC Power", 2.2, "", 0, "middle", -90],
+        ["r", 11.4, 12, 15.6, 70, "#1c1e20", 1, "#3a3d41", 0.4], ...rrC14(11.9, 14, 4.1, 66, 0), ["r", 16.7, 14, 2.5, 66, "#2a2d31", 0.6, "#1a1c1f", 0.3], ...rrC13(19.5, 15, 7.3, 64),
+        ["t", 16.5, 85, "Input: 100-240 V ~ 50/60 Hz 1.1A max.", 1.4], ["t", 16.5, 91, "(6.1A max outlet loaded)", 1.4], ["t", 24, 85, "Output: 100-240 V ~", 1.4], ["t", 24, 91, "5A max. 50/60 Hz UNSW", 1.4],
+        ["r", 27.6, 7, 1.9, 86, "none", 1, "#c3c7cc", 0.35], ["t", 28.5, 68, "serial number", 1.6, "", 0, "middle", -90],
+        ["r", 29.9, 6, 5.1, 89, "#c9d3da", 1], ["r", 30.2, 20, 4.5, 64, "#2a2d31", 0.6], ...rrRJ(30.4, 22, 3.6, 30), ...rrRJ(30.4, 54, 3.6, 30, 1), ["t", 32.3, 90, "PoE Class 1", 1.6, "#2a2e33", 1],
+        ["r", 31.9, 8, 0.8, 3, "none", 0, "#2a2e33", 0.25], ["r", 31.3, 14, 0.8, 3, "none", 0, "#2a2e33", 0.25], ["r", 32.5, 14, 0.8, 3, "none", 0, "#2a2e33", 0.25],
+        ...rrPan(35.4, 14.2, "AES3 output"), ["t", 40.85, 24, "— in", 2.4, "", 0, "middle"], ["t", 40.4, 38, "word", 2.4], ["t", 40.5, 45, "clock", 2.4], ["t", 41.4, 57, "thru", 2.4], ...rrAxSw(41.3, 73.5), ["l", 39.8, 68, 40.7, 68, "", 0.35], ["t", 40.2, 86, "Term 75Ω", 2.4],
+        ...rrPan(49.9, 16.4, "analog outputs receiver 2"), ...rrPan(66.67, 16.2, "analog outputs receiver 1"), ...rrPan(83.3, 13.75, "ant. in", 89.1, 1),
+        ...[[56.3, 52.1, 60.55, 57, 73.5], [73, 68.75, 77.2, 56, 72]].flatMap(([x, ls, gs, y, sy]) => [["p", [ls, sy - 6, ls, y - 4, ls + 1.05, y - 4], "none", "#c3c7cc", 0.35], ...rrAxSw(ls, sy), ["t", ls - 1.4, sy - 5.5, "line", 2.2], ["t", ls - 1.4, sy + 4.5, "mic", 2.2],
+          ["l", gs - 1, y - 4, gs + 1.1, y - 4, "", 0.35], ["l", gs, y - 4, gs, sy - 8, "", 0.35], ...rrAxSw(gs, sy), ["t", gs + 1.2, sy - 5.5, "lift", 2.2, "", 0, "start"], ["t", gs + 1.2, sy + 4.5, "GND", 2.2, "", 0, "start"]]),
+        ["c", 89.1, 32, 1.4, "#3a3d41", "#5b6066", 0.3], ["c", 89.1, 47, 1.6, "#1a1c1f", "#5b6066", 0.3], ["t", 89.1, 60, "cascade", 2.2], ["t", 89.1, 67, "out", 2.2], ["t", 87.9, 84, "B", 2.4], ["t", 90.2, 84, "A", 2.4],
+        ["p", [93.9, 24, 95.4, 24, 95.4, 41], "none", "#c3c7cc", 0.3], ["t", 95.9, 46, "12.7V ⎓ OUT", 1.5], ["t", 95.9, 51, "150 mA", 1.5]],
+      d2: [...[[46.2, 57], [56.3, 57], [73, 56]].flatMap(([x, y]) => [...rrScrew(x + 2.35, y - 23, 1.5), ...rrScrew(x - 2.4, y + 24, 1.5)])],
+      el: [["ziec", 13.9, 47, "Secteur", "", "", 8], ["ziec", 23.1, 47, "", "", "", 9], ["zrj45", 32.2, 37, "Réseau (contrôle)", "", "", 6], ["zrj45", 32.2, 69, "Réseau 2", "", "", 6],
+        ["bnc", 37.6, 26.5, "Word clock", "", "", 7.8], ["bnc", 37.6, 63, "Word clock thru", "", "", 7.8], ["xlrm", 46.2, 57, "AES3", "", "", 12.8],
+        ["xlrm", 56.3, 57, "Sortie 2", "", "", 12.8], ["jack", 64, 51.5, "", "", "", 8.8], ["xlrm", 73, 56, "Sortie 1", "", "", 12.8], ["jack", 80.7, 50, "", "", "", 8.8],
+        ["bnc", 85.7, 26, "Antenne B", "", "", 8], ["bnc", 92.6, 26, "Antenne A", "", "", 8], ["bnc", 85.7, 70, "Cascade B", "", "", 8], ["bnc", 92.6, 70, "Cascade A", "", "", 8]] },
+    axt600: { bg: "#2a2b2d", ink: "#c3c7cc", e: [2, "#151618"], src: "RF/HF/Shure/AXT600 Ar.jpeg", ar: 9.89, free: [40, 78, 50],
+      d: [["r", 0, 0, 100, 2.5, "#3a3d41"], ["r", 0, 97, 100, 3, "#3a3d41"], ["t", 5.9, 15, "SHURE", 3.4, "#d1d5db", 1], ["t", 3.6, 26, "AXT600", 2, "#9aa0a6", 1, "start"], ["t", 6.9, 26, "Spectrum Manager", 1.6, "#9aa0a6", 0, "start"],
+        ["r", 11.1, 13, 7.8, 69, "#1c1e20", 1, "#3a3d41", 0.4], ...rrC14(11.4, 15, 4.3, 65, 0), ["r", 16, 15, 2.8, 65, "#2a2d31", 0.6, "#1a1c1f", 0.3], ["r", 16.4, 40, 2, 22, "#1a1c1f", 0.4], ...rrC13(19.2, 16, 7.6, 60),
+        ["t", 15.7, 87, "Input: 100-240 V ~ 50/60 Hz 0.6A max.", 1.4], ["t", 15.7, 92, "(5.6A max outlet loaded)", 1.4], ["t", 23.4, 87, "Output: 100-240 V ~", 1.4], ["t", 23.4, 92, "5A max. 50/60 Hz UNSW", 1.4],
+        ["r", 27.3, 9, 2, 85, "none", 1, "#8d9399", 0.35], ["t", 28.3, 69, "serial number", 1.6, "", 0, "middle", -90],
+        ["r", 29.6, 7, 5.2, 87, "#c9d3da", 1], ["r", 29.9, 21, 4.6, 70, "#2a2d31", 0.6], ...rrRJ(30.1, 23, 3.9, 30), ...rrRJ(30.1, 57, 3.9, 30, 1),
+        ["r", 32.0, 9, 0.8, 3, "none", 0, "#2a2e33", 0.25], ["r", 31.4, 15, 0.8, 3, "none", 0, "#2a2e33", 0.25], ["r", 32.6, 15, 0.8, 3, "none", 0, "#2a2e33", 0.25],
+        ["r", 83.1, 7.4, 13.75, 85, "#303235", 0.8, "#8d9399", 0.35], ["c", 88.9, 34, 1.6, "#5b6066"], ["c", 88.9, 49, 2.3, "#0d0e10", "#3a3d41", 0.3],
+        ["t", 95.5, 23, "antenna", 1.6], ["t", 95.5, 30, "in", 1.6], ["p", [93.9, 37, 95.5, 37, 95.5, 41], "none", "#c3c7cc", 0.3], ["t", 95.5, 45, "12.7V ⎓ out", 1.4], ["t", 95.5, 50, "150 mA", 1.4], ["t", 95.5, 68, "cascade", 1.6], ["t", 95.5, 74.5, "out", 1.6], ["t", 87.5, 87, "B", 2.2], ["t", 94.5, 87, "A", 2.2]],
+      el: [["ziec", 13.5, 47, "Secteur", "", "", 8], ["ziec", 23, 46, "", "", "", 9], ["zrj45", 32.05, 38, "Réseau", "", "", 6], ["zrj45", 32.05, 72, "Réseau 2", "", "", 6],
+        ["bnc", 85.45, 27, "Antenne B", "", "", 8.8], ["bnc", 92.4, 27, "Antenne A", "", "", 8.8], ["bnc", 85.45, 70, "Cascade B", "", "", 8.8], ["bnc", 92.4, 70, "Cascade A", "", "", 8.8]] },
+    axt630: { bg: "#232629", ink: "#c3c7cc", e: [2.6, "#151618"], src: "RF/HF/Shure/AXT630 Ar.jpeg", ar: 9.85, free: [35.5, 39, 50],
+      d: [["r", 0, 0, 100, 2.5, "#3a3d41"], ["r", 0, 97, 100, 3, "#3a3d41"], ["t", 5.8, 13, "SHURE", 3.6, "#e5e7eb", 1], ["t", 9.6, 13, "AXT630", 2.4, "#9aa0a6"],
+        ["r", 3.2, 19, 5.7, 73, "#1a1c1f", 1, "#3a3d41", 0.4], ["r", 4, 28, 4.45, 52, "#14904a", 0.8, "#0b5d2e", 0.4], ["l", 6.2, 36, 6.2, 47, "#e5e7eb", 0.5], ["c", 6.2, 62, 2, "none", "#e5e7eb", 0.5],
+        ["t", 10.2, 47, "AC Power", 2.2, "", 0, "middle", -90],
+        ["r", 11.3, 12, 15.8, 70, "#1c1e20", 1, "#3a3d41", 0.4], ...rrC14(11.9, 14, 4.1, 66, 0), ["r", 16.6, 14, 2.4, 66, "#2a2d31", 0.6, "#1a1c1f", 0.3], ...rrC13(19.3, 15, 7.7, 64),
+        ["t", 16.6, 87, "Input: 100-240 V ~ 50/60 Hz 1.0A max.", 1.4], ["t", 16.6, 92, "(6.0A max outlet loaded)", 1.4], ["t", 24.2, 87, "Output: 100-240 V ~", 1.4], ["t", 24.2, 92, "5A max. 50/60 Hz UNSW", 1.4],
+        ["r", 27.6, 9, 1.9, 85, "none", 1, "#c3c7cc", 0.35], ["t", 28.55, 68, "serial number", 1.6, "", 0, "middle", -90],
+        ["r", 29.8, 7, 5.2, 88, "#c9d3da", 1], ["r", 30.1, 21, 4.6, 64, "#2a2d31", 0.6], ...rrRJ(30.3, 23, 3.9, 30), ...rrRJ(30.3, 55, 3.9, 30, 1), ["t", 32.4, 91, "PoE Class 1", 1.6, "#2a2e33", 1],
+        ["r", 32.0, 8, 0.8, 3, "none", 0, "#2a2e33", 0.25], ["r", 31.4, 14, 0.8, 3, "none", 0, "#2a2e33", 0.25], ["r", 32.6, 14, 0.8, 3, "none", 0, "#2a2e33", 0.25],
+        ...rrPan(39.6, 21, "RF outputs"), ...rrPan(61.75, 21.05, "RF outputs"), ...rrPan(83.3, 13.7, "ant. in", 89.1, 1),
+        ...["4B", "3B", "2B", "1B"].map((t, i) => ["t", 43.3 + i * 4.77, 45, t, 2.6]), ...["4A", "3A", "2A", "1A"].map((t, i) => ["t", 65.5 + i * 4.75, 45, t, 2.6]),
+        ["c", 89.1, 32, 1.4, "#3a3d41", "#5b6066", 0.3], ["c", 89.1, 47, 1.6, "#1a1c1f", "#5b6066", 0.3], ["t", 89.1, 60, "cascade", 2.2], ["t", 89.1, 67, "out", 2.2], ["t", 87.8, 85, "B", 2.4], ["t", 90.2, 85, "A", 2.4],
+        ["p", [94, 24, 95.4, 24, 95.4, 41], "none", "#c3c7cc", 0.3], ["t", 95.4, 46, "12.7V ⎓ OUT", 1.5], ["t", 95.4, 51, "150 mA", 1.5]],
+      el: [["ziec", 13.9, 47, "Secteur", "", "", 8], ["ziec", 23.1, 47, "", "", "", 9], ["zrj45", 32.25, 38, "Réseau", "", "", 6], ["zrj45", 32.25, 70, "Réseau 2", "", "", 6],
+        ...[4, 3, 2, 1].map((n, i) => ["bnc", +(43.3 + i * 4.77).toFixed(2), 68.5, `Sortie ${n} B`, "", "", 8.6]), ...[4, 3, 2, 1].map((n, i) => ["bnc", +(65.5 + i * 4.75).toFixed(2), 68.5, `Sortie ${n} A`, "", "", 8.6]),
+        ["bnc", 85.6, 26, "Antenne B in", "", "", 8], ["bnc", 92.7, 26, "Antenne A in", "", "", 8], ["bnc", 85.6, 70, "Cascade B", "", "", 8], ["bnc", 92.7, 70, "Cascade A", "", "", 8]] },
+    p10t: { bg: "#2a2a28", ink: "#b9bcbf", e: [4.4, "#121314"], src: "RF/IEM/P10T Back.png", ar: 9.98, free: [57.3, 59.2, 50],
+      d: [["r", 0, 0, 100, 2.5, "#3a3a37"], ["r", 0, 97, 100, 3, "#3a3a37"], ["t", 5.75, 11, "SHURE", 3.2, "#c9cdd1", 1], ["t", 9.4, 11, "P10T", 2.6, "#c9cdd1", 1],
+        ["r", 4.4, 15, 5.6, 73, "#1a1c1f", 1, "#3a3d41", 0.4], ["r", 4.85, 25, 4.55, 53, "#14904a", 0.8, "#0b5d2e", 0.4], ["l", 7.1, 32, 7.1, 43, "#e5e7eb", 0.5], ["c", 7.1, 60, 2, "none", "#e5e7eb", 0.5],
+        ["t", 11.3, 50, "AC Power", 1.6, "", 0, "middle", -90],
+        ["r", 12.2, 13, 15.6, 69, "#1c1e20", 1, "#3a3d41", 0.4], ...rrC14(12.7, 15, 4.7, 65, 0), ["r", 17.7, 15, 2.3, 65, "#2a2d31", 0.6, "#1a1c1f", 0.3], ...rrC13(20.3, 16, 7.4, 62),
+        ["t", 16.8, 87, "Input: 100 - 240V ~ 50/60 Hz", 1.5], ["t", 16.8, 93, "0.5A max. (5.5A max outlet loaded)", 1.5], ["t", 24.1, 87, "Output: 100V - 240V ~", 1.5], ["t", 24.1, 93, "5A max. 50/60 Hz UNSW.", 1.5],
+        ...rrPan(29, 7, "antenna 2 out", 32.5), ...rrPan(36.5, 20.25, "transmitter 2 inputs", 50), ...rrPan(67.4, 20.3, "transmitter 1 inputs", 74.3), ...rrPan(88.2, 7.2, "antenna 1 out", 91.8),
+        ["r", 57.2, 7, 2, 87, "none", 1, "#8d9399", 0.35], ["t", 58.2, 68, "serial number", 1.5, "", 0, "middle", -90],
+        ["r", 59.7, 7, 4.8, 87, "#303337", 1, "#5b6066", 0.35], ["r", 59.7, 7, 4.8, 14, "#c9d3da", 1], ...rrRJ(60.1, 24, 4, 28), ...rrRJ(60.1, 56, 4, 28, 1),
+        ["r", 61.75, 8, 0.6, 3, "none", 0, "#3b4148", 0.25], ["r", 61.2, 14, 0.6, 3, "none", 0, "#3b4148", 0.25], ["r", 62.3, 14, 0.6, 3, "none", 0, "#3b4148", 0.25],
+        ["t", 37.3, 25, "L", 2.2], ["t", 37.3, 69, "R", 2.2], ["t", 39.95, 47, "loop out", 2.1], ["t", 86.45, 25, "L", 2.2], ["t", 86.45, 69, "R", 2.2], ["t", 84.3, 46.5, "loop out", 2.1],
+        ...[[46.4, 2], [53.5, 2], [70.8, 1], [77.8, 1]].flatMap(([x], i) => [...rrCombo(x, 53, 12.8, 9.98, 17), ["c", x - 2.2, 31, 1.5, "#1b1d20", "#5b6066", 0.3], ["c", x + 2.3, 77, 1.5, "#1b1d20", "#5b6066", 0.3],
+          ["t", x - 1.15, 89, i % 2 ? "R/CH2" : "L/CH1", 2.4], ["t", x + 1.25, 89, "input", 2.4]])],
+      el: [["ziec", 15, 47, "Secteur", "", "", 9], ["ziec", 24, 47, "", "", "", 9], ["bnc", 32.2, 73, "Antenne 2", "", "", 8.5],
+        ["jack", 40, 25, "Loop out 2L", "", "", 8.5], ["jack", 40, 69, "Loop out 2R", "", "", 8.5], ["zxlr", 46.4, 53, "Entrée 2L", "", "", 12.8], ["zxlr", 53.5, 53, "Entrée 2R", "", "", 12.8],
+        ["zrj45", 62.1, 38, "Réseau (contrôle)", "", "", 6], ["zrj45", 62.1, 70, "Réseau 2", "", "", 6],
+        ["zxlr", 70.8, 53, "Entrée 1L", "", "", 12.8], ["zxlr", 77.8, 53, "Entrée 1R", "", "", 12.8], ["jack", 84.3, 23.5, "Loop out 1L", "", "", 8.5], ["jack", 84.3, 68, "Loop out 1R", "", "", 8.5], ["bnc", 91.9, 70.5, "Antenne 1", "", "", 8.8]] },
+    pa821: { bg: "#2b2c2d", ink: "#b9bcbf", e: [2.6, "#121314"], src: "RF/IEM/PA821 Back.png", ar: 9.46, free: [40, 90, 20], front: /main out|a in|b in|a\+b out/i,
+      d: [["r", 0, 0, 100, 2.5, "#3a3b3c"], ["r", 0, 96, 100, 4, "#3a3b3c"], ["t", 5.3, 15, "SHURE", 3.2, "#c9cdd1", 1], ["t", 3.4, 23, "PA821B", 1.5, "", 1, "start"], ["t", 3.4, 29, "FCC ID: DD4PA821B", 1.3, "", 0, "start"], ["t", 3.4, 35, "IC: 616A-PA821B", 1.3, "", 0, "start"],
+        ["r", 3.5, 43, 1.2, 10, "none", 0, "#b9bcbf", 0.3], ["l", 3.5, 43, 4.7, 53, "#b9bcbf", 0.3], ["l", 4.7, 43, 3.5, 53, "#b9bcbf", 0.3], ["c", 6.6, 48, 1.9, "none", "#b9bcbf", 0.35], ["t", 6.6, 48, "UL", 1.6, "", 1], ["t", 6.6, 59, "LISTED", 1.1, "", 1],
+        ["t", 4.1, 80, "CE", 3, "", 1], ["p", [5.9, 88, 6.7, 74, 7.5, 88], "none", "#b9bcbf", 0.4],
+        ["r", 8.9, 12, 9.1, 12, "#151618"], ["t", 13.4, 18, "MADE IN MEXICO", 3.1, "#e5e7eb", 1],
+        ["r", 8.7, 29, 7.2, 51, "#1c1e20", 0.8, "#3a3d41", 0.3], ["t", 12.3, 85.5, "INPUT: 165 W MAX, 3.5 A MAX", 1.4, "", 1], ["t", 13.1, 91, "100-240 V~ 50/60 Hz", 1.4, "", 1],
+        ...[35, 48, 60, 72].map((y) => ["r", 21, y - 3, 4.6, 6, "#0d0e10", 2, "#6b7280", 0.3]),
+        ...[[31.4, 40.5], [41.1, 49.9], [50.1, 57], [57.7, 62.8], [63.4, 68.5], [69.1, 75.9], [76.5, 84.9], [85.6, 94.7]].flatMap(([a, b]) => [["r", a, 13, b - a, 6, "#0d0e10", 2, "#6b7280", 0.3], ["r", a, 26, b - a, 6, "#0d0e10", 2, "#6b7280", 0.3]]),
+        ...[34.5, 42.65, 50.9, 59.1, 67.2, 75.4, 83.5, 91.6].map((x, i) => ["t", x, 44, String(8 - i), 2.4, "", 1]),
+        ["p", [34.5, 88, 34.5, 91, 59, 91], "none", "#8d9399", 0.35], ["p", [67.7, 91, 91.6, 91, 91.6, 88], "none", "#8d9399", 0.35], ["t", 63.3, 91.5, "RF ANTENNA INPUTS", 2.4, "#8d9399", 1]],
+      el: [["iec", 12.3, 54, "Secteur", "", "", 16], ...[34.5, 42.65, 50.9, 59.1, 67.2, 75.4, 83.5, 91.6].map((x, i) => ["bnc", x, 68, `Entrée ${8 - i}`, "", "", 9])] },
     // ----- Sennheiser -----
-    em6000: { bg: "#2a2d31", ink: "#e5e7eb", e: [2.2, "#151719"], src: "RF/HF/Sennheiser/SENNHEISER - EM6000 Rear.png",
-      r: [[16.8, 8, 8.6, 84, "#33373c", 1, "#5b6066"], ...[[25.8, 6.4], [32.4, 4.4], [37, 6.4], [43.6, 4.8], [49, 9.6], [58.8, 9.6], [70, 10.4], [80.6, 10.4]].map(([x, w]) => [x, 6, w, 88, "none", 1, "#5b6066"])],
-      t: [[17.4, 22, "SENNHEISER", 2.6, 1, "start"], [17.4, 33, "EM 6000 DANTE", 2.2, 1, "start"], [13, 88, "~100-240 V", 2, 0], [34.6, 18, "Ethernet", 2.2, 1], [40.2, 18, "Digital Audio", 2.2, 1], [53.8, 18, "Bal AF out", 2.2, 1], [63.6, 18, "Bal AF out", 2.2, 1], [75.2, 18, "RF in   RF out", 2.2, 1], [85.8, 18, "RF out   RF in", 2.2, 1], [76.5, 88, "A", 4, 1], [86, 88, "B", 4, 1]],
-      el: [["iec", 13, 52, "Secteur", ""], ["ethercon", 28.6, 50, "Dante", "Dante"], ["rj45", 34.6, 58, "Réseau (contrôle)", "RJ-45"], ["xlrm", 40.2, 54, "AES3", "AES 3"], ["bncs", 46, 30, "Word clock", "in", "r"], ["bncs", 46, 70, "Word clock out", "out", "r"],
-        ["jack", 51, 60, "", ""], ["xlrm", 55.6, 56, "Sortie 2", "2"], ["jack", 60.6, 60, "", ""], ["xlrm", 65.2, 56, "Sortie 1", "1"],
-        ["bnc", 72.8, 50, "Antenne A", "", ""], ["bnc", 77.6, 50, "Cascade A", "", ""], ["bnc", 82, 50, "Cascade B", "", ""], ["bnc", 88, 50, "Antenne B", "", ""]] },
-    em3732: { bg: "#1f2226", ink: "#e5e7eb", e: [1.5, "#0e0f10"], src: "RF/HF/Sennheiser/EM3732 Back.png",
-      r: [[31.4, 8, 11.6, 84, "none", 1, "#4a4f55"], [43.2, 8, 6.2, 84, "none", 1, "#4a4f55"], [50.4, 8, 25, 84, "none", 1, "#4a4f55"], [75.6, 8, 20.4, 84, "none", 1, "#4a4f55"]],
-      t: [[34.5, 17, "Digital Audio Out", 2.1, 1], [46.2, 17, "Command 2", 2.1, 1], [55, 17, "AF out 2", 2.1, 1], [62.6, 17, "Command 1", 2.1, 1], [71, 17, "AF out 1", 2.1, 1], [80, 17, "RF in   RF out", 2.1, 1], [90.4, 17, "RF out   RF in", 2.1, 1], [27.6, 92, "Ethernet RJ-45", 2, 1]],
-      el: [["screw", 3.5, 50, "", ""], ["iec", 11, 50, "Secteur", ""], ["ethercon", 27.6, 50, "Réseau (contrôle)", "", ""], ["xlrm", 34.5, 56, "AES3", "AES3"], ["bncs", 40, 30, "Word clock", "", ""], ["bncs", 40, 72, "Word clock thru", "", ""],
-        ["xlrm", 46, 56, "Command 2", ""], ["xlrm", 55, 56, "Sortie 2", ""], ["xlrm", 62.6, 56, "Command 1", ""], ["xlrm", 71, 56, "Sortie 1", ""],
-        ["bnc", 77.6, 48, "Antenne A", "A", "b"], ["bnc", 82.6, 48, "Cascade A", "", ""], ["bnc", 87.6, 48, "Cascade B", "", ""], ["bnc", 93, 48, "Antenne B", "B", "b"], ["screw", 96.5, 50, "", ""]] },
-    ewdem: { w: 222, bg: "#1c1e21", ink: "#e5e7eb", src: "RF/HF/Sennheiser/EW-D Rear.png", free: [60, 84, 88],
-      r: [[4.8, 52, 8.8, 42, "none", 1.5, "#4a4f55"], [13.6, 18, 12.2, 76, "none", 1.5, "#4a4f55"], [26.4, 18, 7, 76, "none", 1.5, "#4a4f55"], [33.6, 18, 9.6, 76, "none", 1.5, "#4a4f55"], [61.6, 22, 20.4, 62, "none", 1, "#5b6066"], [89.4, 18, 8.6, 76, "none", 1.5, "#4a4f55"], [1.5, 20, 4.4, 26, "#2a2c2f", 1]],
-      t: [[29.6, 30, "AF out", 3, 1], [38.4, 30, "ANT 2 RF in", 2.6, 1], [93.6, 30, "ANT 1 RF in", 2.6, 1], [62.8, 34, "SENNHEISER", 3.6, 1, "start"], [62.8, 46, "EW-D EM", 2.8, 1, "start"], [9.2, 90, "DC in", 2.4, 1]],
-      el: [["dc", 9.4, 72, "Secteur", ""], ["xlrm", 17, 50, "Sortie 1", ""], ["jack", 29.6, 66, "", ""], ["bnc", 38.4, 64, "Antenne B", "", ""], ["screw", 49.6, 20, "", ""], ["bnc", 93.6, 64, "Antenne A", "", ""]] },
+    em6000: { bg: "#222426", ink: "#e5e7eb", e: [3.3, "#121314"], src: "RF/HF/Sennheiser/SENNHEISER - EM6000 Rear.png", ar: 9.7, free: [91, 96.5, 50],
+      d: [["r", 0, 0, 100, 2.5, "#3a3b3d"], ["r", 0, 97, 100, 3, "#3a3b3d"],
+        ["r", 5.2, 29, 10.8, 43, "#1a1b1d", 9, "#4b5056", 0.3], ["c", 6.3, 51, 1.8, "#a9aeb3", "#3f444a", 0.3], ["c", 15.25, 51, 1.8, "#a9aeb3", "#3f444a", 0.3],
+        ["p", [7.9, 29.5, 13.7, 29.5, 13.7, 64, 12.4, 71.5, 9.2, 71.5, 7.9, 64], "#0d0e10"], ["r", 9.2, 41, 0.45, 10, "#c9cdd1"], ["r", 12.7, 41, 0.45, 10, "#c9cdd1"], ["r", 10.55, 53, 0.45, 9, "#c9cdd1"],
+        ["t", 10.9, 82, "~100–240 V 50/60 Hz", 2.1, "", 1], ["t", 10.9, 89, "max 35 W", 2.1, "", 1],
+        ["r", 16.75, 12, 8.65, 79, "none", 0.6, "#8d9399", 0.3], ["r", 17, 15, 1, 7, "#e5e7eb"], ["t", 20.9, 18.5, "SENNHEISER", 2.9, "", 1], ["r", 23.7, 21, 1.4, 11, "#e5e7eb"],
+        ["t", 17, 30, "EM 6000 DANTE", 2.1, "", 1, "start"], ["t", 17, 35, "Digital UHF Receiver", 1.5, "", 0, "start"], ["t", 17, 40, "Prod. Code: 558836", 1.4, "", 0, "start"], ["t", 17, 44, "Ser. No.: 1336000012", 1.4, "", 0, "start"], ["l", 16.9, 46.5, 25.3, 46.5, "#8d9399", 0.25],
+        ["t", 17.9, 54, "CE", 3.3, "", 1], ["c", 20, 54, 1.5, "none", "#e5e7eb", 0.3], ["c", 22, 54, 1.3, "none", "#e5e7eb", 0.3], ["p", [23.6, 57, 24.3, 50, 25, 57], "none", "#e5e7eb", 0.3], ["p", [23.6, 69, 24.3, 61, 25, 69], "none", "#e5e7eb", 0.3],
+        ["t", 17.4, 65, "KC", 2.4, "", 1], ["t", 18.4, 63, "MSIP-REM-SE9-EM6000", 1.2, "", 0, "start"], ["t", 18.4, 73, "CAN ICES-3(B)/NMB-3(B)", 1.2, "", 0, "start"], ["l", 16.9, 76, 25.3, 76, "#8d9399", 0.25],
+        ["t", 17, 79.5, "Sennheiser electronic GmbH & Co. KG", 1.2, "", 0, "start"], ["t", 17, 83, "Am Labor 1, 30900 Wedemark, Germany", 1.2, "", 0, "start"], ["t", 17, 88.5, "Made in Germany", 1.3, "", 1, "start"],
+        ["r", 25.65, 12, 6.45, 82, "none", 0.8, "#8d9399", 0.3], ["c", 27.25, 21, 0.9, "#4ade80"], ["c", 30.4, 21, 0.9, "#4ade80"], ["t", 28.85, 86, "ⓓDante™", 4.4, "", 1],
+        ["r", 32.4, 12, 4.3, 82, "none", 0.8, "#8d9399", 0.3], ["t", 34.55, 19, "Ethernet", 2.6, "", 1], ["t", 34.55, 89, "RJ-45", 2.8, "", 1], ...rrRJ(32.7, 50, 3.7, 30, 1),
+        ["r", 37, 12, 6.4, 82, "none", 0.8, "#8d9399", 0.3], ["t", 40.2, 19, "Digital Audio", 2.8, "", 1], ...rrScrew(38.1, 30, 1.6), ...rrScrew(42.65, 73, 1.6), ["t", 40.2, 87, "AES 3", 5, "", 1],
+        ["r", 43.7, 12, 4.4, 82, "none", 0.8, "#8d9399", 0.3], ["t", 44.1, 16, "in", 2.2, "", 1], ["t", 44.4, 50, "out", 2.2, "", 1], ["t", 45.9, 89, "Wordclock", 2.9, "", 1],
+        ...rrScrew(49.9, 18, 1.8),
+        ["p", [49.4, 94, 49.4, 32, 50.6, 12, 58.7, 12, 58.7, 94], "none", "#8d9399", 0.3], ["r", 59, 12, 9.2, 82, "none", 0.8, "#8d9399", 0.3],
+        ...[[55.45, "2", 54, 51], [65, "1", 63.6, 60.4]].flatMap(([x, n, tx]) => [["t", tx, 17, "Bal AF out", 3.1, "", 1], ...rrScrew(x - 2.15, 30, 1.6), ...rrScrew(x + 2.35, 73, 1.6), ["t", tx, 86, n, 5.4, "", 1]]),
+        ["r", 70.5, 10, 9.9, 84, "none", 0.8, "#8d9399", 0.3], ["r", 80.7, 10, 10, 84, "none", 0.8, "#8d9399", 0.3],
+        ["t", 72.8, 16, "RF in", 2.9, "", 1], ["t", 78, 16, "RF out", 2.9, "", 1], ["t", 83.15, 16, "RF out", 2.9, "", 1], ["t", 88.35, 16, "RF in", 2.9, "", 1],
+        ["c", 72.8, 80, 1.8, "#3a3b3d"], ["c", 88.3, 80, 1.8, "#3a3b3d"], ["t", 75.35, 85, "A", 5.4, "", 1], ["t", 85.8, 85, "B", 5.4, "", 1],
+        ...[["12 V", 70], ["out", 76], ["max", 83], ["200 mA", 89]].flatMap(([t, y]) => [["t", 70.95, y, t, 1.9, "", 1, "start"], ["t", 90.2, y, t, 1.9, "", 1, "end"]])],
+      el: [["ziec", 10.8, 50, "Secteur", "", "", 10], ["ethercon", 28.85, 53, "Dante", "", "", 12], ["zrj45", 34.55, 65, "Réseau (contrôle)", "", "", 6], ["xlrm", 40.3, 53, "AES3", "", "", 11.5],
+        ["bnc", 45.9, 30, "Word clock", "", "", 7], ["bnc", 45.9, 65, "Word clock out", "", "", 7],
+        ["jack", 51, 65, "", "", "", 6], ["xlrm", 55.45, 53, "Sortie 2", "", "", 12], ["jack", 60.4, 65, "", "", "", 6], ["xlrm", 65, 53, "Sortie 1", "", "", 12],
+        ["bnc", 72.75, 51, "Antenne A", "", "", 8.6], ["bnc", 78, 51, "Cascade A", "", "", 8.6], ["bnc", 83.15, 51, "Cascade B", "", "", 8.6], ["bnc", 88.4, 51, "Antenne B", "", "", 8.6]] },
+    em3732: { bg: "#2c2d2f", ink: "#d1d5db", e: [1, "#121314"], src: "RF/HF/Sennheiser/EM3732 Back.png", ar: 10.25, free: [17, 24, 50],
+      d: [["r", 0, 0, 100, 3, "#3a3b3d"], ["r", 0, 93, 100, 7, "#4a4b4d"], ["p", [5.8, 12, 31.4, 12, 31.4, 83, 4.65, 83, 4.65, 20, 5.8, 20], "#1f2022"],
+        ...rrScrew(3.4, 47, 2.4), ["r", 6.1, 29, 10.6, 38, "#151618", 8, "#3a3d41", 0.3], ["c", 7.3, 48, 1.6, "#c9cdd1", "#4b5056", 0.3], ["c", 15.6, 48, 1.6, "#c9cdd1", "#4b5056", 0.3],
+        ["p", [8.7, 26, 13.7, 26, 13.7, 62, 12.7, 70, 9.7, 70, 8.7, 62], "#0b0c0d"], ["r", 9.8, 39, 0.3, 9, "#c9cdd1"], ["r", 12.6, 39, 0.3, 9, "#c9cdd1"], ["r", 11.1, 50, 0.3, 8, "#c9cdd1"],
+        ...rrScrew(30.1, 75, 1.5), ["c", 25.6, 23, 1.2, "#3a3b3d"], ["c", 24.7, 73, 1.2, "#3a3b3d"], ["t", 27.3, 82, "Ethernet RJ-45", 2.2, "", 1],
+        ["r", 31.6, 10, 11, 76, "#1f2022", 1.2, "#5b6066", 0.3], ["t", 35.8, 15, "Digital Audio Out", 2.4, "", 1], ["t", 32.4, 22, "AES3", 2.4, "", 1], ...rrScrew(36.5, 30, 1.5),
+        ["t", 42, 18, "in", 2.1, "", 1], ["t", 38.3, 45, "word", 2.1, "", 1], ["t", 41.6, 45, "clock", 2.1, "", 1], ["t", 38.1, 79, "thru", 2.1, "", 1],
+        ["r", 42.8, 10, 5.8, 76, "#1f2022", 1.2], ["t", 45.7, 18, "Command 2", 2.8, "", 1], ...rrScrew(48, 30, 1.5), ...rrScrew(43.4, 77, 1.5),
+        ["r", 50.5, 10, 24, 76, "#1f2022", 1.2], ...[[54.9, "AF out 2"], [62.55, "Command 1"], [71, "AF out 1"]].flatMap(([x, t]) => [["t", x, 18, t, 2.8, "", 1], ...rrScrew(x + 2.4, 30, 1.5), ...rrScrew(x - 2.3, 76, 1.5)]),
+        ["r", 75.1, 10.6, 19.9, 72.4, "#1f2022", 1.2], ["t", 78.1, 21, "RF in", 2.4, "", 1], ["t", 82.6, 22, "RF out", 2.4, "", 1], ["t", 87.6, 22, "RF out", 2.4, "", 1], ["t", 92.9, 21, "RF in", 2.4, "", 1],
+        ["p", [76.2, 18, 76.8, 18, 76.5, 22], "#d1d5db"], ["p", [91.2, 18, 91.8, 18, 91.5, 22], "#d1d5db"], ["t", 80.1, 64, "A", 3.2, "", 1], ["t", 90, 64, "B", 3.2, "", 1],
+        ["t", 77.6, 75.5, "12 V ⎓ out", 1.6, "", 1], ["t", 77.6, 80.5, "max. 200 mA", 1.6, "", 1], ["t", 92.55, 75.5, "12 V ⎓ out", 1.6, "", 1], ["t", 92.55, 80.5, "max. 200 mA", 1.6, "", 1], ...rrScrew(96.3, 47, 2.2)],
+      el: [["ziec", 11.2, 48, "Secteur", "", "", 9], ["ethercon", 27.85, 48, "Réseau (contrôle)", "", "", 12], ["xlrm", 34.2, 55, "AES3", "", "", 11.5], ["bnc", 40.1, 27, "Word clock", "", "", 7.7], ["bnc", 40.1, 65, "Word clock thru", "", "", 7.7],
+        ["xlrm", 45.55, 53, "Command 2", "", "", 12], ["xlrm", 54.9, 53, "Sortie 2", "", "", 12], ["xlrm", 62.55, 53, "Command 1", "", "", 12], ["xlrm", 71, 54, "Sortie 1", "", "", 12],
+        ["bnc", 77.6, 48, "Antenne A", "", "", 8.7], ["bnc", 82.6, 48, "Cascade A", "", "", 8.7], ["bnc", 87.6, 48, "Cascade B", "", "", 8.7], ["bnc", 92.55, 48, "Antenne B", "", "", 8.7]] },
+    ewdem: { w: 222, bg: "#1d1e20", ink: "#c9cdd1", src: "RF/HF/Sennheiser/EW-D Rear.png", ar: 5, free: [44, 60, 85],
+      d: [["r", 0, 0, 100, 3, "#3a3b3d"], ["r", 0, 96, 100, 4, "#3a3b3d"], ["r", 2, 15, 9.3, 13, "#3a3b3d", 0.6], ["r", 2, 15, 2.6, 30, "#3a3b3d", 0.6], ["r", 6.5, 18, 4, 7, "#2a2b2d", 0.4],
+        ...rrScrew(49.8, 15, 2.5),
+        ["r", 5, 50, 8.4, 44, "none", 1, "#5b6066", 0.4], ["t", 9.25, 57, "+ -◎- −", 2.2], ["t", 9.25, 87, "DC in", 1.9], ["t", 9.25, 93, "12V/350mA", 1.9],
+        ["r", 13.9, 12.5, 12, 81.5, "none", 1, "#5b6066", 0.4], ...rrScrew(15.5, 28, 1.6), ...rrScrew(24.7, 75, 1.6), ["t", 20.1, 92, "+18dBu max", 2.2],
+        ["r", 26.6, 12.5, 6.4, 81.5, "none", 1, "#5b6066", 0.4], ["t", 29.7, 20, "AF out", 3.2], ["t", 29.7, 38, "Bal/Unbal", 2.2],
+        ["r", 33.4, 12.5, 10, 81.5, "none", 1, "#5b6066", 0.4], ["t", 38.4, 20, "ANT 2", 3.2], ["t", 38.4, 28, "RF in", 3.2], ["t", 38.4, 39, "⎓", 2.4], ["t", 38.4, 87, "DC in", 1.9], ["t", 38.4, 92.5, "12V/350mA", 1.9],
+        ["r", 89.5, 12.5, 8.3, 81.5, "none", 1, "#5b6066", 0.4], ["t", 93.75, 20, "ANT 1", 3.2], ["t", 93.75, 28, "RF in", 3.2], ["t", 93.75, 39, "⎓", 2.4], ["t", 93.75, 87, "DC in", 1.9], ["t", 93.75, 92.5, "12V/350mA", 1.9],
+        ["r", 61.6, 16, 20.6, 71, "none", 0.5, "#8d9399", 0.3], ["r", 62, 18, 1.3, 6, "#e5e7eb"], ["t", 68.3, 21, "SENNHEISER", 2.8, "", 1], ["t", 61.9, 28, "EW-D EM", 2.2, "", 1, "start"], ["t", 61.9, 33, "Diversity Rack Receiver", 1.5, "", 0, "start"], ["t", 71.3, 33, "Freq. Range:", 1.5, "", 0, "start"],
+        ["t", 61.9, 37.5, "Prod Code", 1.5, "", 0, "start"], ["t", 61.9, 42, "Ser. No.: 5022001889", 1.5, "", 0, "start"], ["l", 61.6, 46, 82.2, 46, "#8d9399", 0.3], ["l", 71, 30, 71, 46, "#8d9399", 0.3], ["r", 78.9, 19, 2.6, 13, "#e5e7eb"],
+        ["t", 63.4, 52, "CE", 4, "", 1], ["l", 66.5, 47, 68.3, 57, "", 0.4], ["l", 68.3, 47, 66.5, 57, "", 0.4], ["r", 66.6, 50, 1.6, 7, "none", 0, "#c9cdd1", 0.3], ["r", 66.7, 60, 1.6, 2, "#c9cdd1"], ["r", 79.5, 61, 2, 10, "none", 0.4, "#8d9399", 0.3],
+        ["l", 61.6, 74, 82.2, 74, "#8d9399", 0.3], ["t", 61.9, 77, "Sennheiser electronic GmbH & Co. KG", 1.4, "", 0, "start"], ["t", 61.9, 81, "Am Labor 1, 30900 Wedemark, Germany", 1.4, "", 0, "start"], ["t", 61.9, 85, "Made in Romania", 1.4, "", 0, "start"]],
+      el: [["dc", 9.4, 71, "Secteur", "", "", 3.9], ["xlrm", 20.1, 50, "Sortie 1", "", "", 11.8], ["jack", 29.7, 67, "", "", "", 5.5], ["bnc", 38.3, 65, "Antenne B", "", "", 8], ["bnc", 93.6, 65, "Antenne A", "", "", 8]] },
     // ----- Wisycom -----
-    mrk960: { bg: "#cfd2d4", ink: "#1f2328", e: [1.6, "#2a2c2f"], src: "RF/HF/Wisycom/MRK960 Ar.jpeg",
-      r: [[27.3, 4, 0.25, 92, "#6b7280"], [38.2, 4, 0.25, 92, "#6b7280"], [55.8, 4, 0.25, 92, "#6b7280"], [75.4, 4, 0.25, 92, "#6b7280"], [93.6, 4, 0.25, 92, "#6b7280"], [5.2, 8, 20.8, 80, "#bfc3c6", 1]],
-      t: [[8, 10, "OUTPUT", 2.2, 1], [17, 10, "INPUT", 2.2, 1], [41.6, 12, "AES/EBU", 2.2, 1], [47, 12, "WORD CLK", 2.2, 1], [63.5, 12, "RX2", 3, 1], [82.5, 12, "RX1", 3, 1], [32, 94, "WISYCOM", 2.2, 1]],
-      el: [["iecout", 8, 50, "", ""], ["iecf", 15.6, 50, "Secteur", ""], ["rj45", 31.6, 34, "Réseau (contrôle)", "", ""], ["usb", 32, 72, "", ""], ["usba", 36.6, 60, "", ""], ["xlrm", 41.6, 56, "AES3", ""],
-        ["bncs", 47, 32, "Word clock", "in", "r"], ["bncs", 47, 74, "Word clock out", "out", "r"], ["bnc", 53, 32, "Cascade B", "", ""], ["bnc", 53, 74, "Antenne B", "B", "r"],
-        ["xlrm", 60, 46, "", "COM"], ["xlrm", 67, 46, "Sortie 2", "LINE"], ["jack", 73, 30, "", ""], ["jack", 73, 66, "", ""],
-        ["xlrm", 79, 46, "", "COM"], ["xlrm", 86, 46, "Sortie 1", "LINE"], ["jack", 91, 30, "", ""], ["jack", 91, 66, "", ""], ["bnc", 96.2, 32, "Cascade A", "", ""], ["bnc", 96.2, 74, "Antenne A", "A", "l"]] },
-    mtk952: { bg: "#d4d7d9", ink: "#1f2328", e: [1.8, "#2a2c2f"], src: "RF/IEM/MTK952 Back.jpeg",
-      r: [[28, 4, 0.25, 92, "#6b7280"], [35.8, 4, 0.25, 92, "#6b7280"], [48.6, 4, 0.25, 92, "#6b7280"], [73.6, 4, 0.25, 92, "#6b7280"]],
-      t: [[13, 12, "INPUT 90-264V", 2.2, 1], [20, 22, "WISYCOM", 2.6, 1], [23, 12, "DC-INPUT", 2.2, 1], [42.8, 12, "AF DIGITAL IN", 2.2, 1], [70, 12, "AF-IN", 2.4, 1], [80.8, 12, "AF-IN", 2.4, 1], [70, 94, "TX2", 3.2, 1], [80.8, 94, "TX1", 3.2, 1], [51, 50, "RF OUT", 2.2, 1], [96.6, 50, "RF OUT", 2.2, 1]],
-      el: [["iecf", 7.6, 55, "Secteur", ""], ["xlr4", 23, 60, "", ""], ["rj45", 31, 28, "Réseau (contrôle)", "", ""], ["xlr", 40, 52, "AES TX2", "TX2"], ["xlr", 45.6, 52, "AES TX1", "TX1"],
-        ["bnc", 54, 30, "Antenne 2", "", ""], ["bncs", 54, 80, "", ""], ["jack", 60, 30, "", ""], ["jack", 60, 64, "", ""], ["combo", 67, 56, "Entrée 2L", "", ""], ["combo", 72.8, 56, "Entrée 2R", "", ""],
-        ["combo", 78, 56, "Entrée 1L", "", ""], ["combo", 83.6, 56, "Entrée 1R", "", ""], ["jack", 88.2, 30, "", ""], ["jack", 88.2, 64, "", ""], ["bnc", 93.6, 30, "Antenne 1", "", ""], ["bncs", 93.6, 80, "", ""]] },
-    spl218: { bg: "#eceef0", ink: "#111315", e: [2.2, "#9aa0a6"], src: "RF/HF/Wisycom/SPL218 Back.png",
-      r: [[3.1, 4, 0.3, 92, "#dc2626"], [28.8, 4, 0.3, 92, "#dc2626"], [49.3, 4, 0.3, 92, "#dc2626"], [96.8, 4, 0.3, 92, "#dc2626"]],
-      t: [[4.5, 13, "INPUT 90-264V", 2.2, 1, "start"], [13, 24, "WISYCOM SPL218AW", 2.4, 1, "start"], [21, 13, "DC-INPUT", 2.2, 1], [39.2, 15, "ANTENNA INPUTS", 2.6, 1], [73.4, 22, "SPLITTER", 2.6, 1], [73.4, 32, "OUTPUTS", 2.6, 1], [73.4, 58, "50W", 3, 0]],
-      el: [["iecf", 7.4, 50, "Secteur", ""], ["gnd", 15, 74, "", ""], ["xlr4", 21, 50, "", ""], ["n", 34.8, 52, "Entrée antenne A", "A", "t"], ["n", 43.5, 52, "Entrée antenne B", "B", "t"],
-        ...rrE(53.3, 4, 5, 34, (i) => `Sortie B ${i + 1}`, "bnc", (i) => `B${i + 1}`, "t"), ...rrE(53.3, 4, 5, 78, (i) => `Sortie B ${i + 5}`, "bnc", (i) => `B${i + 5}`, "b"),
-        ...rrE(78, 4, 5, 34, (i) => `Sortie A ${i + 1}`, "bnc", (i) => `A${i + 1}`, "t"), ...rrE(78, 4, 5, 78, (i) => `Sortie A ${i + 5}`, "bnc", (i) => `A${i + 5}`, "b")] },
-    spl2216: { bg: "#c9ccd0", ink: "#111315", e: [2, "#2a2c2f"], src: "RF/HF/Wisycom/SPL2216-BACK-1.png",
-      r: [[14.6, 6, 82.6, 44, "#3b82c4"], [14.6, 50, 82.6, 44, "#5fae3e"], [49.6, 6, 7.4, 88, "#2b2f33", 1]],
-      t: [[8, 14, "DC-INPUT", 2.2, 1], [31.8, 14, "OUT", 2.6, 1], [55.6, 14, "IN", 2.6, 1, "middle", "#ffffff"], [80, 14, "OUT", 2.6, 1], [60, 55, "CASCADE", 2, 1]],
-      el: [["rj45", 4.5, 45, "Réseau", "", ""], ["xlr4", 11.5, 52, "Secteur", ""],
-        ...[16, 15, 14, 13, 12, 11, 10, 9].flatMap((n, i) => [["bnc", +(16.5 + i * 4.36).toFixed(2), 30, `Sortie A ${n}`, String(n), "b"], ["bnc", +(16.5 + i * 4.36).toFixed(2), 76, `Sortie B ${n}`, "", ""]]),
-        ["bnc", 51.6, 30, "Entrée A2", "2", "b"], ["bnc", 51.6, 76, "Entrée B2", "", ""], ["bnc", 54.8, 30, "Entrée A1", "1", "b"], ["bnc", 54.8, 76, "Entrée B1", "", ""], ["bnc", 60, 30, "Cascade A", "", ""], ["bnc", 60, 76, "Cascade B", "", ""],
-        ...[8, 7, 6, 5, 4, 3, 2, 1].flatMap((n, i) => [["bnc", +(64.3 + i * 4.34).toFixed(2), 30, `Sortie A ${n}`, String(n), "b"], ["bnc", +(64.3 + i * 4.34).toFixed(2), 76, `Sortie B ${n}`, "", ""]])] },
-    spl2208: { bg: "#c9ccd0", ink: "#111315", e: [2, "#2a2c2f"], src: "RF/HF/Wisycom/SPL2208 Back.png",
-      r: [[50.4, 6, 47, 44, "#3b82c4"], [50.4, 50, 47, 44, "#5fae3e"], [50.4, 6, 7.4, 88, "#2b2f33", 1], [23, 40, 13, 50, "none", 0.6, "#9aa0a6"]],
-      t: [[9.6, 14, "DC-INPUT", 2.2, 1], [18, 14, "WISYCOM", 2.8, 1, "start"], [24, 52, "SPL2208", 2.8, 1, "start"], [24, 64, "ACTIVE COMBINER/SPLITTER", 1.8, 0, "start"], [54, 14, "IN", 2.6, 1, "middle", "#ffffff"], [80, 14, "OUT", 2.6, 1], [61, 55, "CASCADE", 2, 1]],
-      el: [["rj45", 4.5, 45, "Réseau", "", ""], ["xlr4", 10.5, 55, "Secteur", ""], ["bnc", 52.5, 30, "Entrée A2", "2", "b"], ["bnc", 52.5, 76, "Entrée B2", "", ""], ["bnc", 56, 30, "Entrée A1", "1", "b"], ["bnc", 56, 76, "Entrée B1", "", ""], ["bnc", 61, 30, "Cascade A", "", ""], ["bnc", 61, 76, "Cascade B", "", ""],
-        ...[8, 7, 6, 5, 4, 3, 2, 1].flatMap((n, i) => [["bnc", +(65.5 + i * 4.36).toFixed(2), 30, `Sortie A ${n}`, String(n), "b"], ["bnc", +(65.5 + i * 4.36).toFixed(2), 76, `Sortie B ${n}`, "", ""]])] },
-    csi16t: { bg: "#c4c7ca", ink: "#111315", e: [1.8, "#2a2c2f"], src: "RF/IEM/Wisycom - CSI16T Rear.png",
-      r: [[9.4, 12, 8, 74, "#c8d43a", 1], [16.8, 8, 20.6, 84, "none", 1, "#6b7280"], [74.8, 8, 22, 84, "none", 1, "#6b7280"]],
-      t: [[5, 92, "DC-INPUT", 1.8, 1], [36.6, 34, "C", 2.8, 1], [36.6, 76, "D", 2.8, 1], [76.4, 30, "IN A", 2.4, 1], [76.4, 74, "IN B", 2.4, 1], [56, 82, "RF OUTPUT", 2.8, 1], [56, 92, "ALL RF IN/OUT 50Ω 3W MAX", 2, 1]],
-      el: [["xlr4", 5, 45, "", ""], ["iecf", 11.6, 40, "Secteur", ""],
-        ...rrE(19, 4, 5.17, 28, (i) => `Entrée ${i + 9}`, "bnc", (i) => String(i + 1), "t"), ...rrE(19, 4, 5.17, 70, (i) => `Entrée ${i + 13}`, "bnc", (i) => String(i + 1), "t"),
-        ...[["D", 41.6], ["F", 47.6], ["C", 53.6], ["B", 59.2], ["E", 65.2], ["A", 71]].map(([l, x]) => ["n", x, 32, `Sortie ${l}`, l, "b"]), ["gnd", 44.2, 78, "", ""],
-        ...rrE(78.6, 4, 5.13, 28, (i) => `Entrée ${i + 1}`, "bnc", (i) => String(i + 1), "t"), ...rrE(78.6, 4, 5.13, 70, (i) => `Entrée ${i + 5}`, "bnc", (i) => String(i + 1), "t")] },
-    mat288: { bg: "#d0d3d6", ink: "#111315", e: [2, "#2a2c2f"], src: "RF/Fibre/Wisycom/MAT288 Ar.jpeg",
-      r: [[35.6, 8, 61.6, 42, "#4a90d9"], [35.6, 50, 61.6, 42, "#7cbf4a"], [28.4, 4, 0.25, 92, "#6b7280"]],
-      t: [[13, 12, "INPUT 90-264V", 2.2, 1], [17, 24, "WISYCOM", 2.6, 1], [22, 12, "DC-INPUT", 2.2, 1], [45.6, 54, "W  X  OUT  Y  Z", 2.4, 1], [75, 54, "8   7   6   5   IN   4   3   2   1", 2.4, 1]],
-      el: [["iecf", 7.6, 50, "Secteur", ""], ["gnd", 14.6, 76, "", ""], ["xlr4", 22, 52, "", ""], ["rj45", 31.6, 26, "Réseau (contrôle)", "", ""],
-        ...rrE(38.3, 4, 4.9, 28, (i) => `Sortie A ${i + 1}`, "bnc", "", ""), ...rrE(38.3, 4, 4.9, 74, (i) => `Sortie B ${i + 1}`, "bnc", "", ""),
-        ...[8, 7, 6, 5, 4, 3, 2, 1].flatMap((n, i) => [["bnc", +(58 + i * 4.96).toFixed(2), 28, `Antenne ${n}`, "", ""], ["bnc", +(58 + i * 4.96).toFixed(2), 74, `Antenne ${n} b`, "", ""]])] },
-    mfl: { bg: "#c6c9cc", ink: "#111315", e: [2, "#2a2c2f"], src: "RF/Fibre/Wisycom/MFL TTRR Back.jpeg",
-      r: [[28.4, 4, 0.25, 92, "#6b7280"], [35.6, 4, 0.25, 92, "#6b7280"], [53.6, 8, 2.6, 52, "#f5f5f4", 0.5], [60.6, 10, 4.2, 14, "#f59e0b", 0.8], [71.6, 10, 4.2, 14, "#facc15", 0.8], [82.6, 10, 4.2, 14, "#84cc16", 0.8], [93.6, 10, 4.2, 14, "#38bdf8", 0.8]],
-      t: [[13, 12, "INPUT 90-264V", 2.2, 1], [17, 24, "WISYCOM MFL", 2.6, 1], [22, 12, "DC-INPUT", 2.2, 1], [45, 86, "AUX           I/O", 2.4, 1], [56, 46, "D (4)", 2.2, 1, "end"], [67, 46, "C (3)", 2.2, 1, "end"], [78, 46, "B (2)", 2.2, 1, "end"], [89, 46, "A (1)", 2.2, 1, "end"]],
-      el: [["iecf", 7.6, 45, "Secteur", ""], ["gnd", 14.6, 76, "", ""], ["xlr4", 22, 50, "", ""], ["rj45", 31.4, 26, "Réseau (contrôle)", "", ""],
-        ["sc", 37.6, 28, "Fibre SC-APC", "1", "b"], ...rrE(41.2, 4, 3.8, 28, (i) => `Fibre ${i + 2}`, "sc", (i) => String(i + 2), "b"),
-        ["n", 58.6, 30, "RF 4", "", ""], ["n", 69.6, 30, "RF 3", "", ""], ["n", 80.6, 30, "RF 2", "", ""], ["n", 91.6, 30, "RF 1", "", ""],
-        ["bncs", 60, 82, "", ""], ["bncs", 71, 82, "", ""], ["bncs", 78, 82, "", ""], ["bncs", 82, 82, "", ""], ["bncs", 89, 82, "", ""], ["bncs", 93, 82, "", ""]] },
+    mrk960: { bg: "#c9cbcc", ink: "#3a3d41", e: [4, "#1e1f21"], src: "RF/HF/Wisycom/MRK960 Ar.jpeg", ar: 9.53, free: [21.8, 25.8, 50],
+      d: [["r", 0, 0, 100, 4, "#2a2b2d"], ["r", 0, 97, 100, 3, "#2a2b2d"], ["c", 1.3, 38, 1.3, "#3a3b3d"], ["c", 1.3, 73, 1.3, "#3a3b3d"],
+        ["r", 4.7, 15, 7.8, 70, "#1a1b1d", 1, "#3a3d41", 0.3], ["p", [5.8, 26, 6.6, 22, 11.2, 22, 12, 26, 12, 70, 11.2, 76, 6.6, 76, 5.8, 70], "#26282b"], ["r", 6.8, 40, 0.5, 11, "#0b0c0d"], ["r", 10.5, 40, 0.5, 11, "#0b0c0d"], ["r", 8.65, 52, 0.5, 11, "#0b0c0d"],
+        ["r", 12.65, 15, 7.95, 70, "#1a1b1d", 1, "#3a3d41", 0.3], ...rrC14(13.1, 18, 4.3, 64, 0), ["r", 17.5, 18, 3, 64, "#26282b", 0.8, "#3a3d41", 0.3], ["r", 18.2, 38, 1.6, 24, "#141516", 0.5],
+        ["t", 8.6, 10.5, "OUTPUT 90-264V~", 1.8, "", 1], ["t", 16.5, 10.5, "INPUT 90-264V~ 47-63Hz", 1.8, "", 1], ["t", 8.6, 92, "UNSWITCHED - 5A MAX", 1.8, "", 1], ["t", 16.7, 92, "60W MAX", 1.8, "", 1], ["t", 21.25, 48, "FUSE 2A T", 1.6, "", 1, "middle", -90],
+        ["t", 22.3, 17.5, "CE", 3.6], ["l", 24.3, 12, 25.3, 23, "", 0.35], ["l", 25.3, 12, 24.3, 23, "", 0.35], ["r", 24.3, 26, 1, 2, "#3a3d41"],
+        ["r", 21.7, 29, 4.2, 57, "#dcdedf", 0.6, "#a3a7aa", 0.25], ["t", 23.75, 36, "MRK960", 2.2, "#6b7280", 1], ["t", 23.75, 45, "CH TV 21/66", 1.6, "#6b7280", 1], ["t", 23.75, 53, "S.n. 50/31435", 1.5, "#6b7280", 1], ["t", 23.75, 58.5, "Freq. bands", 1.3, "#6b7280"], ["t", 23.75, 64, "470.0 - 646.0 MHz", 1.3, "#6b7280"], ["r", 22, 71, 3.6, 13, "none", 0.3, "#a3a7aa", 0.25],
+        ...rrScrew(26.6, 24, 1.6), ...rrScrew(26.6, 79, 1.6), ["l", 27.65, 4, 27.65, 97, "#9aa0a6", 0.3], ["l", 37.5, 4, 37.5, 97, "#9aa0a6", 0.3],
+        ["r", 28.5, 15, 0.6, 3, "none", 0, "#3a3d41", 0.25], ["r", 28.1, 22, 0.6, 3, "none", 0, "#3a3d41", 0.25], ["r", 28.9, 22, 0.6, 3, "none", 0, "#3a3d41", 0.25],
+        ["r", 29.7, 11, 4.8, 34, "#a9aeb3", 0.6, "#5b6066", 0.3], ["r", 30.2, 15, 3.8, 24, "#1a1b1d", 0.4], ["t", 35.9, 15, "100 Base T", 1.5, "", 1], ["t", 35.9, 24, "LINK / ACT", 1.5, "", 1], ...rrScrew(29.05, 36, 1.2), ...rrScrew(35.2, 36, 1.2),
+        ["t", 28.1, 58, "192.168.10.2", 1.6, "", 0, "middle", -90], ["t", 29.85, 62, "⭠", 2], ["r", 30.9, 49, 2.5, 28, "#8d9399", 0.5], ["r", 31.3, 53, 1.7, 20, "#e8590c", 0.4], ["t", 34.05, 64, "USB", 1.5, "", 1, "middle", 90],
+        ["r", 36.15, 44, 1.1, 28, "#141516", 0.4, "#5b6066", 0.2], ["t", 36.55, 81, "LINK", 1.8, "", 1], ["r", 28, 78, 7.5, 18, "none", 0, "#8d9399", 0.3], ["t", 31.55, 85, "WISYCOM", 2.4, "", 1], ["t", 31.7, 92, "Made in Italy", 1.3],
+        ["t", 41.1, 12, "AES/EBU", 2, "", 1], ...rrScrew(38.7, 21, 1.4), ...rrScrew(43.3, 74, 1.4), ["t", 40.6, 86, "r.3", 4.6, "", 1],
+        ["t", 47, 12, "WORD CLK", 2, "", 1], ["t", 48.6, 21, "75 Ω", 1.7, "", 1], ...rrSlide(48.75, 34, 9), ["t", 48.9, 51, "Hi-Z", 1.7, "", 1], ["t", 46.25, 49, "IN", 1.7, "", 1], ["t", 46.35, 90, "OUT", 1.7, "", 1], ...rrScrew(44.9, 14, 1.2), ...rrScrew(47.6, 44, 1.2), ...rrScrew(44.7, 56, 1.2), ...rrScrew(47.6, 85, 1.2),
+        ["t", 52.8, 9, "RF OUT", 1.8, "", 1], ["t", 53.1, 52, "RF IN + DC", 1.6, "", 1], ["t", 55.3, 71, "ANTENNA - B", 1.6, "", 1, "middle", -90], ["l", 55.9, 4, 55.9, 97, "#9aa0a6", 0.3], ["l", 73.3, 4, 73.3, 97, "#9aa0a6", 0.3], ["l", 91.1, 4, 91.1, 97, "#9aa0a6", 0.3],
+        ["t", 93.45, 7, "RF OUT", 1.8, "", 1], ["t", 93.45, 51, "RF IN + DC", 1.6, "", 1], ["t", 95.8, 71, "ANTENNA - A", 1.6, "", 1, "middle", -90],
+        ...[0, 18.5].flatMap((o, k) => { const c = 59.05 + o, l = 65.5 + o; return [["t", c, 11, "COM", 2, "", 1], ["t", c + 2.2, 11, k ? "RX1" : "RX2", 3.4, "", 1], ["t", l, 11, "LINE", 2, "", 1], ["t", 68.6 + o, 11, "GPI", 1.8, "", 1], ["t", 62.35 + o, 45, "balanced", 1.4, "", 1, "middle", 90],
+          ...rrScrew(c - 2.05, 15, 1.5), ...rrScrew(c + 2.05, 67, 1.5), ...rrScrew(l - 2.1, 15, 1.5), ...rrScrew(l + 2.15, 67, 1.5), ["t", 70.6 + o, 81, "LINE", 1.8, "", 1], ["t", 70.6 + o, 88, "unbalanced", 1.5, "", 1],
+          ...[[c, 57.5 + o, 60.6 + o], [l, 63.9 + o, 67 + o]].flatMap(([x, a, b]) => [["l", x, 70, x, 82, "", 0.3], ["l", a + 0.5, 82, b - 0.5, 82, "", 0.3], ["r", a - 0.5, 80, 1, 9, "#1a1b1d", 1], ["r", b - 0.5, 80, 1, 9, "#1a1b1d", 1], ["c", a + 0.2, 84.5, 0.8, "#d1d5db"], ["c", b - 0.2, 84.5, 0.8, "#d1d5db"],
+            ["t", a, 94, "LINE MIC", 1.4, "", 1], ["t", b, 94, "LIFT GND", 1.4, "", 1]])]; })],
+      el: [["ziec", 8.6, 50, "", "", "", 10], ["ziec", 15.2, 50, "Secteur", "", "", 9], ["zrj45", 32.1, 28, "Réseau (contrôle)", "", "", 6], ["xlrm", 40.95, 50, "AES3", "", "", 12.8],
+        ["bnc", 46.1, 30, "Word clock", "", "", 6.8], ["bnc", 46.1, 71, "Word clock out", "", "", 6.8], ["bnc", 52.8, 30, "Cascade B", "", "", 8.3], ["bnc", 52.8, 74, "Antenne B", "", "", 8.3],
+        ["xlrm", 59.05, 41.5, "", "", "", 12.8], ["xlrm", 65.5, 41.5, "Sortie 2", "", "", 12.8], ["jack", 70.6, 23, "", "", "", 7.5], ["jack", 70.5, 61, "", "", "", 7.5],
+        ["xlrm", 77.55, 41.5, "", "", "", 12.8], ["xlrm", 84, 41.5, "Sortie 1", "", "", 12.8], ["jack", 89.1, 21, "", "", "", 7.5], ["jack", 89.1, 60, "", "", "", 7.5], ["bnc", 93.75, 29, "Cascade A", "", "", 8.3], ["bnc", 93.6, 73, "Antenne A", "", "", 8.3]] },
+    mtk952: { bg: "#d4d6d8", ink: "#2a2d31", e: [3.3, "#1e1f21"], src: "RF/IEM/MTK952 Back.jpeg", ar: 9.26, free: [48.7, 50.4, 50],
+      d: [["r", 0, 0, 100, 3, "#2a2b2d"], ["r", 0, 97, 100, 3, "#2a2b2d"], ...rrScrew(2, 33, 1.7), ...rrScrew(2, 69, 1.7), ...rrScrew(98, 30, 1.7), ...rrScrew(98, 67, 1.7),
+        ["t", 4.2, 60, "FUSE T 2A - 100W MAX", 1.8, "", 0, "middle", -90], ["t", 8.75, 10.5, "INPUT 90-264V~ 47-63Hz", 1.8],
+        ["r", 5.15, 15, 7.5, 80, "#1a1b1d", 1, "#3a3d41", 0.3], ["p", [5.9, 66, 5.9, 28, 7.2, 19, 10.6, 19, 11.9, 28, 11.9, 66], "#0b0c0d"], ["r", 6.9, 41, 0.45, 12, "#c9cdd1"], ["r", 10.2, 41, 0.45, 12, "#c9cdd1"], ["r", 8.65, 31, 0.45, 12, "#c9cdd1"], ["r", 5.9, 68, 6, 24, "#2a2b2d", 0.6], ["r", 7.2, 75, 3.4, 10, "#1a1b1d", 0.4],
+        ["t", 15.9, 12, "WISYCOM", 2.8, "", 1], ["t", 16.1, 22, "MTK952N", 1.8, "#6b7280"], ["t", 16.1, 29, "S.n. T2643616", 1.6, "#6b7280"], ["r", 14.2, 34, 3.8, 10, "none", 0, "#9aa0a6", 0.25], ["t", 15.9, 38, "OPT: 2W0 MS", 1.2, "#6b7280", 0, "middle"], ["t", 16.1, 50, "470÷800 MHz", 1.6, "#6b7280"], ["t", 16.1, 58, "Made in Italy CE", 1.3, "#6b7280"],
+        ["c", 14.3, 76, 2.6, "none", "#2a2d31", 0.3], ["l", 14.3, 69, 14.3, 76, "", 0.3], ["l", 13.6, 76, 15, 76, "", 0.3], ["l", 13.8, 80, 14.8, 80, "", 0.3], ...rrScrew(16.9, 74, 2.2),
+        ["t", 21.55, 18, "DC - INPUT", 2.3], ...rrScrew(19.05, 23, 1.6), ...rrScrew(23.9, 79, 1.6), ["t", 21.55, 86, "10 ÷ 16 Vdc", 2.2], ["t", 21.55, 95, "7A MAX", 2.2],
+        ...rrScrew(26.25, 25, 1.6), ...rrScrew(26.25, 80, 1.6), ["c", 26.2, 58, 2.5, "none", "#9aa0a6", 0.3], ["t", 26.25, 36, "1 - 3  GND", 1.5], ["t", 26.25, 43, "2 - 4  +Vdc", 1.5],
+        ["l", 27.9, 3, 27.9, 97, "#5b6066", 0.35], ["l", 35.9, 3, 35.9, 97, "#5b6066", 0.35], ["l", 48.65, 3, 48.65, 97, "#5b6066", 0.35], ["l", 73.65, 3, 73.65, 97, "#5b6066", 0.35], ...rrScrew(49.4, 34, 1.4),
+        ["t", 28.5, 76, "192.168.10.2", 1.8, "", 0, "middle", -90], ["r", 29.4, 9, 4.8, 39, "#a9aeb3", 0.6, "#5b6066", 0.3], ["r", 29.9, 14, 3.8, 25, "#1a1b1d", 0.4], ...rrScrew(28.7, 36, 1.2), ...rrScrew(34.95, 36, 1.2),
+        ["t", 30.5, 66, "internal status 1 2", 1.4, "", 0, "middle", -90], ["t", 32.6, 64, "LINK / ACT", 1.5, "", 0, "middle", -90], ["t", 33.3, 64, "100 Base T", 1.5, "", 0, "middle", -90],
+        ["r", 31.45, 82, 0.5, 3, "none", 0, "#2a2d31", 0.25], ["r", 30.9, 88, 0.5, 3, "none", 0, "#2a2d31", 0.25], ["r", 32, 88, 0.5, 3, "none", 0, "#2a2d31", 0.25],
+        ["t", 42.3, 10, "AF DIGITAL INPUT", 2.6, "", 1],
+        ...[[39.5, "TX2"], [45.15, "TX1"]].flatMap(([x, t]) => [["r", x - 0.9, 7, 1.8, 10, "#3a3b3d", 1.5], ["t", x, 12, "PUSH", 1.4, "#d1d5db", 1], ...rrScrew(x - 2.4, 23, 1.4), ...rrScrew(x + 2.4, 70, 1.4), ["r", x - 1.5, 83, 3, 14, "none", 0, "#2a2d31", 0.35], ["t", x, 90, t, 3.6, "", 1]]),
+        ...[[0, "TX2", 51.1, 54.05, 59.5, 61.1, 56.7, "start"], [36.4, "TX1", 90, 93.45, 87.8, 85.95, 95.6, "end"]].flatMap(([o, t, rx, nx, jx, lx, ox]) => [["t", rx, 31, "RF OUT", 3.4, "", 1, "middle", -90], ["p", [ox - 0.3, 9, ox, 14, ox + 0.3, 9], "none", "#2a2d31", 0.3], ["l", ox, 14, ox, 18, "", 0.3], ["t", ox, 49, "50 Ω", 2],
+          ["r", nx - 2.1, 57, 4.2, 40, "#c9cbcc", 0.6, "#9aa0a6", 0.3], ...rrScrew(nx - 1.45, 63, 1.4), ...rrScrew(nx + 1.45, 63, 1.4), ...rrScrew(nx - 1.45, 91, 1.4), ...rrScrew(nx + 1.45, 91, 1.4), ["t", rx, 67, "M-S", 2.2, "", 1], ["t", rx, 75.5, "I/O", 2.2, "", 1], ["t", rx, 83, "0dBm", 1.4], ["t", rx, 88, "50 Ω", 1.4],
+          ["c", jx, 42, 2.5, "#1a1b1d"], ["t", lx, 16.5, "L", 2.4, "", 1], ["t", lx, 26, "(I)", 1.8], ["t", lx, 59, "R", 2.4, "", 1], ["t", lx, 68, "(II)", 1.8], ["t", jx, 78, "LOOP OUT", 1.4], ["t", jx, 83.5, "(balanced)", 1.4],
+          ["t", 68 + o * 0.308, 9.5, "AF-IN", 2.6, "", 1]]),
+        ...[[65.15, 62.25, "TX2"], [76.4, 0, ""], [70.8, 0, ""], [82.05, 85.05, "TX1"]].flatMap(([x, bx, t], i) => [...rrCombo(x, 46, 13.5, 9.26, 6), ...rrScrew(x - 2.35, 22, 1.4), ...rrScrew(x + 2.5, 69.5, 1.4), ["t", x, 78.5, i === 0 || i === 1 ? "L(I)" : "R(II)", 2.4, "", 1], ...(t ? [["r", bx - 1.5, 83, 3, 14, "none", 0, "#2a2d31", 0.35], ["t", bx, 89.5, t, 3.6, "", 1]] : [])])],
+      el: [["ziec", 8.9, 45, "Secteur", "", "", 9], ["xlr4", 21.25, 54, "", "", "", 12.8], ["zrj45", 31.8, 27, "Réseau (contrôle)", "", "", 6], ["xlr", 39.5, 49, "AES TX2", "", "", 12.8], ["xlr", 45.15, 49, "AES TX1", "", "", 12.8],
+        ["bnc", 54.05, 30, "Antenne 2", "", "", 9.8], ["bncs", 54.05, 76, "", "", "", 6], ["jack", 59.5, 21, "", "", "", 5.7], ["jack", 59.5, 60, "", "", "", 5.7], ["zxlr", 65.15, 46, "Entrée 2L", "", "", 13.5], ["zxlr", 70.8, 46, "Entrée 2R", "", "", 13.5],
+        ["zxlr", 76.4, 46, "Entrée 1L", "", "", 13.5], ["zxlr", 82.05, 46, "Entrée 1R", "", "", 13.5], ["jack", 87.8, 21, "", "", "", 5.7], ["jack", 87.8, 60, "", "", "", 5.7], ["bnc", 93.45, 30, "Antenne 1", "", "", 9.8], ["bncs", 93.5, 76, "", "", "", 6]] },
+    spl218: { bg: "#f6f7f8", ink: "#111315", e: [0.1, "#f6f7f8"], src: "RF/HF/Wisycom/SPL218 Back.png", ar: 9.4, free: [11, 18, 92],
+      d: [["r", 0, 0.5, 100, 99, "none", 0.5, "#111315", 0.5], ["l", 0, 3, 100, 3, "#111315", 0.35], ["l", 0, 97, 100, 97, "#111315", 0.35],
+        ["r", 0.2, 5, 3, 90, "none", 2, "#111315", 0.5], ["r", 0.8, 10, 1.8, 80, "none", 1, "#111315", 0.35], ["r", 97.4, 5, 2.4, 90, "none", 2, "#111315", 0.5], ["r", 97.9, 10, 1.5, 80, "none", 1, "#111315", 0.35], ["l", 97.9, 30, 99.4, 30, "", 0.3], ["l", 97.9, 70, 99.4, 70, "", 0.3],
+        ...[3.2, 28.9, 49.4, 96.75].map((x) => ["l", x, 3, x, 97, "#e11d1d", 0.9]),
+        ["t", 3.6, 58, "FUSE T 2A - 60W MAX", 2.6, "", 0, "middle", -90], ["t", 8.2, 10, "INPUT 90-264V~ 47-63Hz", 2.8],
+        ["r", 4.25, 12, 7.9, 84, "none", 0.4, "#111315", 0.5], ["r", 4.6, 15, 7.2, 47, "none", 0.4, "#111315", 0.45], ["p", [5.2, 18, 11.2, 18, 11.2, 50, 10, 58, 6.4, 58, 5.2, 50], "none", "#111315", 0.6],
+        ...[[6.5, 46], [8.2, 37], [10, 46]].flatMap(([x, y]) => [["r", x - 0.25, y - 6, 0.5, 12, "none", 0, "#111315", 0.45]]), ["r", 5, 65, 6.4, 26, "none", 0.3, "#111315", 0.45],
+        ["t", 15.6, 11, "WISYCOM", 3.6, "", 1], ["t", 15.35, 20, "SPL218AW", 3.3, "", 1],
+        ["c", 13.8, 75, 2.6, "none", "#111315", 0.45], ["l", 13.8, 66, 13.8, 76, "", 0.4], ["l", 12.9, 76, 14.7, 76, "", 0.4], ["l", 13.2, 80, 14.4, 80, "", 0.4], ...rrLScrew(16.4, 75, 2.6),
+        ["t", 21.1, 10, "DC - INPUT", 3.1], ["c", 21.2, 51, 14.7, "#ffffff", "#111315", 0.9], ["c", 21.2, 51, 12.5, "none", "#111315", 0.45], ["c", 21.2, 51, 9.5, "none", "#111315", 0.45], ["r", 20.6, 15, 1.2, 6, "none", 0.3, "#111315", 0.4],
+        ...[[-0.65, 0], [0.65, 0], [-0.25, 7], [0.25, 7]].map(([dx, dy]) => ["c", 21.2 + dx * 1.4, 51 + dy - 2, 0.8, "none", "#111315", 0.35]),
+        ...rrLScrew(18.75, 21, 2.4), ...rrLScrew(23.55, 79, 2.4), ["t", 21.1, 86, "10 ÷ 16 Vdc", 3], ["t", 21.1, 95, "6A MAX", 3],
+        ...rrLScrew(26, 24, 2.4), ...rrLScrew(26, 79, 2.4), ["c", 27.15, 60, 3, "none", "#111315", 0.4], ["t", 27.15, 35, "1 - 3  GND", 2.1, "", 1], ["t", 27.15, 41, "2 - 4  +Vdc", 2.1, "", 1],
+        ...[30.85, 47.6].flatMap((x) => [["t", x, 44, "DCOUT", 3.1], ["t", x, 51, "12.5Vdc ⎓", 2.6], ["t", x, 58, "700mAMAX", 2.8]]),
+        ["t", 39.35, 10.5, "ANTENNA INPUTS", 3.7, "", 1], ["t", 34.85, 20, "A", 4.2, "", 1], ["t", 43.6, 20, "B", 4.2, "", 1], ["t", 39.25, 45, "RF 50W", 4.2], ["t", 39.25, 58, "+DC", 4.2],
+        ...[[32.5, 29], [32.5, 72], [37.1, 29], [37.1, 73], [41.2, 29], [41.2, 73], [45.8, 29], [45.8, 73]].flatMap(([x, y]) => rrLScrew(x, y, 2.8)), ...rrLN(34.85, 50, 10.3), ...rrLN(43.5, 50, 10.3),
+        ["t", 73.45, 10, "SPLITTER", 3.7, "", 1], ["t", 73.45, 18.5, "OUTPUTS", 3.7, "", 1], ["t", 73.3, 50, "50W", 4.2],
+        ...[["B", 53.4, 1], ["B", 58.4, 2], ["B", 63.35, 3], ["B", 68.35, 4], ["A", 78.3, 1], ["A", 83.25, 2], ["A", 88.2, 3], ["A", 93.2, 4]].flatMap(([l, x, n]) => [["t", x, 8, l + n, 4.4, "", 1], ["t", x, 92, l + (n + 4), 4.4, "", 1], ...rrLScrew(x - 1.6, 12.5, 2.4), ...rrLScrew(x + 1.6, 43, 2.4), ...rrLScrew(x - 1.6, 56, 2.4), ...rrLScrew(x + 1.6, 86.5, 2.4), ...rrLBnc(x, 27.5, 7.3), ...rrLBnc(x, 71, 7.3)])],
+      el: [["ziec", 8.2, 40, "Secteur", "", "", 9], ["zxlr", 21.2, 51, "", "", "", 14.7], ["zbnc", 34.85, 50, "Entrée antenne A", "", "", 10.3], ["zbnc", 43.5, 50, "Entrée antenne B", "", "", 10.3],
+        ...[53.4, 58.4, 63.35, 68.35].flatMap((x, i) => [["zbnc", x, 27.5, `Sortie B ${i + 1}`, "", "", 7.3], ["zbnc", x, 71, `Sortie B ${i + 5}`, "", "", 7.3]]),
+        ...[78.3, 83.25, 88.2, 93.2].flatMap((x, i) => [["zbnc", x, 27.5, `Sortie A ${i + 1}`, "", "", 7.3], ["zbnc", x, 71, `Sortie A ${i + 5}`, "", "", 7.3]])] },
+    spl2216: { bg: "#e9ebf3", ink: "#1f2a44", e: [3.35, "#1a1b1d"], src: "RF/HF/Wisycom/SPL2216-BACK-1.png", ar: 10.27, free: [4, 14, 50],
+      d: [["r", 0, 0, 100, 2.5, "#2a2b2d"], ["r", 0, 98, 100, 2, "#2a2b2d"], ...rrScrew(2, 36, 1.8), ...rrScrew(2, 71, 1.8), ...rrScrew(98.3, 36, 1.8), ...rrScrew(98.3, 71, 1.8),
+        ["r", 4.55, 12, 0.5, 3, "none", 0, "#1f2a44", 0.25], ["r", 4.05, 18, 0.5, 3, "none", 0, "#1f2a44", 0.25], ["r", 5.05, 18, 0.5, 3, "none", 0, "#1f2a44", 0.25],
+        ["r", 3.8, 23, 3.3, 51, "#a9aeb3", 0.6, "#5b6066", 0.3], ["r", 4.2, 30, 2.5, 34, "#1a1b1d", 0.4], ...rrScrew(6.7, 21, 1.3), ...rrScrew(6.7, 75, 1.3),
+        ["t", 8.3, 50, "WISYCOM", 3, "", 1, "middle", -90], ["t", 11.6, 14, "DC - INPUT", 2.8, "", 1], ...rrScrew(9.35, 24, 1.6), ...rrScrew(13.65, 80, 1.6),
+        ...rrScrew(4.2, 86, 1.5), ["c", 5.5, 85, 1.8, "none", "#1f2a44", 0.3], ["l", 5.5, 79, 5.5, 86, "", 0.3], ["l", 5, 86, 6, 86, "", 0.3],
+        ["t", 7.3, 79, "1: - Vdc 1", 1.4, "", 1, "start"], ["t", 7.3, 84.5, "2: + Vdc 2", 1.4, "", 1, "start"], ["t", 7.3, 90, "3: - Vdc 2", 1.4, "", 1, "start"], ["t", 7.3, 95, "4: + Vdc 1", 1.4, "", 1, "start"], ["c", 10, 88, 2.2, "none", "#1f2a44", 0.3], ["t", 12.8, 94, "10÷28 Vdc 5A MAX", 1.8, "", 1],
+        ["r", 14.8, 8, 81.8, 39, "#2f8fe0"], ["r", 14.8, 58, 81.8, 40, "#26b33a"],
+        ["t", 15.25, 14, "A", 3.4, "", 1], ["t", 15.25, 92, "B", 3.4, "", 1], ["t", 96.25, 10, "A", 3.4, "", 1], ["t", 96.15, 89, "B", 3.4, "", 1],
+        ["r", 30.6, 8.5, 2.7, 11, "#e9ebf3", 0.5], ["t", 31.95, 14, "OUT", 3, "", 1], ["r", 30.6, 86, 2.7, 11, "#e9ebf3", 0.5], ["t", 31.95, 92, "OUT", 3, "", 1], ["r", 78.1, 5, 2.7, 11, "#e9ebf3", 0.5], ["t", 79.45, 10, "OUT", 3, "", 1], ["r", 78.1, 84, 2.7, 11, "#e9ebf3", 0.5], ["t", 79.45, 90, "OUT", 3, "", 1],
+        ["l", 49.25, 8, 49.25, 98, "#e9ebf3", 0.6], ["l", 57.95, 8, 57.95, 98, "#e9ebf3", 0.6], ["l", 62.2, 8, 62.2, 98, "#e9ebf3", 0.6],
+        ["r", 49.45, 8.5, 8.25, 86.5, "#1a1b1d", 2.5], ["r", 52.3, 6, 2.6, 11, "#e9ebf3", 0.5], ["t", 53.6, 11.5, "IN", 3, "", 1], ["r", 52.3, 85, 2.6, 11, "#e9ebf3", 0.5], ["t", 53.6, 91, "IN", 3, "", 1], ["t", 52.75, 50, "2", 4, "#ffffff", 1], ["t", 54.4, 50, "1", 4, "#ffffff", 1],
+        ["t", 60.1, 51, "CASCADE", 2.8, "#1a1b1d", 1],
+        ...[16, 15, 14, 13, 12, 11, 10, 9].map((n, i) => ["t", 16.4 + i * 4.37 + 1.45, 53, String(n), 4, "", 1]), ...[8, 7, 6, 5, 4, 3, 2, 1].map((n, i) => ["t", 64.35 + i * 4.33 + 1.25, 51, String(n), 4, "", 1])],
+      el: [["zrj45", 5.45, 47, "Réseau", "", "", 6], ["xlr4", 11.6, 52, "Secteur", "", "", 13.3],
+        ...[16, 15, 14, 13, 12, 11, 10, 9].flatMap((n, i) => [["bnc", +(16.4 + i * 4.37).toFixed(2), 30, `Sortie A ${n}`, "", "", 8.4], ["bnc", +(16.4 + i * 4.37).toFixed(2), 76, `Sortie B ${n}`, "", "", 8.4]]),
+        ["bnc", 51.5, 29, "Entrée A2", "", "", 8.4], ["bnc", 51.5, 74, "Entrée B2", "", "", 8.4], ["bnc", 55.75, 29, "Entrée A1", "", "", 8.4], ["bnc", 55.75, 74, "Entrée B1", "", "", 8.4], ["bnc", 60, 29.5, "Cascade A", "", "", 8.4], ["bnc", 60, 74, "Cascade B", "", "", 8.4],
+        ...[8, 7, 6, 5, 4, 3, 2, 1].flatMap((n, i) => [["bnc", +(64.35 + i * 4.33).toFixed(2), 29.5, `Sortie A ${n}`, "", "", 8.4], ["bnc", +(64.35 + i * 4.33).toFixed(2), 74, `Sortie B ${n}`, "", "", 8.4]])] },
+    spl2208: { bg: "#c9cad3", ink: "#2a2d38", e: [3.1, "#1a1b1d"], src: "RF/HF/Wisycom/SPL2208 Back.png", ar: 10.51, free: [36, 49, 50],
+      d: [["r", 0, 0, 100, 2.5, "#2a2b2d"], ["r", 0, 98, 100, 2, "#2a2b2d"], ...rrScrew(1.5, 36, 1.8), ...rrScrew(1.6, 70, 1.8), ...rrScrew(98.6, 36, 1.8), ...rrScrew(98.6, 70, 1.8),
+        ["r", 3.95, 10, 0.5, 3, "none", 0, "#2a2d38", 0.25], ["r", 3.45, 16, 0.5, 3, "none", 0, "#2a2d38", 0.25], ["r", 4.45, 16, 0.5, 3, "none", 0, "#2a2d38", 0.25],
+        ["r", 3.45, 25, 4.05, 47, "#a9aeb3", 0.6, "#5b6066", 0.3], ["r", 3.9, 32, 3, 30, "#1a1b1d", 0.4], ...rrScrew(6.25, 18, 1.3), ...rrScrew(6.55, 77, 1.3), ...rrScrew(4.05, 84, 1.6), ["c", 5.6, 85, 1.6, "none", "#2a2d38", 0.3], ["l", 5.6, 79, 5.6, 86, "", 0.3],
+        ["t", 11.1, 12.5, "DC - INPUT", 2.8, "", 1], ...rrScrew(8.9, 25, 1.6), ...rrScrew(13.5, 80, 1.6), ["t", 11.55, 93, "10÷28 Vdc 5A MAX", 2, "", 1],
+        ["t", 17.65, 12.5, "WISYCOM", 3.4, "", 1], ...rrScrew(16.7, 51, 1.8), ...rrScrew(21.35, 51, 1.8), ["c", 16.1, 77, 3, "none", "#2a2d38", 0.3],
+        ...["1: - Vdc 1", "2: + Vdc 2", "3: - Vdc 2", "4: + Vdc 1"].map((t, i) => ["t", 18.3, 66.5 + i * 7.7, t, 1.9, "", 1, "start"]),
+        ["r", 23.9, 33, 11.25, 59, "#d6d7de", 0.6, "#a9adb5", 0.3], ["t", 24.2, 40, "Model", 1.3, "", 0, "start"], ["t", 25.6, 40, "SPL2208", 3.4, "", 0, "start"], ["t", 24.6, 50, "Opt", 1.4, "", 0, "start"],
+        ["t", 24.2, 59, "ACTIVE COMBINER/SPLITTER", 1.8, "", 0, "start"], ["t", 24.2, 67, "Diversity 2 Input to 8 Output", 1.8, "", 0, "start"], ["t", 24.2, 75, "170.0-1260.0 MHz", 1.8, "", 0, "start"], ["t", 24.2, 85, "SN X4900115", 2, "", 0, "start"],
+        ["t", 29.85, 85, "CE", 2.8], ["l", 31.1, 74, 32, 84, "", 0.35], ["l", 32, 74, 31.1, 84, "", 0.35], ["r", 32.35, 72, 1.7, 16, "#2a2d38"], ["r", 32.6, 75, 1.2, 10, "#d6d7de"], ["r", 32.9, 78, 0.6, 4, "#2a2d38"],
+        ["t", 34.75, 62, "WISYCOM", 2.2, "", 1, "middle", 90], ["t", 33.9, 47, "Made in Italy", 1.2, "", 0, "middle", 90],
+        ["r", 59.05, 8, 38.75, 42, "#2f8fe0"], ["r", 59.05, 58, 38.75, 40, "#26b33a"], ["r", 59.05, 50, 38.75, 8, "#c9cad3"], ["l", 63.3, 8, 63.3, 98, "#c9cad3", 0.8],
+        ["r", 50.15, 8, 8.55, 90, "#1a1b1d", 2.5], ["r", 53.3, 7, 2.2, 10, "#c9cad3", 0.5], ["t", 54.4, 12, "IN", 3, "", 1], ["r", 53.3, 89, 2.2, 10, "#c9cad3", 0.5], ["t", 54.4, 94, "IN", 3, "", 1], ["t", 53.5, 53, "2", 4, "#ffffff", 1], ["t", 55.2, 53, "1", 4, "#ffffff", 1],
+        ["t", 61, 53, "CASCADE", 2.6, "#2a2d38", 1], ["t", 63.9, 12, "A", 3, "", 1], ["t", 63.75, 94, "B", 3, "", 1], ["t", 97.35, 12, "A", 3, "", 1],
+        ["r", 79.6, 6, 2.6, 10, "#c9cad3", 0.5], ["t", 80.9, 11, "OUT", 3, "", 1], ["r", 79.6, 88, 2.6, 10, "#c9cad3", 0.5], ["t", 80.9, 93, "OUT", 3, "", 1],
+        ...[8, 7, 6, 5, 4, 3, 2, 1].map((n, i) => ["t", 65.95 + i * 4.33 + 0.7, 54, String(n), 3.6, "", 1])],
+      el: [["zrj45", 5.5, 48, "Réseau", "", "", 6], ["xlr4", 11.25, 51, "Secteur", "", "", 12.8],
+        ["bnc", 52.1, 30, "Entrée A2", "", "", 7.2], ["bnc", 52.1, 81, "Entrée B2", "", "", 7.2], ["bnc", 56.55, 30, "Entrée A1", "", "", 7.2], ["bnc", 56.55, 81, "Entrée B1", "", "", 7.2], ["bnc", 61.1, 32, "Cascade A", "", "", 7.2], ["bnc", 61, 81, "Cascade B", "", "", 7.2],
+        ...[8, 7, 6, 5, 4, 3, 2, 1].flatMap((n, i) => [["bnc", +(65.95 + i * 4.33).toFixed(2), 35, `Sortie A ${n}`, "", "", 7.2], ["bnc", +(65.95 + i * 4.33).toFixed(2), 81, `Sortie B ${n}`, "", "", 7.2]])] },
+    csi16t: { bg: "#c3c6c9", ink: "#1f2328", e: [1.4, "#1e1f21"], src: "RF/IEM/Wisycom - CSI16T Rear.png", ar: 8.91, free: [44, 50, 92],
+      d: [["r", 0, 0, 100, 2.5, "#2a2b2d"], ["r", 0, 96, 100, 4, "#2a2b2d"], ["r", 97.9, 0, 2.1, 100, "#3a3b3d"], ["c", 98.9, 33, 1.3, "#1a1b1d"], ["c", 98.9, 72, 1.3, "#1a1b1d"],
+        ["t", 2.2, 35, "DC - INPUT", 2, "", 1, "middle", -90], ["t", 5.6, 16.5, "10 ÷ 28 Vdc 1A MAX", 1.9, "", 1], ...rrScrew(8.3, 27.5, 1.6), ...rrScrew(3, 70, 1.6), ["t", 5.6, 81, "1: -Vdc", 1.5, "", 0, "end"], ["t", 5.6, 86.5, "4: +Vdc", 1.5, "", 0, "end"], ["c", 7.5, 84, 2.2, "none", "#1f2328", 0.3],
+        ["r", 9.05, 12, 9.05, 79, "#c8d63a"], ["t", 9.5, 61, "FUSE T 2A - 50W MAX", 1.8, "", 1, "middle", -90], ["t", 17.75, 70, "90-264V~ 47-63Hz", 1.6, "", 1, "middle", -90],
+        ["r", 9.95, 13, 7.25, 75, "#16171a", 0.8], ["p", [10.6, 17, 16.6, 17, 16.6, 47, 15.5, 54, 11.7, 54, 10.6, 47], "#0b0c0d"], ["r", 12, 25, 0.4, 13, "#c9cdd1"], ["r", 15.1, 25, 0.4, 13, "#c9cdd1"], ["r", 13.55, 39, 0.4, 11, "#c9cdd1"], ["r", 10.6, 58, 6, 27, "#26282b", 0.5],
+        ["r", 18.4, 12, 19.6, 34.5, "none", 0.8, "#6b7280", 0.4], ["r", 18.4, 54, 19.6, 41, "none", 0.8, "#6b7280", 0.4], ["t", 36.9, 31, "C", 3, "", 1], ["t", 37, 43, "IN", 2.6, "", 1], ["t", 37, 76, "D", 3, "", 1], ["t", 37, 88, "IN", 2.6, "", 1],
+        ["r", 75.2, 9, 21.65, 38, "none", 0.8, "#6b7280", 0.4], ["r", 75.2, 54, 21.65, 38, "none", 0.8, "#6b7280", 0.4], ["t", 76.2, 16, "IN", 2.6, "", 1], ["t", 75.75, 30, "A", 3, "", 1], ["t", 76.2, 61, "IN", 2.6, "", 1], ["t", 75.75, 77, "B", 3, "", 1],
+        ...[0, 1, 2, 3].flatMap((i) => [["t", 19 + i * 5.13 + 2.7, 19, String(i + 1), 2.6, "", 1], ["t", 19 + i * 5.13 + 2.7, 64, String(i + 1), 2.6, "", 1], ["t", 78.7 + i * 5.15 + 1.5, 17, String(i + 1), 2.6, "", 1], ["t", 78.7 + i * 5.15 + 1.5, 62, String(i + 1), 2.6, "", 1]]),
+        ...[["D", 41.1], ["F", 47.1], ["C", 53.2], ["B", 59.2], ["E", 65.2], ["A", 71.5]].map(([l, x]) => ["t", x + 0.1, 60, l, 3.8, "", 1]),
+        ...rrScrew(38.8, 57, 1.5), ...rrScrew(56.45, 57, 1.5), ...rrScrew(74.1, 57, 1.5), ...rrScrew(44.3, 72, 1.9), ["c", 41.9, 81, 2.4, "none", "#1f2328", 0.35], ["l", 41.9, 73, 41.9, 82, "", 0.35], ["l", 41.3, 82, 42.5, 82, "", 0.35],
+        ["t", 56.45, 73.5, "RF OUTPUT", 3.6, "", 1], ["t", 50.8, 88, "ALL RF IN/OUT 50Ω 3W MAX", 2.8, "", 1],
+        ["r", 64.7, 66, 6.6, 28, "#d9dbdd", 0.4, "#a3a7aa", 0.25], ["t", 65, 70, "WISYCOM", 1.3, "", 1, "start"], ["t", 65, 76, "Model CSI16T/W", 1.4, "", 0, "start"], ["t", 65, 81, "Opt", 1.2, "", 0, "start"], ["t", 65, 88, "SN VDT00003", 1.3, "", 0, "start"], ["t", 69.9, 76, "CE", 2.6, "", 0, "start"], ["r", 69.3, 82, 1.6, 10, "#1f2328"], ["r", 69.6, 84.5, 1, 5, "#d9dbdd"],
+        ["t", 97.3, 47, "WISYCOM", 2.6, "", 1, "middle", -90]],
+      el: [["xlr4", 5, 51, "", "", "", 12.8], ["ziec", 13.55, 40, "Secteur", "", "", 9],
+        ...[0, 1, 2, 3].flatMap((i) => [["bnc", +(19 + i * 5.13).toFixed(2), 30, `Entrée ${i + 9}`, "", "", 7.6], ["bnc", +(19 + i * 5.13).toFixed(2), 78, `Entrée ${i + 13}`, "", "", 7.6]]),
+        ...[["D", 41.1], ["F", 47.1], ["C", 53.2], ["B", 59.2], ["E", 65.2], ["A", 71.5]].map(([l, x]) => ["n", x, 29.5, `Sortie ${l}`, "", "", 11.5]),
+        ...[0, 1, 2, 3].flatMap((i) => [["bnc", +(78.7 + i * 5.15).toFixed(2), 29.5, `Entrée ${i + 1}`, "", "", 7.6], ["bnc", +(78.7 + i * 5.15).toFixed(2), 77, `Entrée ${i + 5}`, "", "", 7.6]])] },
+    mat288: { bg: "#e3e5e8", ink: "#1f2226", e: [3.9, "#1a1b1d"], src: "RF/Fibre/Wisycom/MAT288 Ar.jpeg", ar: 9.63,
+      d: [["r", 0, 0, 100, 3, "#2a2b2d"], ["r", 0, 97, 100, 3, "#2a2b2d"], ...rrScrew(2.3, 31, 1.9), ...rrScrew(2.3, 67, 1.9), ...rrScrew(97.8, 31, 1.9), ...rrScrew(97.8, 67, 1.9),
+        ["t", 4.7, 52, "FUSE T 3.15A - 160W MAX", 1.9, "", 1, "middle", -90], ["t", 9.4, 9, "INPUT 90-264V~ 47-63Hz", 2.3, "", 1],
+        ["r", 5.6, 14, 7.7, 78, "#2a2d31", 1, "#1a1c1f", 0.4], ["p", [6.3, 22, 7, 17, 12.6, 17, 12.6, 57, 7, 57, 6.3, 52], "#0d0e10"], ["r", 7.8, 26, 0.35, 13, "#c9cdd1"], ["r", 9.25, 21, 0.35, 13, "#c9cdd1"], ["r", 10.7, 26, 0.35, 13, "#c9cdd1"], ["r", 6.3, 61, 6.3, 28, "#34383d", 0.6, "#1a1c1f", 0.3], ["t", 9.4, 70, "USE ONLY 250V FUSE", 1.2, "#55595e", 1], ["t", 16.6, 9, "WISYCOM", 2.6, "", 1], ["t", 22, 9, "DC - INPUT", 2.4, "", 1],
+        ["t", 14.2, 22, "MOD.", 1.6, "#6b7075", 0, "start"], ["t", 15.6, 22, "MAT288", 2.6, "#6b7075", 1, "start"], ["t", 14.2, 28, "S.n. U0749548", 2.3, "#6b7075", 1, "start"],
+        ["r", 14.1, 32, 4, 6, "none", 0, "#8a8f95", 0.3], ["t", 14.4, 36, "OPT", 1.3, "#8a8f95", 0, "start"], ["t", 16.2, 45, "150÷840 MHz", 2.4, "#6b7075", 1],
+        ["t", 14.6, 53, "Made in Italy", 1.5, "#6b7075", 0], ["t", 16.7, 56, "CE", 3.4, "#6b7075"], ["l", 17.5, 49, 18.2, 58, "#6b7075", 0.35], ["l", 18.2, 49, 17.5, 58, "#6b7075", 0.35],
+        ...rrScrew(17.5, 72, 1.6), ["c", 14.8, 73, 3.4, "none", "#2a2d31", 0.35], ["l", 14.8, 64, 14.8, 73, "#2a2d31", 0.35], ["l", 14.2, 73, 15.4, 73, "#2a2d31", 0.35], ["l", 14.4, 77, 15.2, 77, "#2a2d31", 0.35], ["l", 14.6, 80, 15, 80, "#2a2d31", 0.35],
+        ["r", 18.9, 13, 6.3, 72, "#d4d6d9", 1.2, "#a9aeb3", 0.3], ...rrScrew(19.7, 21, 1.4), ...rrScrew(24.4, 77, 1.4),
+        ...rrScrew(26.7, 23, 1.6), ...rrScrew(26.7, 76, 1.6), ["t", 26.6, 36, "1 - 3 GND", 1.6, "", 1], ["t", 26.6, 41, "2 - 4 +Vdc", 1.6, "", 1],
+        ["c", 26.6, 58, 2.4, "none", "#a07ab0", 0.25], ["t", 22, 92, "10 ÷ 28 Vdc 12A MAX", 2.2, "", 1],
+        ["l", 28.4, 3, 28.4, 97, "#2a2b2d", 0.6], ["t", 28.9, 75, "192.168.10.1", 2.2, "#6b7075", 0, "middle", -90],
+        ["r", 29.4, 6, 5.7, 42, "#cfd2d5", 0.8, "#8a8f95", 0.3], ...rrScrew(29.2, 35, 1.1), ...rrScrew(35.2, 35, 1.1), ...rrRJ(29.9, 9, 4.6, 36, false, false),
+        ["t", 30.6, 66, "(internal) status", 1.8, "", 1, "middle", -90], ["t", 31.3, 58, "1   2", 1.8, "", 1, "middle", -90], ["t", 33, 65, "ACTIVITY", 1.8, "", 1, "middle", -90], ["t", 33.6, 65, "100 Base T", 1.8, "", 1, "middle", -90],
+        ["r", 31.6, 78, 0.8, 4, "none", 0, "#2a2d31", 0.3], ["r", 30.9, 86, 0.8, 4, "none", 0, "#2a2d31", 0.3], ["r", 32.3, 86, 0.8, 4, "none", 0, "#2a2d31", 0.3], ["l", 32, 82, 32, 86, "#2a2d31", 0.3], ["l", 31.3, 84, 32.7, 84, "#2a2d31", 0.3],
+        ["r", 35.3, 4, 60.6, 44, "#3a9fdc"], ["r", 35.3, 48, 60.6, 49, "#7cbf4a"], ["r", 55.15, 4, 0.5, 93, "#dfe3e6"],
+        ["t", 35.8, 12, "a", 3.4, "", 1], ["t", 35.8, 91, "b", 3.4, "", 1], ["t", 95.6, 12, "a", 3.4, "", 1], ["t", 95.6, 91, "b", 3.4, "", 1],
+        ...[[38.1, "#f2d330"], [43.1, "#f2d330"], [48.1, "#e0242c"], [52.9, "#e0242c"], ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => [57.8 + i * 5.02, i < 4 ? "#e0242c" : "#f2d330"])].flatMap(([x, c]) => [["c", x, 24, 9.2, c], ["c", x, 72, 9.2, c]]),
+        ["r", 39.9, 18, 1.6, 14, "#f2d330", 0.5], ["t", 40.7, 25, "4:2", 2.4, "", 1], ["r", 39.9, 66, 1.6, 14, "#f2d330", 0.5], ["t", 40.7, 73, "4:2", 2.4, "", 1],
+        ["r", 50.0, 18, 1.4, 14, "#e0242c", 0.5], ["t", 50.7, 25, "4:2", 2.4, "", 1], ["r", 50.0, 66, 1.4, 14, "#e0242c", 0.5], ["t", 50.7, 73, "4:2", 2.4, "", 1],
+        ["t", 38.3, 50, "W", 3.6, "", 1], ["r", 42.4, 41, 1.6, 18, "#1a1b1d", 0.4], ["t", 43.2, 50, "X", 3.6, "#ffffff", 1], ["r", 44.2, 41, 3, 18, "#f4f5f6", 0.5], ["t", 45.7, 50, "OUT", 3.6, "", 1], ["t", 48.1, 50, "Y", 3.6, "", 1], ["t", 52.9, 50, "Z", 3.6, "", 1],
+        ...[8, 7, 6, 5, 4, 3, 2, 1].map((n, i) => ["t", 57.8 + i * 5.02, 49, String(n), 3.6, "", 1]), ["r", 74.4, 41, 1.6, 18, "#f4f5f6", 0.5], ["t", 75.2, 50, "IN", 3.4, "", 1],
+        ["t", 45.6, 92, "50Ω", 2.8, "", 1], ["t", 75.2, 92, "50Ω", 2.8, "", 1]],
+      el: [["ziec", 9.4, 37, "Secteur", "", "", 10], ["xlr4", 22, 50, "", "", "", 11.5], ["zrj45", 32.2, 26, "Réseau (contrôle)", "", "", 6],
+        ...[38.1, 43.1, 48.1, 52.9].flatMap((x, i) => [["bnc", x, 24, `Sortie A ${i + 1}`, "", "", 8], ["bnc", x, 72, `Sortie B ${i + 1}`, "", "", 8]]),
+        ...[8, 7, 6, 5, 4, 3, 2, 1].flatMap((n, i) => [["bnc", +(57.8 + i * 5.02).toFixed(2), 24, `Antenne ${n}`, "", "", 8], ["bnc", +(57.8 + i * 5.02).toFixed(2), 72, `Antenne ${n} b`, "", "", 8]])] },
+    mfl: { bg: "#d4d7da", ink: "#1f2226", e: [4.6, "#1a1b1d"], src: "RF/Fibre/Wisycom/MFL TTRR Back.jpeg", ar: 9.59,
+      d: [["r", 0, 0, 100, 3, "#2a2b2d"], ["r", 0, 97, 100, 3, "#2a2b2d"], ...rrScrew(3.1, 32, 1.9), ...rrScrew(3.1, 68, 1.9), ...rrScrew(96.9, 32, 1.9), ...rrScrew(96.9, 68, 1.9),
+        ["t", 5.6, 60, "FUSE T 2A - 60W MAX", 2.2, "", 1, "middle", -90], ["t", 10, 10, "INPUT 90-264V~ 47-63Hz", 2.4, "", 1], ["t", 16.9, 11, "WISYCOM", 2.8, "", 1],
+        ["r", 6.25, 15, 7.5, 77, "#2a2d31", 1, "#1a1c1f", 0.4], ["p", [6.9, 23, 7.6, 18, 13.1, 18, 13.1, 59, 7.6, 59, 6.9, 54], "#0d0e10"], ["r", 8.4, 28, 0.35, 13, "#c9cdd1"], ["r", 9.8, 23, 0.35, 13, "#c9cdd1"], ["r", 11.2, 28, 0.35, 13, "#c9cdd1"], ["r", 6.9, 63, 6.3, 26, "#34383d", 0.6, "#1a1c1f", 0.3], ["t", 9.95, 71, "USE ONLY 250V FUSE", 1.2, "#55595e", 1],
+        ["r", 13.9, 17, 5.1, 42, "#e6e8ea", 0.6], ["t", 15.7, 24, "MFL", 2.8, "#7a7f85", 0], ["t", 14.2, 33, "S.n. **12345678", 2.2, "#6b7075", 0, "start"], ["t", 14.2, 41, "OPT: XX1-XX2-XX3", 1.8, "#6b7075", 0, "start"],
+        ["t", 14.8, 51, "Made", 1.4, "#6b7075"], ["t", 14.8, 56, "in Italy", 1.4, "#6b7075"], ["t", 16.6, 54, "CE", 3.2, "#6b7075"], ["c", 17.6, 53, 1.3, "none", "#6b7075", 0.3], ["l", 18.1, 48, 18.8, 57, "#6b7075", 0.35], ["l", 18.8, 48, 18.1, 57, "#6b7075", 0.35],
+        ["c", 15.3, 74, 3.6, "none", "#2a2d31", 0.35], ["l", 15.3, 64, 15.3, 74, "#2a2d31", 0.35], ["l", 14.7, 74, 15.9, 74, "#2a2d31", 0.35], ["l", 14.9, 78, 15.7, 78, "#2a2d31", 0.35], ["l", 15.1, 81, 15.5, 81, "#2a2d31", 0.35], ...rrScrew(17.8, 73, 1.7),
+        ["t", 22.3, 17, "DC - INPUT", 2.4, "", 1], ["c", 22.3, 56, 11.2, "#cfd2d5", "#9aa0a6", 0.4], ...rrScrew(20, 23, 1.4), ...rrScrew(24.7, 79, 1.4), ["t", 22.3, 83, "10 ÷ 28 Vdc", 2.4, "", 1], ["t", 22.3, 93, "5A MAX", 2.4, "", 1],
+        ...rrScrew(26.9, 23, 1.6), ...rrScrew(26.9, 77, 1.6), ["t", 26.9, 34, "1 GND", 1.5, "", 1], ["t", 26.9, 39, "2-3 N.C.", 1.5, "", 1], ["t", 26.9, 44, "4 +Vdc", 1.5, "", 1], ["c", 26.9, 58, 3, "none", "#6b7075", 0.25],
+        ["l", 28.7, 3, 28.7, 97, "#2a2b2d", 0.6], ["r", 29.6, 7, 5.5, 40, "#cfd2d5", 0.8, "#8a8f95", 0.3], ...rrScrew(29.4, 36, 1.1), ...rrScrew(35.3, 36, 1.1), ...rrRJ(30.1, 10, 4.5, 34, false, false),
+        ["t", 31, 62, "(internal) status", 1.8, "", 1, "middle", -90], ["t", 31.7, 55, "1    2", 1.8, "", 1, "middle", -90], ["t", 33.2, 62, "ACTIVITY", 1.8, "", 1, "middle", -90], ["t", 33.8, 62, "100 Base T", 1.8, "", 1, "middle", -90],
+        ["r", 31.8, 78, 0.8, 4, "none", 0, "#2a2d31", 0.3], ["r", 31.1, 86, 0.8, 4, "none", 0, "#2a2d31", 0.3], ["r", 32.5, 86, 0.8, 4, "none", 0, "#2a2d31", 0.3], ["l", 32.2, 82, 32.2, 86, "#2a2d31", 0.3], ["l", 31.5, 84, 32.9, 84, "#2a2d31", 0.3],
+        ["l", 35.9, 3, 35.9, 97, "#2a2b2d", 0.6], ["r", 36.2, 64, 17, 31, "none", 0, "#8a8f95", 0.4], ["r", 36.4, 68, 2.35, 23, "#eceef0", 0.4], ["t", 37.6, 82, "AUX", 2.6, "#8a8f95"], ["r", 47.5, 66, 2.6, 27, "#eceef0", 0.4], ["t", 48.75, 76, "I/O", 2.4, "#8a8f95"], ["t", 48.75, 86, "MPX", 2.4, "#8a8f95"],
+        ...[0, 1, 2, 3, 4].flatMap((i) => { const x = 37.3 + i * 2.9; return [["r", x - 1.25, 8, 2.5, 48, "#1f8a4c", 0.5, "#0f5c30", 0.3], ["r", x - 0.8, 16, 1.6, 32, "#0f6b38", 0.3], ...rrScrew(x, 12, 1.2), ...rrScrew(x, 54, 1.2), ["t", x, 63, String(i + 1), 1.6, "#6b7075"]]; }),
+        ["r", 50, 50, 3.3, 44, "#e9eaec", 0.3, "#55595e", 0.3], ["r", 50.2, 58, 0.9, 32, "#d1242a", 0.3], ["t", 50.65, 74, "DANGER", 1.7, "#ffffff", 1, "middle", -90], ["t", 50.6, 30, "SC - APC", 2, "", 1, "middle", -90], ...rrScrew(52.5, 17, 1.6),
+        ["p", [52, 31, 53.1, 45, 50.9, 45], "#f5d000", "#1f2226", 0.3], ["l", 53.4, 3, 53.4, 97, "#2a2b2d", 0.4],
+        ...[[54.85, "D", "4", 58.1, "#ff5a1f", "RF", "OUT", 61.4, 55.6, 60.2, [60.5]], [65.6, "C", "3", 68.9, "#f5d000", "RF", "OUT", 72, 66.4, 70.9, [71.4]], [76.3, "B", "2", 79.7, "#5fbf2a", "RF IN", "+DC", 82.7, 77, 81.5, [77.8, 82.3]], [87, "A", "1", 90.9, "#2ea7e0", "RF IN", "+DC", 93.3, 87.7, 92.1, [88.75, 93.2]]].flatMap(([lx, L, n, nx, col, t1, t2, ox, ox2, ix, bn]) => [
+          ["t", lx, 25, L, 2.8, "", 1], ["t", lx, 36, `(${n})`, 2.8, "", 1], ["r", nx + 1.6, 5, 3.4, 25, col, 0.8], ["t", nx + 3.3, 14, t1, 2.8, "#1f2226", 1], ["t", nx + 3.3, 23, t2, 2.8, "#1f2226", 1], ...(t1 === "RF IN" ? [["t", nx + 3.3, 29, "12Vdc 200mA", 1.2, "#1f2226", 1]] : []),
+          ["t", ox, 41, "50 Ω", 2.3, "", 1], ["t", ox2, 54, "OUT", 2.4, "", 1], ["t", ix, 54, "IN", 2.4, "", 1],
+          ...bn.flatMap((bx) => [["r", bx - 2.1, 58, 4.2, 39, "#c3c7cb", 0.4, "#7b8086", 0.3], ...rrScrew(bx - 1.4, 62, 1.2), ...rrScrew(bx + 1.4, 62, 1.2), ...rrScrew(bx - 1.4, 92, 1.2), ...rrScrew(bx + 1.4, 92, 1.2)])])],
+      el: [["ziec", 9.95, 38, "Secteur", "", "", 10], ["xlr4", 22.3, 56, "", "", "", 10.5], ["zrj45", 32.35, 27, "Réseau (contrôle)", "", "", 6],
+        ["zfib", 37.3, 32, "Fibre SC-APC", "", "", 6], ...[1, 2, 3, 4].map((i) => ["zfib", +(37.3 + i * 2.9).toFixed(2), 32, `Fibre ${i + 1}`, "", "", 6]),
+        ["n", 58.1, 29, "RF 4", "", "", 10.6], ["n", 68.9, 29, "RF 3", "", "", 10.6], ["n", 79.7, 29, "RF 2", "", "", 10.6], ["n", 90.9, 29, "RF 1", "", "", 10.6],
+        ["bnc", 60.5, 78, "RF 4 IN", "", "", 6.2], ["bnc", 71.4, 78, "RF 3 IN", "", "", 6.2], ["bnc", 77.8, 78, "RF 2 OUT", "", "", 6.2], ["bnc", 82.3, 78, "RF 2 IN", "", "", 6.2], ["bnc", 88.75, 78, "RF 1 OUT", "", "", 6.2], ["bnc", 93.2, 78, "RF 1 IN", "", "", 6.2]] },
     // ----- Fibre / combineurs -----
-    ach642: { bg: "#cfd2d5", ink: "#1f2328", e: [1.5, "#2a2c2f"], src: "RF/Fibre/Broady/ACH642 Rear.png",
-      t: [[8.6, 30, "ACH-642", 2.4, 1], [8.6, 90, "110-220V 50-60Hz", 2, 0], [78.5, 90, "DC-feed 12V/200mA", 2, 0]],
-      el: [["screw", 2, 15, "", ""], ["screw", 2, 85, "", ""], ["iec", 8.6, 55, "Secteur", ""], ["optocon", 27.6, 52, "Fibre A2 / B2", "A2/B2", "t"], ["optocon", 36.6, 52, "", "B2", "t"], ["optocon", 46, 52, "Fibre A3 / B3", "A3/B3", "t"], ["optocon", 55.2, 52, "", "B3", "t"],
-        ["bnc", 66.6, 55, "Antenne A1 (BNC)", "IN A1", "t"], ["bnc", 73.6, 55, "Antenne B1 (BNC)", "IN B1", "t"], ["bnc", 83.6, 55, "Sortie RF A", "OUT A", "t"], ["bnc", 90.6, 55, "Sortie RF B", "OUT B", "t"], ["screw", 98, 15, "", ""], ["screw", 98, 85, "", ""]] },
-    ach862: { bg: "#d4d6d8", ink: "#1f2328", e: [0.8, "#2a2c2f"], src: "BSRF/ach-862 Back.png",
-      t: [[4.2, 10, "BSRF ACH-X", 2.2, 1, "start"], [19.6, 10, "Ethernet 10/100", 2.2, 1], [5, 94, "110-220V", 2, 0], [12, 94, "12V/20W", 2, 0], [78, 70, "DC-feed 12V/200mA", 1.8, 0]],
-      el: [["iec", 5, 50, "Secteur", ""], ["xlr4", 12, 45, "", ""], ["rj45", 19.6, 45, "Réseau", "", ""],
-        ["lc", 28, 50, "Fibre A1 / B1", "B1/A1", "t"], ["lc", 35.6, 50, "Fibre A2 / B2 (opticalCON)", "B2/A2", "t"], ["lc", 43.2, 50, "Fibre A3 / B3 (opticalCON)", "B3/A3", "t"], ["blank", 50.6, 50, "?Fibre A4 / B4 (opticalCON)", "B4/A4", "t"], ["blank", 58.2, 50, "?Fibre A5 / B5", "B5/A5", "t"],
-        ["bnc", 78, 35, "Antenne A1 (BNC)", "IN RF A", "t"], ["bnc", 83.2, 65, "Antenne B1 (BNC)", "IN RF B", "b"], ["bnc", 90, 35, "Sortie RF A", "RF OUT A", "t"], ["bnc", 95.4, 65, "Sortie RF B", "RF OUT B", "b"]] },
+    ach642: { bg: "#d5d8dc", ink: "#1f2328", e: [0.8, "#2a2c2f"], src: "RF/Fibre/Broady/ACH642 Rear.png", ar: 9.88,
+      d: [["r", 0, 0, 100, 2.5, "#2a2c2f"], ["r", 0, 98, 100, 2, "#2a2c2f"], ...[1.9, 22.8, 60.3, 97.8].flatMap((x) => [...rrScrew(x, 19, 1.9), ...rrScrew(x, 84, 1.9)]),
+        ["r", 1.6, 42, 0.8, 14, "none", 0, "#8a93a6", 0.3], ["l", 1.4, 40, 2.6, 58, "#8a93a6", 0.3], ["l", 2.6, 40, 1.4, 58, "#8a93a6", 0.3],
+        ["t", 8.4, 16, "ACH-642", 3, "#8a93a6", 1], ["r", 3, 18, 10.9, 59, "#1b1d20", 6], ["r", 5.3, 25, 5.95, 52, "#2a2d31", 1, "#0d0e10", 0.4], ["p", [5.9, 34, 6.6, 29, 10, 29, 10.6, 34, 10.6, 71, 5.9, 71], "#0d0e10"],
+        ["r", 7.1, 50, 0.35, 12, "#c9cdd1"], ["r", 8.25, 40, 0.35, 12, "#c9cdd1"], ["r", 9.4, 50, 0.35, 12, "#c9cdd1"], ["c", 4.1, 48, 2.2, "#b9c7d6", "#5b6066", 0.3], ["c", 12.7, 48, 2.2, "#b9c7d6", "#5b6066", 0.3],
+        ["t", 8.6, 88, "110-220V 50-60Hz", 2.8, "#8a93a6", 1],
+        ...[[27.65, "A2/B2"], [36.9, "B2"], [46.1, "A3/B3"], [55.5, "B3"]].flatMap(([x, l]) => [["r", x - 3.4, 8, 6.8, 88, "#2fa64a"], ["t", x, 13, l, 2.6, "#1f5f2a", 1], ["t", x, 94, "1310-1550nm APC", 1.4, "#1f5f2a", 1],
+          ["r", x - 2.75, 18, 5.5, 70, "#141618", 1.6], ["c", x, 52, 11.5, "#1d1f22", "#2c2f33", 0.6], ["c", x, 52, 8, "#34373b"], ["r", x - 1.3, 40, 0.9, 13, "#c9cdd1", 0.2], ["r", x + 0.4, 40, 0.9, 13, "#c9cdd1", 0.2],
+          ["r", x - 1.5, 56, 1.2, 2, "#e8eaec"], ["r", x + 0.3, 56, 1.2, 2, "#e8eaec"], ["c", x - 2.1, 26, 1.6, "#b9c7d6", "#5b6066", 0.3], ["c", x + 2.1, 81, 1.6, "#b9c7d6", "#5b6066", 0.3]]),
+        ...[[66.7, "IN A1", 1], [74, "IN B1", 1], [83.75, "OUT A", 0], [91.2, "OUT B", 0]].flatMap(([x, l, ant]) => [["t", x + (ant ? 0.6 : 0), 21, l, 3.2, "#7c8fb3", 0], ...(ant ? [["l", x - 1.6, 17, x - 1.6, 25, "#7c8fb3", 0.4], ["p", [x - 2.1, 17, x - 1.1, 17, x - 1.6, 20], "none", "#7c8fb3", 0.35]] : []),
+          ["p", [x - 1.6, 60, x - 0.8, 48, x + 0.8, 48, x + 1.6, 60, x + 0.8, 72, x - 0.8, 72], "#4a4f55", "#2a2d31", 0.3]]),
+        ["t", 70.3, 86, "DC-feed 12V/200mA", 3, "#7c8fb3", 0], ["r", 97.1, 44, 1.4, 17, "#1d2740", 0.4], ["c", 97.8, 52, 1.6, "#5c6c8f"]],
+      el: [["ziec", 8.25, 50, "Secteur", "", "", 10], ["zfib", 27.65, 52, "Fibre A2 / B2", "", "", 6], ["zfib", 36.9, 52, "?Fibre B2", "", "", 6], ["zfib", 46.1, 52, "Fibre A3 / B3", "", "", 6], ["zfib", 55.5, 52, "?Fibre B3", "", "", 6],
+        ["bnc", 66.7, 60, "Antenne A1 (BNC)", "", "", 6], ["bnc", 74, 60, "Antenne B1 (BNC)", "", "", 6], ["bnc", 83.75, 60, "Sortie RF A", "", "", 6], ["bnc", 91.2, 60, "Sortie RF B", "", "", 6]] },
+    ach862: { bg: "#c9ccd1", ink: "#45494e", e: [0.3, "#2a2c2f"], src: "BSRF/ach-862 Back.png", ar: 10.64,
+      d: [...[1.4, 24, 62.1, 98.6].flatMap((x) => [...rrScrew(x, 14, 1.8), ...rrScrew(x, 86, 1.8)]),
+        ["r", 0.85, 40, 0.8, 16, "none", 0, "#45494e", 0.3], ["l", 0.6, 38, 1.9, 60, "#45494e", 0.3], ["l", 1.9, 38, 0.6, 60, "#45494e", 0.3],
+        ["t", 5.2, 7, "BSRF ACH-X", 2.8, "", 0], ["r", 2.45, 15, 5.3, 72, "#141618", 0.8], ["p", [3.4, 22, 6.6, 22, 7.2, 30, 7.2, 72, 6.6, 80, 3.4, 80], "#0d0e10"],
+        ["r", 5.3, 31, 1.1, 4, "#e8eaec"], ["r", 4.3, 48, 1.1, 4, "#e8eaec"], ["r", 5.3, 64, 1.1, 4, "#e8eaec"], ["t", 5.3, 94.5, "110-220V 50-60Hz", 2.4, "", 0],
+        ["r", 9.2, 13, 6, 77, "#d9dbde", 1.4, "#9ea3a9", 0.3], ...rrScrew(9.9, 21, 1.4), ...rrScrew(14.4, 80, 1.4), ["c", 14.4, 21, 1.4, "none", "#9ea3a9", 0.3], ["c", 9.9, 80, 1.4, "none", "#9ea3a9", 0.3], ["t", 12.3, 94.5, "12V/20W", 2.6, "", 0],
+        ["t", 19.1, 7, "Ethernet 10/100", 2.6, "", 0], ["c", 16.4, 51, 1.6, "#d9dbde", "#7b8086", 0.3], ["c", 21.8, 51, 1.6, "#d9dbde", "#7b8086", 0.3], ["c", 16.45, 66, 1.1, "#8a8f95"], ["c", 21.8, 66, 1.1, "#8a8f95"],
+        ...rrRJ(17.2, 33, 3.8, 35, false, false), ["t", 17.25, 80, "Link", 2.2, "", 0], ["t", 21.25, 80, "Act", 2.2, "", 0],
+        ...[28.4, 35.7, 43.05].flatMap((x, i) => [["r", x - 2.95, 13, 5.9, 77, "#d3d5d8", 1.4, "#a3a8ae", 0.3], ...rrScrew(x - 2.15, 22, 1.4), ...rrScrew(x + 2.2, 79, 1.4), ["t", x, 6, `B${i + 1}/A${i + 1}`, 2.4, "", 0], ["t", x, 95, "1100-1650nm", 1.7, "", 0],
+          ["r", x - 2.55, 42, 5.1, 21, "#2aa58a", 0.4], ["c", x - 2.05, 52, 0.9, "#141618"], ["c", x + 2.05, 52, 0.9, "#141618"], ["r", x - 1.4, 39, 1.35, 26, "#f4f5f6", 0.5, "#c3c7cb", 0.2], ["r", x + 0.05, 39, 1.35, 26, "#f4f5f6", 0.5, "#c3c7cb", 0.2]]),
+        ...[50.4, 57.7].flatMap((x, i) => [["r", x - 2.95, 13, 5.9, 77, "#d3d5d8", 1.4, "#a3a8ae", 0.3], ["r", x - 2.75, 15, 5.5, 72, "#8e9297", 1.2, "#6b7075", 0.3], ...rrScrew(x - 2.1, 22, 1.4), ...rrScrew(x + 2.1, 79, 1.4), ["t", x, 6, `B${i + 4}/A${i + 4}`, 2.4, "", 0], ["t", x, 95, "1100-1650nm", 1.7, "", 0]]),
+        ...[[78.3, 34], [82.8, 67], [89.75, 34], [94.3, 67]].map(([x, y]) => ["p", [x - 1.75, y, x - 0.88, y - 15, x + 0.88, y - 15, x + 1.75, y, x + 0.88, y + 15, x - 0.88, y + 15], "#5b6066", "#2a2d31", 0.3]),
+        ["t", 78.3, 8, "IN RF A", 2.6, "", 0], ["t", 89.6, 8, "RF OUT A", 2.6, "", 0], ["t", 83.1, 93, "IN RF B", 2.6, "", 0], ["t", 94.2, 93, "RF OUT B", 2.6, "", 0],
+        ...[[76, 4], [80.5, 89]].flatMap(([x, y]) => [["l", x, y, x, y + 8, "", 0.4], ["p", [x - 0.5, y, x + 0.5, y, x, y + 3], "none", "#45494e", 0.35]]),
+        ["t", 76, 64, "DC-feed", 2.6, "", 0, "start"], ["t", 76, 72, "12V/200mA", 2.6, "", 0, "start"]],
+      el: [["ziec", 5.1, 50, "Secteur", "", "", 10], ["xlr4", 12.2, 51, "", "", "", 10], ["zrj45", 19.1, 50, "Réseau", "", "", 6],
+        ["zfib", 28.4, 52, "Fibre A1 / B1", "", "", 6], ["zfib", 35.7, 52, "Fibre A2 / B2 (opticalCON)", "", "", 6], ["zfib", 43.05, 52, "Fibre A3 / B3 (opticalCON)", "", "", 6], ["zfib", 50.4, 52, "?Fibre A4 / B4 (opticalCON)", "", "", 6], ["zfib", 57.7, 52, "?Fibre A5 / B5", "", "", 6],
+        ["bnc", 78.3, 34, "Antenne A1 (BNC)", "", "", 6.4], ["bnc", 82.8, 67, "Antenne B1 (BNC)", "", "", 6.4], ["bnc", 89.75, 34, "Sortie RF A", "", "", 6.4], ["bnc", 94.3, 67, "Sortie RF B", "", "", 6.4]] },
     // ----- Régie -----
-    m8: { bg: "#18191b", ink: "#e5e7eb", e: [2.6, "#3a3d40"], src: "CONSOLE/Optocore M8 Rear.jpg", free: [36, 68, 22],
-      r: [[70, 5, 28, 90, "#0f1011", 1], [14.3, 30, 7.6, 18, "none", 0.6, "#9aa0a6"]],
-      t: [[8, 50, "RS485/GPIO", 2.2, 1], [26.4, 10, "WORDCLOCK", 2.2, 1], [36.6, 54, "MADI 4", 2.4, 1], [44.8, 54, "MADI 3", 2.4, 1], [53, 54, "MADI 2", 2.4, 1], [61.6, 54, "MADI 1", 2.4, 1], [77, 18, "POWER 2", 2.6, 1], [88.6, 18, "POWER 1", 2.6, 1], [90, 92, "OPTOCORE", 2.8, 1]],
-      el: [["dsub", 8, 30, "", ""], ["rj45", 6.6, 72, "LAN 1", "LAN 1"], ["rj45", 11, 72, "LAN 2", "LAN 2"], ["sfp", 15.6, 72, "Optocore A|Optocore (loop)|Optocore|Fibre 1", "SFP 1"], ["sfp", 20, 72, "Optocore B|Fibre 2", "SFP 2"],
-        ["bncs", 24.3, 30, "Word clock out", "out", "b"], ["bncs", 28.5, 30, "Word clock", "in", "b"], ["rj45", 24.3, 72, "SANE 1", "SANE 1"], ["rj45", 28.7, 72, "SANE 2", "SANE 2"],
-        ...[4, 3, 2, 1].flatMap((n, i) => [["bnc", +(34.6 + i * 8.3).toFixed(1), 76, `MADI ${n}`, "", ""], ["bnc", +(38.6 + i * 8.3).toFixed(1), 76, "", ""]]),
-        ["iec", 77, 62, "Secteur 2", ""], ["iec", 88.6, 62, "Secteur", ""]] },
-    spectera: { bg: "#1a1c1e", ink: "#e5e7eb", e: [5.5, "#26292c"], src: "RF/Spectera/SPECTERA_Base_Station_Back.jpg", free: [55.5, 62, 22],
-      r: [[1.6, 34, 2.2, 24, "#cfd3d7", 3], [96.2, 34, 2.2, 24, "#cfd3d7", 3], [8, 8, 15.4, 84, "none", 1, "#4a4f55"], [23.8, 8, 21.6, 84, "none", 1, "#4a4f55"], [45.6, 8, 2.8, 84, "none", 1, "#4a4f55"], [48.8, 8, 5.8, 84, "none", 1, "#4a4f55"], [63.4, 8, 10.6, 84, "none", 1, "#4a4f55"], [74.6, 8, 8.6, 84, "#232629", 1, "#4a4f55"], [83.6, 8, 8.6, 84, "#232629", 1, "#4a4f55"]],
-      g: [[55.4, 12, 7, 22, "dots"], [75.8, 14, 6.2, 56, "dots"], [84.8, 14, 6.2, 56, "dots"]],
-      t: [[17, 18, "~100-240V 50/60Hz", 2, 1], [14.6, 92, "PSU 1", 2.2, 1], [20.2, 92, "PSU 2", 2.2, 1], [34.6, 92, "Antenna", 2.2, 1], [47, 92, "WCLK", 2, 1], [51.6, 92, "Control", 2.2, 1], [59, 92, "Cascade", 2.2, 1], [68.6, 92, "primary · Dante · secondary", 1.8, 1], [78.8, 92, "SLOT 1", 2.2, 1], [87.8, 92, "SLOT 2", 2.2, 1]],
-      el: [["iec", 14.6, 52, "Secteur", ""], ["iec", 20.2, 52, "Secteur 2", ""], ...["A", "B", "C", "D"].map((l, i) => ["ethercon", +(26.8 + i * 5.17).toFixed(2), 50, `Antenne ${l}`, l, "t"]),
-        ["bncs", 47, 32, "Word clock", "", ""], ["bncs", 47, 72, "Word clock out", "", ""], ["ethercon", 51.6, 50, "Contrôle", "", ""], ["sfp", 57, 72, "Cascade in", "in", "t"], ["sfp", 61, 72, "Cascade out", "out", "t"],
-        ["ethercon", 66, 50, "DANTE|Dante primaire|Dante", "", ""], ["ethercon", 71, 50, "Dante secondaire", "", ""], ["bnc", 78.8, 80, "?MADI BNC|MADI", "MADI", "t"], ["sc", 87.8, 80, "?MADI OPT", "MADI", "t"]] },
-    sdmini: { u: 4, bg: "#1b1c1e", ink: "#e5e7eb", e: [1.2, "#0e0f10"], src: "CONSOLE/Digico/SD MINI RACK Ar.jpeg", free: [30, 70, 92], front: /.*/,
-      r: [[9.8, 11, 13, 13, "#2a2d30", 1, "#4a4f55"], [58, 11, 13, 13, "#2a2d30", 1, "#4a4f55"], [26.6, 8, 2.6, 26, "#0b0c0d", 1.5], [74.4, 8, 2.6, 26, "#0b0c0d", 1.5], [8.6, 50, 15, 22, "none", 0.6, "#cbd5e1"], [32.6, 51, 15, 22, "none", 0.6, "#cbd5e1"], [57, 50, 15, 22, "none", 0.6, "#cbd5e1"], [78, 78, 15, 18, "none", 0.6, "#cbd5e1"]],
-      g: [[5, 12, 2.6, 12, "fente"], [32, 12, 24, 12, "fente"], [80, 12, 15, 12, "fente"]],
-      t: [[13, 30, "PSU 1", 3.2, 1], [61, 30, "PSU 2", 3.2, 1], [16, 56, "WARNING", 2.4, 1], [40, 57, "WARNING", 2.4, 1], [64.4, 56, "WARNING", 2.4, 1], [85.5, 84, "DiGiCo", 4, 1], [85.5, 93, "SD-MINI RACK", 2.8, 1]],
-      el: [["sw", 13, 18, "", ""], ["iec", 18.8, 18, "Secteur", ""], ["sw", 61, 18, "", ""], ["iec", 67, 18, "Secteur 2", ""], ...[[3, 12], [3, 90], [96.6, 9], [96.6, 90], [3.4, 40], [96.4, 38]].map(([x, y]) => ["screw", x, y, "", ""])] },
-    sd: { u: 10, bg: "#1c1e21", ink: "#e5e7eb", src: "CONSOLE/Digico/SD RACK AR.jpg", free: [3, 32, 3],
-      r: [[0.6, 2, 32.6, 26, "#141517", 1, "#3a3d40"], [33.6, 2, 32.8, 26, "#202326", 1, "#3a3d40"], [66.8, 2, 32.6, 26, "#141517", 1, "#3a3d40"], [35.6, 6, 5.4, 5.6, "#c7d2fe", 0.6], [47, 3.6, 16, 12.6, "none", 2, "#cbd5e1"]],
-      g: [[4.5, 8.5, 21, 13.5, "dots"], [70, 8, 15, 14, "dots"]],
-      t: [[17, 26, "SD-Rack PSU", 3.6, 1], [50, 26, "SD-Rack Madi POD", 3.6, 1], [83, 26, "SD-Rack PSU", 3.6, 1], [38.6, 16.2, "MADI MAIN", 1.8, 1], [43.2, 16.2, "MADI AUX.", 1.8, 1], [61.6, 16.2, "WORD CLOCK", 1.8, 1], [55, 4.6, "DiGiCo OpTiC", 2.2, 1], [88.4, 4.6, "DO NOT RESTRICT AIRFLOW", 1.6, 1]],
-      el: [["sw", 88.6, 10, "", ""], ["iec", 88.6, 16.6, "Secteur", ""], ["optocon", 52, 9.6, "Optocore A|Optocore (loop)|Optocore", "A", "l"], ["optocon", 59, 8.4, "Optocore B", "B", "r"],
-        ["bncs", 38.6, 18.6, "MADI main", "", ""], ["bncs", 38.6, 21.6, "", ""], ["bncs", 43.2, 18.6, "MADI aux", "", ""], ["bncs", 43.2, 21.6, "", ""], ["bncs", 48.8, 21.6, "MADI split main", "", ""], ["bncs", 54.6, 21.6, "MADI split aux", "", ""], ["usb", 59, 21.6, "", ""], ["bncs", 61.6, 18.6, "Word clock out", "", ""], ["bncs", 61.6, 21.6, "Word clock", "", ""]],
+    m8: { bg: "#232527", ink: "#e5e7eb", e: [3.7, "#2e3033"], src: "CONSOLE/Optocore M8 Rear.jpg", ar: 10.36, free: [36, 68, 22],
+      d: [["r", 0, 0, 100, 2.5, "#111214"], ["r", 0, 98, 100, 2, "#111214"], ["l", 0, 50, 3.7, 50, "#151618", 0.4], ["l", 96.3, 50, 100, 50, "#151618", 0.4],
+        ...[[1.25, 31], [1.25, 68], [97.8, 32], [97.8, 68], [31.7, 7], [31.7, 92], [68.75, 9], [68.75, 92]].map(([x, y]) => ["c", x, y, 1.6, "#111214", "#3a3d40", 0.4]),
+        ["r", 3.75, 4, 30, 94, "#1a1b1d", 0.6], ["r", 69.7, 6, 26.2, 90, "#141517", 0.6],
+        ["c", 5.5, 25, 1.6, "#d9dbde", "#7b8086", 0.3], ["c", 12, 25, 1.6, "#d9dbde", "#7b8086", 0.3], ["r", 6, 14, 5.6, 22, "#c9ccd0", 2, "#7b8086", 0.3], ["p", [6.6, 17, 11, 17, 10.4, 33, 7.2, 33], "#2a2d31"],
+        ...[0, 1, 2, 3, 4].map((i) => ["c", 7.3 + i * 0.6, 21.5, 0.55, "#55595e"]), ...[0, 1, 2, 3].map((i) => ["c", 7.6 + i * 0.6, 28, 0.55, "#55595e"]), ["t", 8.9, 44, "RS485/GPIO", 2.6, "", 1],
+        ["r", 14.4, 12, 6.5, 29, "none", 0.6, "#c9ccd0", 0.35], ["r", 14.7, 14, 5.9, 8, "none", 0.4, "#c9ccd0", 0.25], ["t", 17.65, 19.5, "Class 1 Laser Product", 1.9, "", 1], ["t", 17.65, 29, "Complies with 21 CFR", 1.9, "", 1], ["t", 17.65, 36, "1040.10 and 1040.11", 1.9, "", 1],
+        ["t", 26.4, 7, "WORDCLOCK", 2.2, "", 1], ["t", 24.3, 46, "OUT", 2.8, "", 1], ["t", 28.75, 46, "IN", 2.8, "", 1],
+        ["l", 29.2, 22, 32, 22, "#c9ccd0", 0.35], ["l", 32, 22, 32, 31, "#c9ccd0", 0.35], ["r", 31.6, 31, 0.8, 20, "none", 0, "#c9ccd0", 0.35], ["t", 32, 41, "75Ω", 1.6, "", 1, "middle", -90], ["l", 32, 51, 32, 56, "#c9ccd0", 0.35], ["l", 31.5, 56, 32.5, 56, "#c9ccd0", 0.35],
+        ...[6.55, 11.1, 24.3, 28.75].flatMap((x) => [["r", x - 1.9, 54, 3.8, 31, "#d9d6cc", 0.5], ["r", x - 1.45, 58, 2.9, 19, "#141618", 0.3], ["r", x - 0.6, 77, 1.2, 4, "#141618"]]),
+        ...[15, 19.4].flatMap((x) => [["r", x - 2, 61, 4, 18, "#9ea3a9", 0.8, "#5b6066", 0.3], ["r", x - 1.6, 64, 3.2, 12, "#2a2d31", 0.4], ["r", x + 1.6, 62, 0.5, 16, "#c9ccd0", 0.2]]),
+        ...[[6.55, "LAN 1"], [11.1, "LAN 2"], [15, "LINK 1"], [19.4, "LINK 2"], [24.3, "SANE 1"], [28.75, "SANE 2"]].map(([x, l]) => ["t", x, 92, l, 2.8, "", 1]),
+        ...[[37.2, "MADI 4"], [45.3, "MADI 3"], [53.6, "MADI 2"], [62.35, "MADI 1"]].map(([x, l]) => ["t", x, 55, l, 2.6, "", 1]),
+        ["t", 77.2, 10, "POWER 2", 3, "", 1], ["t", 77.2, 19, "100-240V~ 30VA 50/60Hz", 2.1, "", 1], ["t", 88.4, 10, "POWER 1", 3, "", 1], ["t", 88.4, 19, "100-240V~ 30VA 50/60Hz", 2.1, "", 1],
+        ["t", 82.8, 22, "CE", 4.2, "", 0], ["c", 93.9, 14, 2.6, "#e5e7eb"], ["l", 93.5, 14, 93.9, 17, "#141517", 0.5], ["l", 93.9, 17, 94.4, 11, "#141517", 0.5], ["t", 93.9, 29, "N108", 1.8, "", 1],
+        ...[72.4, 81.3, 83.6, 92.6].map((x) => ["p", [x - 0.7, 55, x - 0.35, 47, x + 0.35, 47, x + 0.7, 55, x + 0.35, 63, x - 0.35, 63], "#b4b9be", "#6b7075", 0.3]),
+        ...[77, 88.3].flatMap((x) => [["r", x - 3.4, 25, 6.8, 52, "#26282b", 0.8, "#3a3d40", 0.3], ["p", [x - 2.7, 31, x + 2.7, 31, x + 2.7, 60, x + 1.6, 71, x - 1.6, 71, x - 2.7, 60], "#0b0c0d"], ["r", x - 1.65, 42, 0.3, 11, "#55595e"], ["r", x - 0.15, 36, 0.3, 11, "#55595e"], ["r", x + 1.35, 42, 0.3, 11, "#55595e"]]),
+        ["t", 77.4, 92, "MADE IN GERMANY", 2.6, "", 1], ["t", 88.6, 92, "OPTOCORE", 3.2, "", 0], ["r", 93.6, 66, 0.8, 12, "none", 0, "#e5e7eb", 0.3], ["l", 93.3, 64, 94.7, 81, "#e5e7eb", 0.3], ["l", 94.7, 64, 93.3, 81, "#e5e7eb", 0.3], ["r", 93.3, 85, 1.4, 3, "#e5e7eb"]],
+      el: [["zxlr", 8.4, 25, "", "", "", 8], ["zrj45", 6.55, 68, "LAN 1", "", "", 6], ["zrj45", 11.1, 68, "LAN 2", "", "", 6], ["zfib", 15, 70, "Optocore A|Optocore (loop)|Optocore|Fibre 1", "", "", 6], ["zfib", 19.4, 70, "Optocore B|Fibre 2", "", "", 6],
+        ["bnc", 23.75, 30, "Word clock out", "", "", 5.8], ["bnc", 27.8, 30, "Word clock", "", "", 5.8], ["zrj45", 24.3, 68, "SANE 1", "", "", 6], ["zrj45", 28.75, 68, "SANE 2", "", "", 6],
+        ...[[4, 35.2, 39.15], [3, 43.3, 47.35], [2, 51.25, 55.9], [1, 60, 64.7]].flatMap(([n, a, b]) => [["bnc", a, 77, `MADI ${n}`, "", "", 7.2], ["bnc", b, 77, "", "", "", 7.2]]),
+        ["ziec", 77, 50, "Secteur 2", "", "", 10], ["ziec", 88.3, 50, "Secteur", "", "", 10]] },
+    spectera: { bg: "#1c1d1f", ink: "#d1d5db", e: [0.1, "#1c1d1f"], src: "RF/Spectera/SPECTERA_Base_Station_Back.jpg", ar: 11.03, free: [55.5, 62, 22],
+      d: [["r", 0, 0, 100, 2, "#3a3b3d"], ["r", 0, 97, 100, 3, "#3a3b3d"],
+        ["r", 0, 0, 5.05, 100, "#2d2e30", 1.5], ["r", 5.05, 0, 1.2, 100, "#141516"], ["r", 0.5, 7, 2.3, 18, "#f4f4f4", 4], ["r", 0.5, 76, 2.3, 18, "#f4f4f4", 4],
+        ["r", 93.2, 0, 1.6, 100, "#141516"], ["r", 94.8, 0, 5.2, 100, "#2d2e30", 1.5], ["r", 97.2, 7, 2.3, 18, "#f4f4f4", 4], ["r", 97.2, 76, 2.3, 18, "#f4f4f4", 4],
+        ["r", 8, 11, 15.55, 83, "none", 1, "#6b7280", 0.35], ["t", 15.85, 20, "~100-240V 50/60Hz, max. 70W x2", 3.1], ["t", 11.8, 88, "PSU 1", 3.8], ["t", 19.8, 88, "PSU 2", 3.8],
+        ...[8.85, 16.8].flatMap((x) => [["r", x, 30, 5.95, 48, "#141516", 1.5, "#3a3d41", 0.4], ["p", [x + 0.4, 34, x + 5.55, 34, x + 5.55, 62, x + 4.4, 74, x + 1.55, 74, x + 0.4, 62], "#0b0c0d"], ["r", x + 1.3, 43, 0.3, 9, "#c9cdd1"], ["r", x + 4.35, 43, 0.3, 9, "#c9cdd1"], ["r", x + 2.82, 53, 0.3, 8, "#c9cdd1"]]),
+        ["r", 23.85, 11, 21.1, 83, "none", 1, "#6b7280", 0.35], ["t", 34.4, 88, "Antenna", 3.8], ...["A", "B", "C", "D"].map((l, i) => ["t", 26.8 + i * 5.17, 88, l, 3.8]),
+        ["r", 45.25, 11, 3.45, 83, "none", 1, "#6b7280", 0.35], ["t", 45.7, 14, "in", 2.2, "", 0, "start"], ["t", 45.5, 48, "out", 2.2, "", 0, "start"], ["t", 46.95, 88, "WCLK", 3.6],
+        ["r", 49, 11, 5.4, 83, "none", 1, "#6b7280", 0.35], ["t", 51.6, 88, "Control", 3.8], ...rrScrew(54.55, 18, 1.8),
+        ...[13, 22, 32, 41].flatMap((y) => [[55, 57.6], [57.9, 60.4], [60.7, 62.8]].map(([a, b]) => ["r", a, y - 3.5, b - a, 7, "#0b0c0d", 2])),
+        ["r", 54.7, 49, 8.3, 46, "none", 1, "#6b7280", 0.35], ["t", 55.7, 88, "in", 3], ["t", 58.85, 88, "Cascade", 3.8], ["t", 61.9, 88, "out", 3], ...[55.9, 57.65, 60.1, 61.85].map((x) => ["c", x, 54, 0.7, "#9aa0a6"]),
+        ["r", 63.3, 11, 10.8, 83, "none", 1, "#6b7280", 0.35], ["t", 65.15, 88, "primary", 3.1], ["t", 68.35, 88, "⁜ Dante", 3.1], ["t", 71.8, 88, "secondary", 3.1],
+        ...[26.8, 31.97, 37.14, 42.31, 51.6, 66, 71.15].flatMap((x) => [["r", x - 1, 14, 2, 10, "#3a3b3d", 1.5], ["t", x, 19, "PUSH", 1.3, "#5b6066", 1], ["c", x - 1.4, 22, 0.8, "#d4c94a"], ["c", x + 1.4, 22, 0.8, "#4ade80"], ...rrScrew(x - 2.15, 31, 1.5), ...rrScrew(x + 2.05, 76, 1.5)]),
+        ...[74.5, 83.35].flatMap((x, i) => [["p", [x + 0.5, 9.5, x + 8.2, 9.5, x + 8.7, 14, x + 8.7, 82, x + 6.4, 84, x + 5.6, 97, x + 0.5, 97, x, 92, x, 14], "#2a2b2d", "#4b5056", 0.35], ...rrScrew(x + 0.65, 15, 1.5), ...rrScrew(x + 7.8, 18, 1.5), ...rrScrew(x + 0.85, 82, 1.5), ...rrScrew(x + 8, 85, 1.5),
+          ...[15, 23, 31, 54, 63, 72].flatMap((y, r) => Array.from({ length: r % 3 === 2 ? 6 : 7 }, (_, j) => ["c", x + 1.7 + (r % 3 === 1 ? 0.42 : r % 3 === 2 ? 0.84 : 0) + j * 0.84, y, 1.25, "#0b0c0d"])),
+          ["t", x + 3.4, 87, "SLOT", 3.8], ["t", x + 6.7, 91, String(i + 1), 3.8]])],
+      el: [["ziec", 11.8, 52, "Secteur", "", "", 9], ["ziec", 19.8, 52, "Secteur 2", "", "", 9], ...["A", "B", "C", "D"].map((l, i) => ["ethercon", +(26.8 + i * 5.17).toFixed(2), 53, `Antenne ${l}`, "", "", 10.8]),
+        ["bnc", 46.95, 30, "Word clock", "", "", 6.4], ["bnc", 46.95, 66, "Word clock out", "", "", 6.4], ["ethercon", 51.6, 53, "Contrôle", "", "", 10.8], ["sfp", 56.75, 71, "Cascade in", "", "", 7.5], ["sfp", 60.95, 71, "Cascade out", "", "", 7.5],
+        ["ethercon", 66, 53, "DANTE|Dante primaire|Dante", "", "", 10.8], ["ethercon", 71.15, 52, "Dante secondaire", "", "", 10.8], ["bnc", 78.8, 45, "?MADI BNC|MADI", "MADI", "t"], ["sc", 87.6, 45, "?MADI OPT", "MADI", "t"]] },
+    sdmini: { u: 4, bg: "#1c1d1f", ink: "#e5e7eb", e: [1.2, "#0e0f10"], src: "CONSOLE/Digico/SD MINI RACK Ar.jpeg", ar: 2.52, free: [30, 70, 92], front: /.*/,
+      d: [["r", 0, 0, 100, 0.8, "#2e3033"], ["r", 0, 99.2, 100, 0.8, "#2e3033"],
+        ...[[3.4, 6], [3.4, 34], [3.6, 94.5], [96.6, 6], [96.6, 34], [96.6, 94.5]].map(([x, y]) => ["c", x, y, 1.8, "#0b0c0d", "#55595e", 0.5]),
+        ...[[19.4, 42], [46.25, 42], [67.4, 42], [94.2, 42], [19.4, 87], [46.25, 87], [67.4, 87], [94.2, 87]].map(([x, y]) => ["c", x, y, 2.2, "#c9ccd0", "#7b8086", 0.4]),
+        ...[[5.6, 2.2], [32.2, 24.05], [80.2, 14.8]].flatMap(([x, w]) => [["r", x, 10, w, 10.5, "#0b0c0d", 0.6], ...Array.from({ length: Math.floor(w / 0.65) }, (_, i) => ["r", x + 0.2 + i * 0.65, 10.8, 0.32, 9, "#2a2c2f", 0.15])]),
+        ...[[9.9, "PSU 1", 13.1], [57.8, "PSU 2", 61.25]].flatMap(([x, l, tx]) => [["r", x, 8, 12.5, 13, "#2a2c2f", 0.6, "#3f4347", 0.3], ["r", x + 1, 9.5, 4.4, 10, "#0f1011", 0.4], ["r", x + 1.4, 10.5, 3.6, 7.5, "#3a3d40", 0.4], ["t", x + 3.2, 12.6, "O", 2.8, "#c9ccd0", 0], ["t", x + 3.2, 16.5, "I", 2.8, "#c9ccd0", 0],
+          ["r", x + 6.5, 9.5, 5.6, 10, "#0f1011", 0.8], ["p", [x + 7, 10.5, x + 11.6, 10.5, x + 11.6, 17, x + 10.8, 18.6, x + 7.8, 18.6, x + 7, 17], "#050506"], ["r", x + 7.9, 13, 0.35, 3, "#55595e"], ["r", x + 9.15, 12, 0.35, 3, "#55595e"], ["r", x + 10.4, 13, 0.35, 3, "#55595e"], ["t", tx, 24.4, l, 5.4, "", 0]]),
+        ...[26.25, 74.7].flatMap((x) => [["r", x + 0.6, 2.4, 2.6, 26.6, "#0b0c0d", 1.4, "#2e3033", 0.3], ["r", x, 9, 3.8, 9, "#141516", 1.2, "#3a3d40", 0.3], ["c", x + 2.2, 13.5, 2.6, "#1f2123", "#6b7075", 0.4], ["c", x + 2.2, 13.5, 1, "#8a8f95"]]),
+        ...[[8.75, 46.5, 14.65, 19.5, "WARNING", ["TO REDUCE THE RISK OF ELECTRIC SHOCK,", "GROUNDING OF THE CENTER PIN OF", "THESE PLUGS MUST BE MAINTAINED."], ["POUR REDUIRE LE RISQUE DE CHOC ELECTRIQUE,", "CONSERVER LA MISE A LA TERRE ASSUREE", "PAR LA FICHE CENTRALE DE CES FICHES."], "INPUT: 100-240VAC   47-63 Hz   2.5A MAX"],
+          [32.6, 48, 15.2, 18, "WARNING", ["BOTH SUPPLY CORDS MUST BE UNPLUGGED TO", "ENSURE COMPLETE", "DISCONNECTION OF THE EQUIPMENT."], ["LES DEUX CABLES D'ALIMENTATION DOIVENT ETRE", "DEBRANCHES AFIN", "D'ASSURER LA DECONNECTION COMPLETE DE", "L'EQUIPEMENT."], ""],
+          [57, 46, 14.75, 19.8, "WARNING", ["TO REDUCE THE RISK OF ELECTRIC SHOCK,", "GROUNDING OF THE CENTER PIN OF", "THESE PLUGS MUST BE MAINTAINED."], ["POUR REDUIRE LE RISQUE DE CHOC ELECTRIQUE,", "CONSERVER LA MISE A LA TERRE ASSUREE", "PAR LA FICHE CENTRALE DE CES FICHES."], "INPUT: 100-240VAC   47-63 Hz   2.5A MAX"]].flatMap(([x, y, w, h, t1, en, fr, inp]) => [
+          ["r", x, y, w, h, "none", 0, "#d9dbde", 0.5], ["t", x + w / 2, y + 1.9, t1, 3, "", 1], ...en.map((l, i) => ["t", x + w / 2, y + 4.2 + i * 1.7, l, 2, "", 0]),
+          ["t", x + w / 2, y + 9.3, "ATTENTION", 3, "", 1], ...fr.map((l, i) => ["t", x + w / 2, y + 11.3 + i * 1.7, l, 2, "", 0]), ...(inp ? [["t", x + w / 2, y + h - 1.6, inp, 2, "", 1]] : [])]),
+        ["t", 81, 72.8, "HH 500 0050-1", 1.6, "#9aa0a6", 0], ["r", 77.8, 74.8, 15.3, 21.2, "none", 0, "#d9dbde", 0.5], ["t", 85.6, 77.4, "DiGiCo", 5, "", 1],
+        ...["Unit 10, Silverglade Business Park, Leatherhead Road,", "Chessington, Surrey KT9 2QL. UK", "Tel: +44 (0) 1372 845 600  Fax: +44 (0) 1372 845656", "www.digico.biz", "DiGiCo is a registered trademark of DiGiCo UK Ltd."].map((l, i) => ["t", 85.45, 80 + i * 1.6, l, 1.7, "", 0]),
+        ["t", 85.45, 88.2, "SD-MINI RACK", 4.2, "", 1], ["r", 80.4, 89.8, 9.8, 5, "none", 0.4, "#9aa0a6", 0.3], ["t", 91.85, 93.6, "CE", 5.5, "", 0],
+        ["r", 78.6, 90.3, 1.4, 3.6, "none", 0, "#d9dbde", 0.25], ["l", 78.4, 89.8, 80.2, 94.4, "#d9dbde", 0.25], ["l", 80.2, 89.8, 78.4, 94.4, "#d9dbde", 0.25]],
+      el: [["ziec", 18.95, 14, "Secteur", "", "", 10], ["ziec", 66.85, 14, "Secteur 2", "", "", 10]] },
+    sd: { u: 10, bg: "#1c1e21", ink: "#e5e7eb", src: "CONSOLE/Digico/SD RACK AR.jpg", ar: 1.01, free: [3, 32, 3],
+      d: [["r", 0, 0, 100, 1.2, "#0e0f10"], ["r", 0, 99.5, 100, 0.5, "#0e0f10"],
+        ...[[1, 31.2], [67.3, 31.7]].flatMap(([x0, w]) => { const o = x0 - 1; return [["r", x0, 1.5, w, 28.1, "#141517", 0.8, "#3a3d40", 0.3],
+          ["r", o + 6.9, 2, 21.1, 3.6, "none", 0, "#d9dbde", 0.3], ["t", o + 7.3, 3.1, "WARNING:", 3.61, "", 1, "start"], ["t", o + 7.3, 4.9, "CAUTION:", 3.61, "", 1, "start"],
+          ["t", o + 12.2, 2.9, "TO REDUCE THE RISK OF FIRE OR ELECTRICAL SHOCK, DO", 1.8, "", 0, "start"], ["t", o + 12.2, 3.7, "NOT EXPOSE THE EQUIPMENT TO RAIN OR MOISTURE.", 1.8, "", 0, "start"], ["t", o + 12.2, 4.6, "RISK OF ELECTRIC SHOCK. DO NOT OPEN. NO USER SERVICEABLE", 1.8, "", 0, "start"], ["t", o + 12.2, 5.4, "PART INSIDE. REFER TO QUALIFIED SERVICE PERSONNEL.", 1.8, "", 0, "start"],
+          ["t", o + 12.5, 6.9, "DO NOT RESTRICT AIRFLOW", 4.18, "", 0], ["r", o + 6.7, 7.8, 14, 16, "#0b0c0d", 0.4], ...Array.from({ length: 14 }, (_, i) => ["l", o + 7.2 + i, 8.2, o + 7.2 + i, 23.4, "#4a4e53", 0.3]), ...Array.from({ length: 15 }, (_, i) => ["l", o + 7, 8.6 + i * 1.05, o + 20.4, 8.6 + i * 1.05, "#4a4e53", 0.3]),
+          ["r", o + 11, 15.5, 2.5, 4, "#d6c23a", 0.2], ["r", o + 21.3, 7.8, 5.1, 4.3, "#0b0c0d", 0.4, "#6b7075", 0.3], ["r", o + 22.6, 8.3, 2.4, 3.3, "#26282b", 0.3], ["t", o + 23.8, 9.5, "I", 2.66, "", 0], ["t", o + 23.8, 11.1, "O", 2.66, "", 0],
+          ["r", o + 21.9, 14.4, 4.3, 5.5, "#0b0c0d", 0.4, "#55595e", 0.3], ["r", o + 27, 11.2, 5, 9, "none", 0, "#d9dbde", 0.3], ["t", o + 29.5, 12.2, "WARNING", 2.47, "", 1], ["t", o + 29.5, 13.2, "THIS EQUIPMENT", 1.71, "", 0], ["t", o + 29.5, 14, "MUST BE EARTHED", 1.71, "", 0],
+          ["t", o + 29.5, 16.2, "MAINS INPUT", 2.28, "", 1], ...["85-264VAC", "47-440 Hz", "4A MAX", "47-440 Hz"].map((l, i) => ["t", o + 29.5, 17.1 + i * 0.85, l, 1.71, "", 0]),
+          ["p", [o + 4, 21.5, o + 30, 21.5, o + 30, 23.8, o + 27, 23.2, o + 7, 23.2, o + 4, 23.8], "#08090a", "#3a3d40", 0.3],
+          ["t", o + 15.4, 26.6, "DiGiCo™", 6.46, "", 1], ["t", o + 15.4, 28.4, "SD-Rack PSU™", 6.46, "", 1], ["t", o + 30.6, 27.4, "CE", 5.32, "", 0], ["r", o + 26.7, 25.4, 0.8, 1.8, "none", 0, "#d9dbde", 0.25], ["l", o + 26.5, 25.2, o + 27.7, 27.6, "#d9dbde", 0.25], ["l", o + 27.7, 25.2, o + 26.5, 27.6, "#d9dbde", 0.25]]; }),
+        ["r", 32.7, 1.5, 34.1, 28.1, "#1a1c1f", 0.8, "#3a3d40", 0.3], ["t", 34.3, 6.2, "PRESS", 2.66, "", 0], ["t", 34.3, 7.4, "HOLD", 2.66, "", 0], ["t", 44.2, 5.6, "SYSTEM", 2.66, "", 0], ["t", 44.2, 6.9, "SETTINGS", 2.66, "", 0],
+        ["p", [37, 4.9, 38, 4.4, 38, 5.4], "#e5e7eb"], ["p", [41, 4.9, 40, 4.4, 40, 5.4], "#e5e7eb"], ["r", 35.8, 9.2, 4.4, 5.2, "#b9c4ec", 0.4, "#6b7075", 0.4], ["t", 38, 10.9, "Hs 192", 2.66, "#3b4a86", 0],
+        ...[[37.2, 7.2], [39.4, 7.2], [43.3, 9.2], [43.3, 12.2]].map(([x, y]) => ["c", x, y, 2.3, "#d9dbde", "#55595e", 0.4]), ["p", [45.8, 9.8, 46.6, 9.8, 46.2, 8.9], "#e5e7eb"], ["p", [45.8, 11.7, 46.6, 11.7, 46.2, 12.6], "#e5e7eb"],
+        ["p", [47.1, 2.7, 62.5, 2.7, 62.5, 15, 47.1, 15], "none", "#d9dbde", 0.4], ["t", 53, 4, "DiGiCo OpTiC", 4.94, "", 1], ["r", 49.2, 4.6, 4.8, 1, "none", 0, "#d9dbde", 0.2], ["t", 51.6, 5.3, "Class 1 Laser Product", 1.52, "", 0], ["t", 51.6, 6.7, "Complies with 21 CFR", 1.52, "", 0], ["t", 51.6, 7.5, "1040.10 and 1040.11", 1.52, "", 0], ["t", 58.5, 4.6, "OPTOCORE", 3.04, "", 0],
+        ["t", 48.6, 9.6, "A", 5.7, "", 0], ["t", 57.4, 7.2, "B", 5.7, "", 0], ["c", 50.5, 11.7, 9.5, "#0b0c0d", "#3a3d40", 0.6], ["c", 50.5, 11.7, 4.2, "#1f2123", "#55595e", 0.4], ["c", 55.3, 9.6, 9.5, "#0b0c0d", "#3a3d40", 0.6], ["c", 55.3, 9.6, 4.2, "#1f2123", "#55595e", 0.4],
+        ["t", 37.8, 15.6, "MADI MAIN", 2.66, "", 0], ["t", 42.9, 15.6, "MADI AUX.", 2.66, "", 0], ["t", 61.5, 15.6, "WORD CLOCK", 2.66, "", 0], ["t", 48.9, 18.6, "MADI SPLIT", 2.47, "", 0], ["t", 48.9, 19.6, "MAIN", 2.47, "", 0], ["t", 53.7, 18.6, "MADI SPLIT", 2.47, "", 0], ["t", 53.7, 19.6, "AUX.", 2.47, "", 0], ["t", 57.5, 19.3, "USB", 2.66, "", 0],
+        ...[[36.4, 18, "OUT"], [36.4, 21.6, "IN"], [41, 18, "OUT"], [41, 21.6, "IN"], [63.4, 18, "OUT"], [63.4, 21.6, "IN"]].map(([x, y, l]) => ["t", x, y + 0.3, l, 1.9, "", 0]),
+        ["r", 37.2, 23.5, 2.6, 1.5, "none", 0, "#d9dbde", 0.25], ["t", 38.5, 24.6, "1-28", 2.09, "", 0], ["r", 41.7, 23.5, 2.6, 1.5, "none", 0, "#d9dbde", 0.25], ["t", 43, 24.6, "29-56", 2.09, "", 0], ["r", 47.7, 23.5, 2.6, 1.5, "none", 0, "#d9dbde", 0.25], ["t", 49, 24.6, "1-28", 2.09, "", 0], ["r", 52.4, 23.5, 2.6, 1.5, "none", 0, "#d9dbde", 0.25], ["t", 53.7, 24.6, "29-56", 2.09, "", 0],
+        ["t", 34.3, 24, "96Khz", 2.09, "", 0], ["l", 33.3, 24.3, 37.2, 24.3, "#d9dbde", 0.3], ["l", 39.8, 24.3, 41.7, 24.3, "#d9dbde", 0.3], ["l", 44.3, 24.3, 47.7, 24.3, "#d9dbde", 0.3], ["l", 50.3, 24.3, 52.4, 24.3, "#d9dbde", 0.3],
+        ["c", 46.4, 23.2, 0.9, "#ef4444"], ["c", 51.2, 23.2, 0.9, "#ef4444"], ["r", 56.6, 22.3, 1.8, 1.9, "#d9dbde", 0.3], ["r", 57, 22.8, 1, 1, "#3a3d40"],
+        ["t", 49, 26.6, "DiGiCo™", 6.46, "", 1], ["t", 49, 28.4, "SD-Rack Madi POD™", 6.46, "", 1], ["t", 64.6, 27.4, "CE", 5.32, "", 0], ["r", 61.3, 25.4, 0.8, 1.8, "none", 0, "#d9dbde", 0.25], ["l", 61.1, 25.2, 62.3, 27.6, "#d9dbde", 0.25], ["l", 62.3, 25.2, 61.1, 27.6, "#d9dbde", 0.25]],
+      el: [["sw", 88.6, 10, "", ""], ["ziec", 24.05, 17.1, "?Secteur 2", "", "", 10], ["ziec", 88.5, 17.1, "Secteur", "", "", 10], ["zfib", 50.5, 11.7, "Optocore A|Optocore (loop)|Optocore", "", "", 6], ["zfib", 55.3, 9.6, "Optocore B", "", "", 6],
+        ["bnc", 38.5, 18, "MADI main", "", "", 6.2], ["bnc", 38.5, 21.6, "", "", "", 6.2], ["bnc", 43, 18, "MADI aux", "", "", 6.2], ["bnc", 43, 21.6, "", "", "", 6.2], ["bnc", 49, 23.1, "MADI split main", "", "", 6.2], ["bnc", 53.7, 23.1, "MADI split aux", "", "", 6.2], ["usb", 57.5, 23.3, "", ""], ["bnc", 61.5, 18, "Word clock out", "", "", 6.2], ["bnc", 61.5, 21.6, "Word clock", "", "", 6.2]],
       // Cartes vues de dos : entrées (XLR femelles) puis sorties (XLR mâles), 8 voies de haut en bas, emplacements vides obturés
       dyn: (ref) => {
-        const nIn = ref && !ref.flat && !ref.ports ? Math.min(14, Number(ref.n) || 0) : 7, nOut = ref && !ref.flat && !ref.ports ? Math.min(14 - nIn, Number(ref.out) || 0) : 7, r = [], el = [], t = [];
+        const nIn = ref && !ref.flat && !ref.ports ? Math.min(14, Number(ref.n) || 0) : 7, nOut = ref && !ref.flat && !ref.ports ? Math.min(14 - nIn, Number(ref.out) || 0) : 7, d = [], el = [];
         for (let k = 0; k < 14; k++) {
-          const x = 4.5 + k * 7, out = k >= nIn && k < nIn + nOut, blank = k >= nIn + nOut;
-          r.push([x - 3.4, 29.5, 6.8, 69, blank ? "#2f3337" : "#141517", 0.8, "#3a3d40"]);
+          const x = 4.55 + k * 7.07, out = k >= nIn && k < nIn + nOut, blank = k >= nIn + nOut, nm = out ? "SD DAC O/P" : "SD ADC I/P";
+          d.push(["r", x - 3.45, 30.3, 6.9, 69.2, blank ? "#2f3337" : "#141517", 0.4, "#3a3d40", 0.3], ["c", x, 31.6, 4.2, "#c9ccd0", "#6b7075", 0.4], ["l", x - 1.5, 31.6, x + 1.5, 31.6, "#55595e", 0.8], ["c", x, 95.1, 4.2, "#c9ccd0", "#6b7075", 0.4], ["l", x - 1.5, 95.1, x + 1.5, 95.1, "#55595e", 0.8]);
           if (blank) continue;
-          t.push([x, 33, `SD ${out ? "DAC O/P" : "ADC I/P"}`, 1.7, 1], [x, 96, out ? `OUT ${k - nIn + 1}` : `IN ${k + 1}`, 2.4, 1, "middle", out ? "#fdba74" : "#93c5fd"]);
-          for (let j = 0; j < 8; j++) el.push([out ? "xlrm" : "xlr", x, +(37.5 + j * 6.8).toFixed(1), "", k ? "" : String(j + 1), "l"]);
+          d.push(["t", x, 33.9, nm, 3.23, "", 0], ["t", x, 34.9, "MODULE", 3.23, "", 0], ["t", x - 0.6, 92.3, nm, 3.23, "", 0], ["t", x - 0.6, 93.3, "MODULE", 3.23, "", 0], ["t", x + 2.9, 94.6, "DiGiCo", 2.66, "", 1, "middle", -90],
+            ["t", x, 97.8, out ? `OUT ${k - nIn + 1}` : `IN ${k + 1}`, 4.18, out ? "#fdba74" : "#93c5fd", 1]);
+          for (let j = 0; j < 8; j++) {
+            const y = 38 + j * 6.92;
+            d.push(["t", x - 2.9, y - 1.1, String(j + 1), 3.61, "", 0], ["l", x - 3.2, y + 3.3, x + 3.2, y + 3.3, "#55595e", 0.3]);
+            if (!out) d.push(["r", x - 0.5, y - 2.9, 1.8, 0.6, "#8a8f95", 0.3], ["t", x - 2.7, y + 2.6, "48", 1.9, "", 0], ["c", x - 2.1, y + 2.2, 0.45, "#facc15"], ["t", x - 0.5, y + 3, "SIGNAL", 1.71, "", 0]);
+            el.push([out ? "xlrm" : "xlr", x + 0.4, +y.toFixed(2), "", "", "", 10]);
+          }
+          if (out) d.push(["t", x - 2.6, 90.3, "GT", 1.9, "", 0], ["c", x - 1.6, 90, 0.45, "#ef4444"], ["c", x - 1.4, 90.9, 0.45, "#a3e635"], ["t", x + 0.6, 91.1, "SPLIT", 1.9, "", 0]);
+          else d.push(["t", x + 0.3, 90.4, "SIGNAL", 1.9, "", 0]);
         }
-        return { r, el, t };
+        return { d, el };
       } },
-    ta1vp: { bg: "#d7dadc", ink: "#1f2328", e: [1.2, "#9aa0a6"], src: "DIVERS/AUTO-TUNE/AUTOTUNE TASCAM Back.png", free: [86, 98, 30], front: /micro/i,
-      r: [[4.8, 12, 14.8, 76, "none", 1, "#4b5563"], [23.6, 10, 11.6, 9, "#4b5563", 0.5], [35.8, 10, 5, 9, "#4b5563", 0.5], [42, 10, 11.6, 9, "#4b5563", 0.5], [56, 10, 5, 9, "#4b5563", 0.5], [61.6, 10, 5, 9, "#4b5563", 0.5], [74.2, 34, 2, 26, "#c4c8cc", 1]],
-      t: [[6, 32, "TASCAM", 3.6, 1, "start"], [13, 32, "TA-1VP", 2.6, 0, "start"], [29.4, 16.4, "LINE OUT", 2, 1, "middle", "#ffffff"], [38.3, 16.4, "LINE IN", 2, 1, "middle", "#ffffff"], [47.8, 16.4, "MIDI", 2, 1, "middle", "#ffffff"], [58.5, 16.4, "DIGITAL", 2, 1, "middle", "#ffffff"], [64.1, 16.4, "FOOT SW", 1.8, 1, "middle", "#ffffff"], [84.6, 30, "DC IN 12V", 2, 1]],
-      el: [["jack", 26.6, 66, "Sortie L", "MAIN", "t"], ["jack", 32, 66, "Sortie R", "DOUBLE", "t"], ["jack", 38, 66, "Entrée ligne", "", ""], ["din", 45, 60, "MIDI out", "OUT", "t"], ["din", 51, 60, "MIDI in", "IN", "t"], ["rca", 58.5, 66, "AES / S/PDIF", "OUT", "t"], ["jack", 64, 66, "Pédale", "", ""], ["dc", 84.6, 74, "Secteur", ""]] }
+    ta1vp: { bg: "#c5ccd1", ink: "#2a2d31", e: [0.3, "#9aa0a6"], src: "DIVERS/AUTO-TUNE/AUTOTUNE TASCAM Back.png", ar: 11.61, free: [86, 98, 30], front: /micro/i,
+      d: [["r", 0, 0, 100, 4.4, "#55595e"], ["r", 0, 98, 100, 2, "#8a9096"],
+        ["r", 4.75, 11.6, 15.15, 82.4, "none", 1, "#3a3d40", 0.4], ["r", 5.5, 18, 5.9, 13, "#1f2226"], ["t", 8.45, 27.5, "TASCAM", 3.4, "#e5e7eb", 1], ["r", 11.5, 18, 7.6, 13, "none", 0, "#2a2d31", 0.35], ["t", 15.3, 27, "MODEL NO.  TA-1VP", 2.2, "", 0],
+        ["t", 5.5, 41, "TEAC CORPORATION", 1.9, "", 1, "start"], ["t", 5.5, 53, "12V ⎓", 1.8, "", 0, "start"], ["l", 5.5, 58, 19.1, 58, "#2a2d31", 0.5], ["t", 5.5, 67, "SERIAL NO.", 1.2, "", 0, "start"], ["t", 19.1, 90, "MADE IN CHINA", 1.7, "", 0, "end"],
+        ...[23.3, 34.9, 40.7, 54.9, 60.6, 67.4].map((x) => ["l", x, 13, x, 95, "#55595e", 0.5]),
+        ...[[27, 4.2, "LINE OUT"], [35.8, 4, "LINE IN"], [46, 3.4, "MIDI"], [55.8, 3.95, "DIGITAL"], [61.5, 5.1, "FOOT SWITCH"]].flatMap(([x, w, l]) => [["r", x, 14.5, w, 7.5, "#2e3236"], ["t", x + w / 2, 19.6, l, 2, "#e5e7eb", 1]]),
+        ["t", 26.25, 33, "MAIN", 2, "", 0], ["t", 32.1, 33, "DOUBLE TRACK", 2, "", 0], ["t", 42.9, 33, "OUT", 2, "", 0], ["t", 49.1, 33, "IN", 2, "", 0], ["t", 57.7, 33, "OUT", 2, "", 0],
+        ...[[44.8, 22], [50.8, 22.5], [59.5, 46], [87.8, 71]].map(([x, y]) => ["c", x, y, 2, "#2a2d31", "#55595e", 0.3]),
+        ["c", 69.4, 27, 3, "none", "#2a2d31", 0.6], ["t", 69.4, 29.5, "10", 2, "", 1], ["t", 71.8, 32, "EAC", 3.2, "", 1], ["p", [68.6, 56, 70.2, 56, 69.4, 42, 68.6, 56], "none", "#2a2d31", 0.4], ["t", 71.8, 47, "UK", 2.4, "", 1], ["t", 71.8, 56, "CA", 2.4, "", 1],
+        ["r", 69, 64, 0.8, 13, "none", 0, "#2a2d31", 0.35], ["l", 68.8, 62, 70, 80, "#2a2d31", 0.35], ["l", 70, 62, 68.8, 80, "#2a2d31", 0.35], ["r", 68.8, 83, 1.2, 3, "#2a2d31"], ["t", 71.8, 86, "CE", 3.8, "", 0],
+        ["r", 74.2, 24, 1.6, 54, "#e6e9eb", 0.8, "#9aa0a6", 0.3], ["r", 74.4, 28, 1.2, 46, "#f4f5f6", 0.6],
+        ["t", 84.7, 31, "DC IN 12V", 2, "", 0], ["c", 83.7, 39, 0.9, "none", "#2a2d31", 0.3], ["c", 84.7, 39, 0.6, "#2a2d31"], ["c", 85.7, 39, 0.9, "none", "#2a2d31", 0.3], ["l", 84, 39, 85.4, 39, "#2a2d31", 0.3],
+        ["r", 83.65, 51, 2.25, 33, "#141618", 0.4, "#3a3d40", 0.3]],
+      el: [["jack", 26.25, 65, "Sortie L", "", "", 9], ["jack", 32.1, 65, "Sortie R", "", "", 9], ["jack", 37.9, 65, "Entrée ligne", "", "", 9], ["din", 44.8, 55, "MIDI out", "", "", 8.7], ["din", 50.9, 55, "MIDI in", "", "", 8.7],
+        ["rca", 57.75, 64, "AES / S/PDIF", "", "", 6.5], ["jack", 64, 65, "Pédale", "", "", 9], ["dc", 84.8, 67, "Secteur", "", "", 4.5]] }
   };
   // Face arrière d'un appareil : celle de sa photo de dos si on l'a (le SPL2208 partage la façade du SPL2216 mais pas son dos)
   const rrRearDef = (face, title) => (face === "spl2216" && /2208/.test(title || "") ? RR_REAR.spl2208 : RR_REAR[face]) || null;
@@ -9929,21 +10319,42 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     else { for (let yy = 0.6; yy + 1.2 <= h; yy += 2.6) s += `<rect x="${x.toFixed(1)}" y="${(y + yy).toFixed(1)}" width="${w.toFixed(1)}" height="1.2" rx="0.6" fill="${c}"/>`; }
     return s;
   }
+  // Texte imprimé (sérigraphie), éventuellement tourné (rot en degrés)
+  const rrText = (x, y, txt, sz, b, anc, col, rot) => `<text x="${x.toFixed(2)}" y="${(y + (rot ? 0 : sz * 0.35)).toFixed(2)}" text-anchor="${anc || "middle"}" font-size="${sz.toFixed(2)}"${b ? ' font-weight="700"' : ""} fill="${col}" font-family="Arial, Helvetica, sans-serif"${rot ? ` dominant-baseline="central" transform="rotate(${rot} ${x.toFixed(2)} ${y.toFixed(2)})"` : ""}>${esc(txt)}</text>`;
+  // Dessin libre d'une face arrière (coordonnées en % de la photo, épaisseurs et rayons en mm) :
+  // ["r", x, y, l, h, fond, arrondi, contour, ép.] · ["l", x1, y1, x2, y2, couleur, ép.] · ["c", x, y, rayon, fond, contour, ép.] · ["p", [x, y, x, y…], fond, contour, ép.] · ["t", x, y, texte, taille, couleur, gras, ancre, rot] · ["g", x, y, l, h, "dots" | "fente" | "fh", couleur]
+  function rrOps(ops, X, Y, k, ink) {
+    let s = "";
+    const f = (v) => (+v).toFixed(2), st = (c, w) => (c ? ` stroke="${c}" stroke-width="${f((w || 0.5) * k)}"` : "");
+    (ops || []).forEach((o) => {
+      const [op] = o;
+      if (op === "r") s += `<rect x="${f(X(o[1]))}" y="${f(Y(o[2]))}" width="${f(Math.max(0.2, X(o[1] + o[3]) - X(o[1])))}" height="${f(Math.max(0.2, Y(o[2] + o[4]) - Y(o[2])))}"${o[6] ? ` rx="${f(o[6] * k)}"` : ""} fill="${o[5] || "none"}"${st(o[7], o[8])}/>`;
+      else if (op === "l") s += `<line x1="${f(X(o[1]))}" y1="${f(Y(o[2]))}" x2="${f(X(o[3]))}" y2="${f(Y(o[4]))}" stroke="${o[5] || ink}" stroke-width="${f((o[6] || 0.4) * k)}"/>`;
+      else if (op === "c") s += `<circle cx="${f(X(o[1]))}" cy="${f(Y(o[2]))}" r="${f(o[3] * k)}" fill="${o[4] || "none"}"${st(o[5], o[6])}/>`;
+      else if (op === "p") { const pts = []; for (let i = 0; i < o[1].length; i += 2) pts.push(`${f(X(o[1][i]))},${f(Y(o[1][i + 1]))}`); s += `<${o[2] && o[2] !== "none" ? "polygon" : "polyline"} points="${pts.join(" ")}" fill="${o[2] || "none"}"${st(o[3] || (o[2] && o[2] !== "none" ? "" : ink), o[4])}/>`; }
+      else if (op === "t") s += rrText(X(o[1]), Y(o[2]), o[3], o[4] * k, o[6], o[7], o[5] || ink, o[8]);
+      else if (op === "g") s += rrGrid(X(o[1]), Y(o[2]), X(o[1] + o[3]) - X(o[1]), Y(o[2] + o[4]) - Y(o[2]), o[5], o[6] || "#3a3e43");
+    });
+    return s;
+  }
   // Dessin d'une face arrière d'après sa photo ; place chaque port des liaisons sur son vrai connecteur, les autres connecteurs nommés restent câblables
   function rrRearArt(def, conns, w, h, name, ref) {
     const F = `font-family="Arial, Helvetica, sans-serif"`, dyn = def.dyn ? def.dyn(ref) : {}, dw = Math.min(w, def.w || 483), dh = Math.min(h, (def.u || 1) * RP_UH), ox = (w - dw) / 2, oy = (h - dh) / 2, k = dw / (def.w || 483);
     const X = (v) => ox + (v / 100) * dw, Y = (v) => oy + (v / 100) * dh, W = (v) => (v / 100) * dw, H = (v) => (v / 100) * dh, ink = def.ink || "#e5e7eb", f = (v) => (+v).toFixed(1);
+    // ar : proportions de la photo (largeur / hauteur) ; la photo est plus haute qu'1 U, les tailles (mm) suivent la même réduction que les positions
+    const kz = def.ar ? k * Math.min(1, (dh * def.ar) / dw) : k;
     let s = `<rect x="${f(ox)}" y="${f(oy + 0.5)}" width="${f(dw)}" height="${f(dh - 1)}" rx="1.5" fill="${def.bg}" stroke="#0b0c0d" stroke-width="1"/>`, lab = "";
     if (def.e) s += `<rect x="${f(ox)}" y="${f(oy + 0.5)}" width="${f(W(def.e[0]))}" height="${f(dh - 1)}" rx="1.5" fill="${def.e[1]}"/><rect x="${f(ox + dw - W(def.e[0]))}" y="${f(oy + 0.5)}" width="${f(W(def.e[0]))}" height="${f(dh - 1)}" rx="1.5" fill="${def.e[1]}"/>`;
     [...(def.r || []), ...(dyn.r || [])].forEach(([x, y, ww, hh, c, rx, st]) => { s += `<rect x="${f(X(x))}" y="${f(Y(y))}" width="${f(Math.max(0.5, W(ww)))}" height="${f(Math.max(0.5, H(hh)))}"${rx ? ` rx="${f(rx * k)}"` : ""} fill="${c}"${st ? ` stroke="${st}" stroke-width="${f(0.7 * k)}"` : ""}/>`; });
     (def.g || []).forEach(([x, y, ww, hh, kind]) => { s += `<rect x="${f(X(x))}" y="${f(Y(y))}" width="${f(W(ww))}" height="${f(H(hh))}" rx="1" fill="#0b0c0d"/>` + rrGrid(X(x) + 0.6, Y(y) + 0.6, W(ww) - 1.2, H(hh) - 1.2, kind, "#3a3e43"); });
-    [...(def.t || []), ...(dyn.t || [])].forEach(([x, y, txt, sz, b, anc, col]) => { s += `<text x="${f(X(x))}" y="${f(Y(y) + sz * k * 0.35)}" text-anchor="${anc || "middle"}" font-size="${f(sz * k)}"${b ? ' font-weight="700"' : ""} fill="${col || ink}" ${F}>${esc(txt)}</text>`; });
+    [...(def.t || []), ...(dyn.t || [])].forEach(([x, y, txt, sz, b, anc, col, rot]) => { s += rrText(X(x), Y(y), txt, sz * kz, b, anc, col || ink, rot); });
+    s += rrOps([...(def.d || []), ...(dyn.d || [])], X, Y, kz, ink);
     const pool = conns.slice(), pos = [], used = new Set();
     const take = (names) => { const got = []; names.forEach((nm) => { for (let i = 0; i < pool.length; i++) if (portKey(pool[i].p) === portKey(nm)) { got.push(pool[i]); pool.splice(i, 1); i--; } }); return got; };
-    [...(def.el || []), ...(dyn.el || [])].forEach(([t, x, y, names, rep, lp]) => {
+    [...(def.el || []), ...(dyn.el || [])].forEach(([t, x, y, names, rep, lp, R]) => {
       const opt = /^\?/.test(names || ""), nm = String(names || "").replace(/^\?/, "").split("|").map((q) => q.trim()).filter(Boolean), got = nm.length ? take(nm) : [];
       if (opt && !got.length) { if (t === "blank") s += rrJack("blank", X(x), Y(y), k); return; }
-      const cx = X(x), cy = Y(y), art = rrJack(t === "blank" ? "lc" : t, cx, cy, k), r = (RR_J[t === "blank" ? "lc" : t] || 5) * k;
+      const tt = t === "blank" ? "lc" : t, kk = R ? (kz * R) / (RR_J[tt] || 5) : kz, cx = X(x), cy = Y(y), art = rrJack(tt, cx, cy, kk), r = (RR_J[tt] || 5) * kk;
       if (t === "blank") s += rrJack("blank", cx, cy, k);
       s += art;
       // Un connecteur nommé sans liaison reste câblable : on le crée sous son nom
@@ -9954,6 +10365,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
         lab += `<text x="${f(lx)}" y="${f(ly)}" text-anchor="${anc}" font-size="${f(sz)}" font-weight="700" fill="${ink}" stroke="${def.bg}" stroke-width="${f(sz * 0.32)}" paint-order="stroke" ${F}>${esc(rep)}</text>`;
       }
     });
+    s += rrOps(def.d2, X, Y, kz, ink);
     // Ports sans place sur la photo (ajoutés dans les liaisons, ou en façade) : rangés dans un bandeau, sur la zone libre de l'appareil
     if (pool.length) {
       const [x0, x1, yy] = def.free || [2, 14, 50], front = def.front && pool.every((c) => def.front.test(c.p)), n = pool.length, step = Math.max(9 * k, Math.min(20 * k, (W(x1 - x0) - 4) / n)), bh = Math.min(dh - 2, 18 * k), cy = Math.max(oy + bh / 2 + 1, Math.min(oy + dh - bh / 2 - 1, Y(yy))), bw = step * n + 4, bx = Math.max(ox + 1, Math.min(ox + dw - bw - 1, X((x0 + x1) / 2) - bw / 2));
@@ -10001,7 +10413,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   }
   // Câbles d'une vue de dos (Plans de rack, Câblage HF) : même tracé que le synoptique. cabs : { l, A, B, pr, num, dim, nameA, nameB } ;
   // un câble dont un seul bout est dessiné finit sur un renvoi étiqueté. Renvoie les câbles, les ponts des sauts et la couleur de chaque connecteur pris.
-  function rrCableLayer(list, cabs, sel, forExport) {
+  function rrCableLayer(list, cabs, sel, forExport, view) {
     const reqs = [], renv = [], on = new Map();
     const port = (o, other) => { const vy = other && other.y < o.y - 2 ? -1 : 1; return { x: o.x, y: o.y + vy * o.r, vx: 0, vy }; };
     cabs.forEach((k) => {
@@ -10009,7 +10421,11 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       else if (k.A || k.B) renv.push({ o: k.A || k.B, other: k.A ? `${k.nameB}${k.l.b.p ? " · " + k.l.b.p : ""}` : `${k.nameA}${k.l.a.p ? " · " + k.l.a.p : ""}`, out: k.A ? k.l.dir !== "ba" : k.l.dir === "ba" || !k.l.dir, k, dim: k.dim });
     });
     const obst = list.map((o) => ({ x: o.x - o.r, y: o.y - o.r, w: o.r * 2, h: o.r * 2 }));
-    const polys = reqs.length ? synRouteAll(obst, reqs, { m: 3, stub: 4, gap: 10, fan: [-6, 0, 6], hard: 1, soft: 3 }) : [], hops = synHops(polys);
+    // Tracé fait à la main (poignées) : gardé tant que les deux connecteurs n'ont pas bougé l'un par rapport à l'autre, sinon on revient au tracé auto
+    const man = reqs.map((r) => rrManual(r.k.l, view, r.a, r.b)), auto = reqs.filter((_, i) => !man[i]);
+    const ap = auto.length ? synRouteAll(obst, auto, { m: 3, stub: 4, gap: 10, fan: [-6, 0, 6], hard: 1, soft: 3, sp: 6 }) : [];
+    let ai = 0; const polys = reqs.map((_, i) => man[i] || ap[ai++]), hops = synHops(polys);
+    let hand = "";
     let lines = "", over = "";
     reqs.forEach((r, i) => {
       const { k } = r, P = PROTOS[k.pr] || PROTOS.Autre, c = k.col || rrCol(k.pr), hot = sel === k.l.id, w = P.w + (hot ? 2 : 0), pts = polys[i], hp = hops[i], dir = k.l.dir || "";
@@ -10019,12 +10435,65 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       const op = r.dim ? ' opacity="0.25"' : "", tip = [k.num, `${k.A.title} · ${k.A.c.p} → ${k.B.title} · ${k.B.c.p}`, k.pr === "Autre" ? "" : k.pr, k.l.cable].filter(Boolean).join(" · ");
       lines += `<g class="ln${hot ? " hot" : ""}" data-lk="${k.l.id}"${op}>${forExport ? "" : `<path d="${d}" stroke="transparent" stroke-width="14" fill="none"/>`}<title>${esc(tip)}</title><path d="${d}" stroke="#050607" stroke-width="${w + 3}" fill="none" stroke-linejoin="miter" opacity="0.9"/><path d="${d}" stroke="${c}" stroke-width="${w}"${P.d ? ` stroke-dasharray="${P.d}"` : ""} fill="none" stroke-linejoin="miter"/>${flow}${forExport ? "" : synNumTag(r.a, k.num, k.col || P.c) + synNumTag(r.b, k.num, k.col || P.c)}</g>`;
       pts.forEach((p, j) => (hp[j] || []).forEach((v) => { const H = synHopArc(p, pts[j + 1], v), a = `M${H.a[0].toFixed(1)} ${H.a[1].toFixed(1)} ${H.arc}`; over += `<g${op}><path d="${a}" stroke="#050607" stroke-width="${w + 3}" fill="none"/><path d="${a}" stroke="${c}" stroke-width="${w}" fill="none"/></g>`; }));
+      if (hot && !forExport && view) hand = rrHandles(k.l, pts, view, !!man[i]);
     });
     renv.forEach((r) => {
       const c = r.k.col || rrCol(r.k.pr), p = { x: r.o.x, y: r.o.y + r.o.r, vx: 0, vy: 1 }; on.set(r.o.key, c);
       lines += `<g class="ln${sel === r.k.l.id ? " hot" : ""}" data-lk="${r.k.l.id}"${r.dim ? ' opacity="0.25"' : ""}><title>${esc(`${r.k.num} · ${r.o.title} · ${r.o.c.p} → ${r.other}${r.k.l.cable ? " · " + r.k.l.cable : ""}`)}</title>${synRenvoi(p, "→ " + r.other, c, (PROTOS[r.k.pr] || PROTOS.Autre).w, r.out).replace('fill="#fff"', 'fill="#111827"')}</g>`;
     });
-    return { lines, over, on };
+    return { lines, over, on, hand };
+  }
+  // Tracé à la main d'un câble (comme dans OmniGraffle) : l.route[view] = { a, b, p } ; a et b : connecteurs au moment du réglage, p : coudes.
+  function rrManual(l, view, a, b) {
+    const R = view && l.route && l.route[view]; if (!R || !Array.isArray(R.p) || !R.a || !R.b) return null;
+    const dax = a.x - R.a[0], day = a.y - R.a[1];
+    if (Math.abs(b.x - R.b[0] - dax) > 1 || Math.abs(b.y - R.b[1] - day) > 1) return null;
+    return [[a.x, a.y], ...R.p.map(([x, y]) => [x + dax, y + day]), [b.x, b.y]];
+  }
+  // Poignées du câble choisi : une par tronçon déplaçable (ceux qui ne touchent pas un connecteur), et une pastille pour revenir au tracé auto
+  function rrHandles(l, pts, view, isMan) {
+    let s = `<g class="rhds" data-lk="${l.id}" data-v="${view}" data-pts="${pts.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ")}">`;
+    for (let i = 1; i + 2 < pts.length; i++) {
+      const [x1, y1] = pts[i], [x2, y2] = pts[i + 1], h = Math.abs(y1 - y2) < 0.01; if (Math.abs(x1 - x2) + Math.abs(y1 - y2) < 8) continue;
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      s += `<g class="rhd" data-i="${i}" data-o="${h ? "h" : "v"}"><title>Glisser pour déplacer ce tronçon</title><rect x="${(mx - (h ? 11 : 6)).toFixed(1)}" y="${(my - (h ? 6 : 11)).toFixed(1)}" width="${h ? 22 : 12}" height="${h ? 12 : 22}" rx="4" fill="#f59e0b" stroke="#111827" stroke-width="1.5"/><path d="${h ? `M${mx - 4} ${my - 2}h8M${mx - 4} ${my + 2}h8` : `M${mx - 2} ${my - 4}v8M${mx + 2} ${my - 4}v8`}" stroke="#111827" stroke-width="1.2"/></g>`;
+    }
+    if (isMan) { const [x, y] = pts[Math.floor(pts.length / 2)]; s += `<g class="rhauto"><title>Revenir au tracé automatique</title><rect x="${(x + 14).toFixed(1)}" y="${(y - 11).toFixed(1)}" width="62" height="22" rx="11" fill="#111827"/><text x="${(x + 45).toFixed(1)}" y="${(y + 4.5).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Arial, Helvetica, sans-serif">↺ Auto</text></g>`; }
+    return s + "</g>";
+  }
+  // Glisser une poignée : le tronçon suit la souris (ou le doigt) perpendiculairement à lui-même, puis le tracé est enregistré sur la liaison
+  function rrDragBind(host, svgSel, rerender) {
+    let D = null;
+    const pt = (e) => { const svg = host.querySelector(svgSel), m = svg.getScreenCTM(); if (!m) return null; const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(m.inverse()); };
+    const toD = (P) => "M" + P.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L");
+    host.addEventListener("pointerdown", (e) => {
+      const hd = e.target.closest(svgSel + " g.rhd"), au = e.target.closest(svgSel + " g.rhauto");
+      if (au) { e.preventDefault(); e.stopPropagation(); const g = au.closest("g.rhds"), l = synState().links.find((q) => q.id === g.dataset.lk); if (l && l.route) { delete l.route[g.dataset.v]; if (!Object.keys(l.route).length) delete l.route; commit(true); } return; }
+      if (!hd) return;
+      e.preventDefault(); e.stopPropagation();
+      const g = hd.closest("g.rhds"), P = g.dataset.pts.split(" ").map((v) => v.split(",").map(Number)), p0 = pt(e); if (!p0) return;
+      const pre = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      pre.setAttribute("fill", "none"); pre.setAttribute("stroke", "#f59e0b"); pre.setAttribute("stroke-width", "4"); pre.setAttribute("stroke-dasharray", "8 5"); pre.setAttribute("d", toD(P)); pre.style.pointerEvents = "none";
+      g.parentNode.insertBefore(pre, g);
+      const ln = host.querySelector(`${svgSel} g.ln[data-lk="${g.dataset.lk}"]`); if (ln) ln.style.opacity = "0.25";
+      D = { g, P, P0: P.map((p) => p.slice()), i: +hd.dataset.i, h: hd.dataset.o === "h", p0, pre, id: g.dataset.lk, view: g.dataset.v, moved: false };
+      try { hd.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+    });
+    host.addEventListener("pointermove", (e) => {
+      if (!D) return; const p = pt(e); if (!p) return;
+      const ax = D.h ? 1 : 0, d = Math.round(((D.h ? p.y - D.p0.y : p.x - D.p0.x)) / 2) * 2;
+      if (Math.abs(d) >= 2) D.moved = true;
+      D.P[D.i][ax] = D.P0[D.i][ax] + d; D.P[D.i + 1][ax] = D.P0[D.i + 1][ax] + d; D.pre.setAttribute("d", toD(D.P));
+    });
+    const end = () => {
+      if (!D) return; const X = D; D = null;
+      if (!X.moved) { X.pre.remove(); const ln = host.querySelector(`${svgSel} g.ln[data-lk="${X.id}"]`); if (ln) ln.style.opacity = ""; return; }
+      const l = synState().links.find((q) => q.id === X.id); if (!l) { rerender(); return; }
+      const P = X.P, n = P.length;
+      l.route = { ...(l.route || {}), [X.view]: { a: P[0].slice(), b: P[n - 1].slice(), p: P.slice(1, n - 1).map((q) => [+q[0].toFixed(1), +q[1].toFixed(1)]) } };
+      commit(true);
+    };
+    host.addEventListener("pointerup", end); host.addEventListener("pointercancel", end);
   }
   function rrSvg(forExport) {
     const L = rrLayout(); if (!L.cases.length) return "";
@@ -10054,7 +10523,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       });
     });
     // 2. Câbles : tracé à angle droit qui contourne les connecteurs, sauts aux croisements, flèches de sens
-    const { lines, over, on: onC } = rrCableLayer(L.list, cab.map((k) => ({ ...k, dim: (sel && sel !== k.l.id) || (selId && ![k.l.a.n, k.l.b.n].includes(selId)) })), sel, forExport);
+    const { lines, over, on: onC, hand } = rrCableLayer(L.list, cab.map((k) => ({ ...k, dim: (sel && sel !== k.l.id) || (selId && ![k.l.a.n, k.l.b.n].includes(selId)) })), sel, forExport, "rr");
     onC.forEach((v, k) => on.set(k, v));
     const renv = cab.filter((k) => !(k.A && k.B));
     // 3. Connecteurs par-dessus (anneau de la couleur du câble, orange quand on vient de le toucher), puis les repères
@@ -10065,7 +10534,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     });
     L.devs.forEach((r) => { if (r.lab) labs += `<g pointer-events="none" transform="translate(${r.x.toFixed(1)} ${r.y.toFixed(1)})">${r.lab}</g>`; });
     const W = L.W + 20, H = L.H + (renv.length ? 30 : 0), size = forExport ? `width="${W}" height="${H}"` : `width="${Math.round(W * rpZoom)}" height="${Math.round(H * rpZoom)}"`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 0 ${W} ${H}" ${size}><defs>${synMarkers()}</defs><rect x="-10" y="0" width="${W}" height="${H}" fill="#fff"/>${s}${lines}<g class="hops" pointer-events="none">${over}</g>${cs}${labs}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 0 ${W} ${H}" ${size}><defs>${synMarkers()}</defs><rect x="-10" y="0" width="${W}" height="${H}" fill="#fff"/>${s}${lines}<g class="hops" pointer-events="none">${over}</g>${cs}${labs}${hand || ""}</svg>`;
   }
   // Tableau des câbles vus de dos : même numéro qu'au synoptique
   const RR_HEAD = ["N°", "De", "Connecteur", "Vers", "Connecteur", "Type", "Câble / notes"];
@@ -10095,8 +10564,9 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   }
   function rackRearBind() {
     $("#rpFace").addEventListener("click", (e) => { const b = e.target.closest("button[data-face]"); if (b) rrSetFace(b.dataset.face); });
+    rrDragBind($("#rpRear"), "#rrSvg", renderRackplan);
     $("#rpRear").addEventListener("click", (e) => {
-      if (!e.target.closest("#rrSvg")) return;
+      if (!e.target.closest("#rrSvg") || e.target.closest("g.rhds")) return;
       const c = e.target.closest("g.rrc"), cb = e.target.closest("g.ln[data-lk]"), dv = e.target.closest("g.rrdev");
       if (c) {
         const L = rrLayout(), o = L.conns.get(c.dataset.rr); if (!o) return;
@@ -10122,9 +10592,11 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       if (e.key === "Escape" && (rrSel || rrPend)) { rrSel = null; rrPend = null; renderRackplan(); }
     });
   }
+  // Menu du câble : revenir au tracé automatique quand il a été déplacé à la main
+  function rrAutoItem(id, view) { const l = synState().links.find((q) => q.id === id); return l && l.route && l.route[view] ? { t: "Tracé automatique", fn: () => { delete l.route[view]; if (!Object.keys(l.route).length) delete l.route; commit(true); } } : null; }
   function ctxRackRear(e, t) {
     const cb = t.closest("#rrSvg g.ln[data-lk]"), dv = t.closest("#rrSvg g.rrdev");
-    if (cb) { const id = cb.dataset.lk; rrSel = id; renderRackplan(); return ["Câble", [{ t: "Voir dans le synoptique", fn: () => { setView("syn"); tdFlashSel(`#synLinks tr[data-lk="${id}"]`); } }, "-", { t: "Retirer le câble", danger: true, fn: () => rrDel(id) }]]; }
+    if (cb) { const id = cb.dataset.lk; rrSel = id; renderRackplan(); return ["Câble", [{ t: "Voir dans le synoptique", fn: () => { setView("syn"); tdFlashSel(`#synLinks tr[data-lk="${id}"]`); } }, rrAutoItem(id, "rr"), "-", { t: "Retirer le câble", danger: true, fn: () => rrDel(id) }].filter(Boolean)]; }
     if (dv) { const f = rpFind(dv.dataset.rpi); if (!f) return null; rpSel = f.it.id; return [rpLabel(f.it), [{ t: "Voir en face avant", fn: () => rrSetFace("") }, f.it.kind === "hf" || (f.it.kind === "extra" && isHfExtra(rpExtra(f.it.ref))) ? { t: "Voir dans le câblage HF", fn: () => setView("hfcab") } : f.it.kind === "extra" || f.it.kind === "rack" ? { t: "Voir dans le synoptique", fn: () => { synSel = f.it.ref; setView("syn"); } } : null].filter(Boolean)]; }
     return null;
   }
@@ -10605,7 +11077,32 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       pts.forEach((p) => { const L = clean.length; if (L && Math.abs(clean[L - 1][0] - p[0]) < 0.01 && Math.abs(clean[L - 1][1] - p[1]) < 0.01) return; if (L >= 2) { const [a, b] = [clean[L - 2], clean[L - 1]]; if ((Math.abs(a[0] - b[0]) < 0.01 && Math.abs(b[0] - p[0]) < 0.01) || (Math.abs(a[1] - b[1]) < 0.01 && Math.abs(b[1] - p[1]) < 0.01)) { clean[L - 1] = p; return; } } clean.push(p); });
       return clean;
     });
-    return out;
+    return synNudge(out, (opt && opt.sp) || 8);
+  }
+  // Câbles côte à côte : quand plusieurs tracés empruntent le même couloir (tronçons alignés qui se recouvrent), on les écarte
+  // en voies parallèles espacées de sp, rangées dans l'ordre de leurs départs et arrivées pour ne pas se croiser inutilement.
+  // Les tronçons qui touchent un port ne bougent pas (le câble doit sortir du connecteur) ; décaler un tronçon allonge simplement ses voisins.
+  function synNudge(polys, sp) {
+    const segs = [];
+    polys.forEach((pts, k) => { for (let i = 1; i + 2 < pts.length; i++) { const p = pts[i], q = pts[i + 1], h = Math.abs(p[1] - q[1]) < 0.01, v = Math.abs(p[0] - q[0]) < 0.01; if (h === v) continue; segs.push({ k, i, h, c: h ? p[1] : p[0], lo: h ? Math.min(p[0], q[0]) : Math.min(p[1], q[1]), hi: h ? Math.max(p[0], q[0]) : Math.max(p[1], q[1]) }); } });
+    const groups = [], seen = new Set();
+    segs.forEach((a, ia) => {
+      if (seen.has(ia)) return; const g = [a]; seen.add(ia);
+      for (let m = 0; m < g.length; m++) segs.forEach((b, ib) => { if (seen.has(ib) || b.h !== g[m].h || Math.abs(b.c - g[m].c) > 1 || Math.min(b.hi, g[m].hi) - Math.max(b.lo, g[m].lo) < 2) return; seen.add(ib); g.push(b); });
+      if (new Set(g.map((z) => z.k)).size > 1) groups.push(g);
+    });
+    const shift = new Map();
+    groups.forEach((g) => {
+      const one = []; g.forEach((z) => { if (!one.some((o) => o.k === z.k)) one.push(z); });
+      // Côté où part chaque câble aux deux bouts du tronçon : celui qui part vers le haut (ou la gauche) prend la voie du haut
+      const side = (z) => { const P = polys[z.k], a = P[z.i - 1], b = P[z.i + 2], ax = z.h ? 1 : 0; return ((a ? a[ax] : z.c) + (b ? b[ax] : z.c)) / 2 - z.c; };
+      one.sort((x, y) => side(x) - side(y) || x.k - y.k).forEach((z, j) => shift.set(z.k + ":" + z.i, (j - (one.length - 1) / 2) * sp));
+    });
+    return polys.map((pts, k) => {
+      const P = pts.map((p) => [p[0], p[1]]);
+      for (let i = 1; i + 2 < pts.length; i++) { const d = shift.get(k + ":" + i); if (!d) continue; const h = Math.abs(pts[i][1] - pts[i + 1][1]) < 0.01, ax = h ? 1 : 0; P[i][ax] = pts[i][ax] + d; P[i + 1][ax] = pts[i + 1][ax] + d; }
+      return P;
+    });
   }
   // Sauts de ligne : au croisement de deux câbles non reliés, l'un enjambe l'autre. Le saut se fait sur le tronçon horizontal,
   // ou sur le vertical si le croisement tombe trop près d'un coude ou d'un port ; trop près des deux, pas de saut (jamais collé à un angle).
@@ -11261,7 +11758,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const F = `font-family="Arial, Helvetica, sans-serif"`, marks = hfPatchMarks(), cab = hcCables(L), sel = forExport ? null : hcSel;
     // Câbles au tracé du synoptique (angles droits, sauts, flèches de sens, numéro au survol), comme Plans de rack › Face arrière
     // Câblage HF : presque tout est de l'antenne, alors chaque câble a sa couleur (la même que dans le tableau) pour le suivre d'un bout à l'autre
-    const { lines, over, on } = rrCableLayer(L.list, cab.map((l, i) => { const A = L.conns.get(`${l.a.n}|${portKey(l.a.p)}`), B = L.conns.get(`${l.b.n}|${portKey(l.b.p)}`); return { l, A, B, pr: hcProto(l, A), num: synNum(l, -1), col: HFCAB_COLS[i % HFCAB_COLS.length], dim: sel && sel !== l.id }; }), sel, forExport);
+    const { lines, over, on, hand } = rrCableLayer(L.list, cab.map((l, i) => { const A = L.conns.get(`${l.a.n}|${portKey(l.a.p)}`), B = L.conns.get(`${l.b.n}|${portKey(l.b.p)}`); return { l, A, B, pr: hcProto(l, A), num: synNum(l, -1), col: HFCAB_COLS[i % HFCAB_COLS.length], dim: sel && sel !== l.id }; }), sel, forExport, "hc");
     let s = "";
     L.cases.forEach((K) => {
       const X = K.x, Y = K.y, IH = K.u * RP_UH;
@@ -11295,7 +11792,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       s += `<g class="hcc${pend ? " pend" : ""}" data-hc="${esc(o.key)}">${rrConnDraw(o, ring)}<circle cx="${o.x.toFixed(1)}" cy="${o.y.toFixed(1)}" r="${Math.max(10, o.r + 3).toFixed(1)}" fill="transparent"><title>${esc(tip)}</title></circle></g>`;
     });
     const conns = s, labs = L.devs.map((r) => (r.lab ? `<g pointer-events="none" transform="translate(${r.x.toFixed(1)} ${r.y.toFixed(1)})">${r.lab}</g>` : "")).join("");
-    s = racks + lines + `<g class="hops" pointer-events="none">${over}</g>` + conns + labs;
+    s = racks + lines + `<g class="hops" pointer-events="none">${over}</g>` + conns + labs + (hand || "");
     const W = L.W + 20, H = L.H, size = forExport ? `width="${W}" height="${H}"` : `width="${Math.round(W * hcZoom)}" height="${Math.round(H * hcZoom)}"`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 0 ${W} ${H}" ${size}><defs>${synMarkers()}</defs><rect x="-10" y="0" width="${W}" height="${H}" fill="#fff"/>${s}</svg>`;
   }
@@ -11356,7 +11853,9 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     $("#hcZoomIn").addEventListener("click", () => hcSetZoom(1));
     $("#hcZoomOut").addEventListener("click", () => hcSetZoom(-1));
     $("#hcAddX").addEventListener("change", (e) => { const k = e.target.value; e.target.value = ""; const m = EXTRA_MODELS[k]; if (!m) return; synState().nodes.push({ id: nid(), nom: m.nom, model: k, loopId: "" }); commit(true); notice(`${esc(m.nom)} ajouté. Range-le dans un rack avec Plans de rack (ou clic droit dessus).`); });
+    rrDragBind($("#hfcStage"), "#hcSvg", renderHfCab);
     $("#hfcStage").addEventListener("click", (e) => {
+      if (e.target.closest("g.rhds")) return;
       const c = e.target.closest("g.hcc"), cb = e.target.closest("g.ln[data-lk]");
       if (c) {
         const L = hcLayout(), o = L.conns.get(c.dataset.hc); if (!o) return;
@@ -11386,7 +11885,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   }
   function ctxHfc(e, t) {
     const cb = t.closest("#hcSvg g.ln[data-lk]"), dv = t.closest("#hcSvg g.hcdev");
-    if (cb) { hcSel = cb.dataset.lk; renderHfCab(); return ["Câble", [{ t: "Retirer le câble", danger: true, fn: () => hcDel(cb.dataset.lk) }]]; }
+    if (cb) { hcSel = cb.dataset.lk; renderHfCab(); return ["Câble", [rrAutoItem(cb.dataset.lk, "hc"), "-", { t: "Retirer le câble", danger: true, fn: () => hcDel(cb.dataset.lk) }].filter((x, i, a) => x && !(x === "-" && i === 1 && !a[0]))]; }
     if (dv) {
       const id = dv.dataset.hn, d = hfDevById(id), x = !d && synState().nodes.find((q) => q.id === id); if (!d && !x) return null;
       return [d ? d.nom : x.nom || "Élément", [
