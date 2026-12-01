@@ -10232,23 +10232,49 @@ tr.flash > td { animation: flash 1.6s ease-out; }
         ["t", 85.45, 88.2, "SD-MINI RACK", 4.2, "", 1], ["r", 80.4, 89.8, 9.8, 5, "none", 0.4, "#9aa0a6", 0.3], ["t", 91.85, 93.6, "CE", 5.5, "", 0],
         ["r", 78.6, 90.3, 1.4, 3.6, "none", 0, "#d9dbde", 0.25], ["l", 78.4, 89.8, 80.2, 94.4, "#d9dbde", 0.25], ["l", 80.2, 89.8, 78.4, 94.4, "#d9dbde", 0.25]],
       el: [["ziec", 18.95, 14, "Secteur", "", "", 10], ["ziec", 66.85, 14, "Secteur 2", "", "", 10]] },
-    sd: { u: 10, bg: "#1c1e21", ink: "#e5e7eb", src: "CONSOLE/Digico/SD RACK AR.jpg", free: [3, 32, 3],
-      r: [[0.6, 2, 32.6, 26, "#141517", 1, "#3a3d40"], [33.6, 2, 32.8, 26, "#202326", 1, "#3a3d40"], [66.8, 2, 32.6, 26, "#141517", 1, "#3a3d40"], [35.6, 6, 5.4, 5.6, "#c7d2fe", 0.6], [47, 3.6, 16, 12.6, "none", 2, "#cbd5e1"]],
-      g: [[4.5, 8.5, 21, 13.5, "dots"], [70, 8, 15, 14, "dots"]],
-      t: [[17, 26, "SD-Rack PSU", 3.6, 1], [50, 26, "SD-Rack Madi POD", 3.6, 1], [83, 26, "SD-Rack PSU", 3.6, 1], [38.6, 16.2, "MADI MAIN", 1.8, 1], [43.2, 16.2, "MADI AUX.", 1.8, 1], [61.6, 16.2, "WORD CLOCK", 1.8, 1], [55, 4.6, "DiGiCo OpTiC", 2.2, 1], [88.4, 4.6, "DO NOT RESTRICT AIRFLOW", 1.6, 1]],
-      el: [["sw", 88.6, 10, "", ""], ["iec", 88.6, 16.6, "Secteur", ""], ["optocon", 52, 9.6, "Optocore A|Optocore (loop)|Optocore", "A", "l"], ["optocon", 59, 8.4, "Optocore B", "B", "r"],
-        ["bncs", 38.6, 18.6, "MADI main", "", ""], ["bncs", 38.6, 21.6, "", ""], ["bncs", 43.2, 18.6, "MADI aux", "", ""], ["bncs", 43.2, 21.6, "", ""], ["bncs", 48.8, 21.6, "MADI split main", "", ""], ["bncs", 54.6, 21.6, "MADI split aux", "", ""], ["usb", 59, 21.6, "", ""], ["bncs", 61.6, 18.6, "Word clock out", "", ""], ["bncs", 61.6, 21.6, "Word clock", "", ""]],
+    sd: { u: 10, bg: "#1c1e21", ink: "#e5e7eb", src: "CONSOLE/Digico/SD RACK AR.jpg", ar: 1.01, free: [3, 32, 3],
+      d: [["r", 0, 0, 100, 1.2, "#0e0f10"], ["r", 0, 99.5, 100, 0.5, "#0e0f10"],
+        ...[[1, 31.2], [67.3, 31.7]].flatMap(([x0, w]) => { const o = x0 - 1; return [["r", x0, 1.5, w, 28.1, "#141517", 0.8, "#3a3d40", 0.3],
+          ["r", o + 6.9, 2, 21.1, 3.6, "none", 0, "#d9dbde", 0.3], ["t", o + 7.3, 3.1, "WARNING:", 3.61, "", 1, "start"], ["t", o + 7.3, 4.9, "CAUTION:", 3.61, "", 1, "start"],
+          ["t", o + 12.2, 2.9, "TO REDUCE THE RISK OF FIRE OR ELECTRICAL SHOCK, DO", 1.8, "", 0, "start"], ["t", o + 12.2, 3.7, "NOT EXPOSE THE EQUIPMENT TO RAIN OR MOISTURE.", 1.8, "", 0, "start"], ["t", o + 12.2, 4.6, "RISK OF ELECTRIC SHOCK. DO NOT OPEN. NO USER SERVICEABLE", 1.8, "", 0, "start"], ["t", o + 12.2, 5.4, "PART INSIDE. REFER TO QUALIFIED SERVICE PERSONNEL.", 1.8, "", 0, "start"],
+          ["t", o + 12.5, 6.9, "DO NOT RESTRICT AIRFLOW", 4.18, "", 0], ["r", o + 6.7, 7.8, 14, 16, "#0b0c0d", 0.4], ...Array.from({ length: 14 }, (_, i) => ["l", o + 7.2 + i, 8.2, o + 7.2 + i, 23.4, "#4a4e53", 0.3]), ...Array.from({ length: 15 }, (_, i) => ["l", o + 7, 8.6 + i * 1.05, o + 20.4, 8.6 + i * 1.05, "#4a4e53", 0.3]),
+          ["r", o + 11, 15.5, 2.5, 4, "#d6c23a", 0.2], ["r", o + 21.3, 7.8, 5.1, 4.3, "#0b0c0d", 0.4, "#6b7075", 0.3], ["r", o + 22.6, 8.3, 2.4, 3.3, "#26282b", 0.3], ["t", o + 23.8, 9.5, "I", 2.66, "", 0], ["t", o + 23.8, 11.1, "O", 2.66, "", 0],
+          ["r", o + 21.9, 14.4, 4.3, 5.5, "#0b0c0d", 0.4, "#55595e", 0.3], ["r", o + 27, 11.2, 5, 9, "none", 0, "#d9dbde", 0.3], ["t", o + 29.5, 12.2, "WARNING", 2.47, "", 1], ["t", o + 29.5, 13.2, "THIS EQUIPMENT", 1.71, "", 0], ["t", o + 29.5, 14, "MUST BE EARTHED", 1.71, "", 0],
+          ["t", o + 29.5, 16.2, "MAINS INPUT", 2.28, "", 1], ...["85-264VAC", "47-440 Hz", "4A MAX", "47-440 Hz"].map((l, i) => ["t", o + 29.5, 17.1 + i * 0.85, l, 1.71, "", 0]),
+          ["p", [o + 4, 21.5, o + 30, 21.5, o + 30, 23.8, o + 27, 23.2, o + 7, 23.2, o + 4, 23.8], "#08090a", "#3a3d40", 0.3],
+          ["t", o + 15.4, 26.6, "DiGiCo™", 6.46, "", 1], ["t", o + 15.4, 28.4, "SD-Rack PSU™", 6.46, "", 1], ["t", o + 30.6, 27.4, "CE", 5.32, "", 0], ["r", o + 26.7, 25.4, 0.8, 1.8, "none", 0, "#d9dbde", 0.25], ["l", o + 26.5, 25.2, o + 27.7, 27.6, "#d9dbde", 0.25], ["l", o + 27.7, 25.2, o + 26.5, 27.6, "#d9dbde", 0.25]]; }),
+        ["r", 32.7, 1.5, 34.1, 28.1, "#1a1c1f", 0.8, "#3a3d40", 0.3], ["t", 34.3, 6.2, "PRESS", 2.66, "", 0], ["t", 34.3, 7.4, "HOLD", 2.66, "", 0], ["t", 44.2, 5.6, "SYSTEM", 2.66, "", 0], ["t", 44.2, 6.9, "SETTINGS", 2.66, "", 0],
+        ["p", [37, 4.9, 38, 4.4, 38, 5.4], "#e5e7eb"], ["p", [41, 4.9, 40, 4.4, 40, 5.4], "#e5e7eb"], ["r", 35.8, 9.2, 4.4, 5.2, "#b9c4ec", 0.4, "#6b7075", 0.4], ["t", 38, 10.9, "Hs 192", 2.66, "#3b4a86", 0],
+        ...[[37.2, 7.2], [39.4, 7.2], [43.3, 9.2], [43.3, 12.2]].map(([x, y]) => ["c", x, y, 2.3, "#d9dbde", "#55595e", 0.4]), ["p", [45.8, 9.8, 46.6, 9.8, 46.2, 8.9], "#e5e7eb"], ["p", [45.8, 11.7, 46.6, 11.7, 46.2, 12.6], "#e5e7eb"],
+        ["p", [47.1, 2.7, 62.5, 2.7, 62.5, 15, 47.1, 15], "none", "#d9dbde", 0.4], ["t", 53, 4, "DiGiCo OpTiC", 4.94, "", 1], ["r", 49.2, 4.6, 4.8, 1, "none", 0, "#d9dbde", 0.2], ["t", 51.6, 5.3, "Class 1 Laser Product", 1.52, "", 0], ["t", 51.6, 6.7, "Complies with 21 CFR", 1.52, "", 0], ["t", 51.6, 7.5, "1040.10 and 1040.11", 1.52, "", 0], ["t", 58.5, 4.6, "OPTOCORE", 3.04, "", 0],
+        ["t", 48.6, 9.6, "A", 5.7, "", 0], ["t", 57.4, 7.2, "B", 5.7, "", 0], ["c", 50.5, 11.7, 9.5, "#0b0c0d", "#3a3d40", 0.6], ["c", 50.5, 11.7, 4.2, "#1f2123", "#55595e", 0.4], ["c", 55.3, 9.6, 9.5, "#0b0c0d", "#3a3d40", 0.6], ["c", 55.3, 9.6, 4.2, "#1f2123", "#55595e", 0.4],
+        ["t", 37.8, 15.6, "MADI MAIN", 2.66, "", 0], ["t", 42.9, 15.6, "MADI AUX.", 2.66, "", 0], ["t", 61.5, 15.6, "WORD CLOCK", 2.66, "", 0], ["t", 48.9, 18.6, "MADI SPLIT", 2.47, "", 0], ["t", 48.9, 19.6, "MAIN", 2.47, "", 0], ["t", 53.7, 18.6, "MADI SPLIT", 2.47, "", 0], ["t", 53.7, 19.6, "AUX.", 2.47, "", 0], ["t", 57.5, 19.3, "USB", 2.66, "", 0],
+        ...[[36.4, 18, "OUT"], [36.4, 21.6, "IN"], [41, 18, "OUT"], [41, 21.6, "IN"], [63.4, 18, "OUT"], [63.4, 21.6, "IN"]].map(([x, y, l]) => ["t", x, y + 0.3, l, 1.9, "", 0]),
+        ["r", 37.2, 23.5, 2.6, 1.5, "none", 0, "#d9dbde", 0.25], ["t", 38.5, 24.6, "1-28", 2.09, "", 0], ["r", 41.7, 23.5, 2.6, 1.5, "none", 0, "#d9dbde", 0.25], ["t", 43, 24.6, "29-56", 2.09, "", 0], ["r", 47.7, 23.5, 2.6, 1.5, "none", 0, "#d9dbde", 0.25], ["t", 49, 24.6, "1-28", 2.09, "", 0], ["r", 52.4, 23.5, 2.6, 1.5, "none", 0, "#d9dbde", 0.25], ["t", 53.7, 24.6, "29-56", 2.09, "", 0],
+        ["t", 34.3, 24, "96Khz", 2.09, "", 0], ["l", 33.3, 24.3, 37.2, 24.3, "#d9dbde", 0.3], ["l", 39.8, 24.3, 41.7, 24.3, "#d9dbde", 0.3], ["l", 44.3, 24.3, 47.7, 24.3, "#d9dbde", 0.3], ["l", 50.3, 24.3, 52.4, 24.3, "#d9dbde", 0.3],
+        ["c", 46.4, 23.2, 0.9, "#ef4444"], ["c", 51.2, 23.2, 0.9, "#ef4444"], ["r", 56.6, 22.3, 1.8, 1.9, "#d9dbde", 0.3], ["r", 57, 22.8, 1, 1, "#3a3d40"],
+        ["t", 49, 26.6, "DiGiCo™", 6.46, "", 1], ["t", 49, 28.4, "SD-Rack Madi POD™", 6.46, "", 1], ["t", 64.6, 27.4, "CE", 5.32, "", 0], ["r", 61.3, 25.4, 0.8, 1.8, "none", 0, "#d9dbde", 0.25], ["l", 61.1, 25.2, 62.3, 27.6, "#d9dbde", 0.25], ["l", 62.3, 25.2, 61.1, 27.6, "#d9dbde", 0.25]],
+      el: [["sw", 88.6, 10, "", ""], ["ziec", 24.05, 17.1, "?Secteur 2", "", "", 10], ["ziec", 88.5, 17.1, "Secteur", "", "", 10], ["zfib", 50.5, 11.7, "Optocore A|Optocore (loop)|Optocore", "", "", 6], ["zfib", 55.3, 9.6, "Optocore B", "", "", 6],
+        ["bnc", 38.5, 18, "MADI main", "", "", 6.2], ["bnc", 38.5, 21.6, "", "", "", 6.2], ["bnc", 43, 18, "MADI aux", "", "", 6.2], ["bnc", 43, 21.6, "", "", "", 6.2], ["bnc", 49, 23.1, "MADI split main", "", "", 6.2], ["bnc", 53.7, 23.1, "MADI split aux", "", "", 6.2], ["usb", 57.5, 23.3, "", ""], ["bnc", 61.5, 18, "Word clock out", "", "", 6.2], ["bnc", 61.5, 21.6, "Word clock", "", "", 6.2]],
       // Cartes vues de dos : entrées (XLR femelles) puis sorties (XLR mâles), 8 voies de haut en bas, emplacements vides obturés
       dyn: (ref) => {
-        const nIn = ref && !ref.flat && !ref.ports ? Math.min(14, Number(ref.n) || 0) : 7, nOut = ref && !ref.flat && !ref.ports ? Math.min(14 - nIn, Number(ref.out) || 0) : 7, r = [], el = [], t = [];
+        const nIn = ref && !ref.flat && !ref.ports ? Math.min(14, Number(ref.n) || 0) : 7, nOut = ref && !ref.flat && !ref.ports ? Math.min(14 - nIn, Number(ref.out) || 0) : 7, d = [], el = [];
         for (let k = 0; k < 14; k++) {
-          const x = 4.5 + k * 7, out = k >= nIn && k < nIn + nOut, blank = k >= nIn + nOut;
-          r.push([x - 3.4, 29.5, 6.8, 69, blank ? "#2f3337" : "#141517", 0.8, "#3a3d40"]);
+          const x = 4.55 + k * 7.07, out = k >= nIn && k < nIn + nOut, blank = k >= nIn + nOut, nm = out ? "SD DAC O/P" : "SD ADC I/P";
+          d.push(["r", x - 3.45, 30.3, 6.9, 69.2, blank ? "#2f3337" : "#141517", 0.4, "#3a3d40", 0.3], ["c", x, 31.6, 4.2, "#c9ccd0", "#6b7075", 0.4], ["l", x - 1.5, 31.6, x + 1.5, 31.6, "#55595e", 0.8], ["c", x, 95.1, 4.2, "#c9ccd0", "#6b7075", 0.4], ["l", x - 1.5, 95.1, x + 1.5, 95.1, "#55595e", 0.8]);
           if (blank) continue;
-          t.push([x, 33, `SD ${out ? "DAC O/P" : "ADC I/P"}`, 1.7, 1], [x, 96, out ? `OUT ${k - nIn + 1}` : `IN ${k + 1}`, 2.4, 1, "middle", out ? "#fdba74" : "#93c5fd"]);
-          for (let j = 0; j < 8; j++) el.push([out ? "xlrm" : "xlr", x, +(37.5 + j * 6.8).toFixed(1), "", k ? "" : String(j + 1), "l"]);
+          d.push(["t", x, 33.9, nm, 3.23, "", 0], ["t", x, 34.9, "MODULE", 3.23, "", 0], ["t", x - 0.6, 92.3, nm, 3.23, "", 0], ["t", x - 0.6, 93.3, "MODULE", 3.23, "", 0], ["t", x + 2.9, 94.6, "DiGiCo", 2.66, "", 1, "middle", -90],
+            ["t", x, 97.8, out ? `OUT ${k - nIn + 1}` : `IN ${k + 1}`, 4.18, out ? "#fdba74" : "#93c5fd", 1]);
+          for (let j = 0; j < 8; j++) {
+            const y = 38 + j * 6.92;
+            d.push(["t", x - 2.9, y - 1.1, String(j + 1), 3.61, "", 0], ["l", x - 3.2, y + 3.3, x + 3.2, y + 3.3, "#55595e", 0.3]);
+            if (!out) d.push(["r", x - 0.5, y - 2.9, 1.8, 0.6, "#8a8f95", 0.3], ["t", x - 2.7, y + 2.6, "48", 1.9, "", 0], ["c", x - 2.1, y + 2.2, 0.45, "#facc15"], ["t", x - 0.5, y + 3, "SIGNAL", 1.71, "", 0]);
+            el.push([out ? "xlrm" : "xlr", x + 0.4, +y.toFixed(2), "", "", "", 10]);
+          }
+          if (out) d.push(["t", x - 2.6, 90.3, "GT", 1.9, "", 0], ["c", x - 1.6, 90, 0.45, "#ef4444"], ["c", x - 1.4, 90.9, 0.45, "#a3e635"], ["t", x + 0.6, 91.1, "SPLIT", 1.9, "", 0]);
+          else d.push(["t", x + 0.3, 90.4, "SIGNAL", 1.9, "", 0]);
         }
-        return { r, el, t };
+        return { d, el };
       } },
     ta1vp: { bg: "#d7dadc", ink: "#1f2328", e: [1.2, "#9aa0a6"], src: "DIVERS/AUTO-TUNE/AUTOTUNE TASCAM Back.png", free: [86, 98, 30], front: /micro/i,
       r: [[4.8, 12, 14.8, 76, "none", 1, "#4b5563"], [23.6, 10, 11.6, 9, "#4b5563", 0.5], [35.8, 10, 5, 9, "#4b5563", 0.5], [42, 10, 11.6, 9, "#4b5563", 0.5], [56, 10, 5, 9, "#4b5563", 0.5], [61.6, 10, 5, 9, "#4b5563", 0.5], [74.2, 34, 2, 26, "#c4c8cc", 1]],
@@ -10294,7 +10320,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     [...(def.r || []), ...(dyn.r || [])].forEach(([x, y, ww, hh, c, rx, st]) => { s += `<rect x="${f(X(x))}" y="${f(Y(y))}" width="${f(Math.max(0.5, W(ww)))}" height="${f(Math.max(0.5, H(hh)))}"${rx ? ` rx="${f(rx * k)}"` : ""} fill="${c}"${st ? ` stroke="${st}" stroke-width="${f(0.7 * k)}"` : ""}/>`; });
     (def.g || []).forEach(([x, y, ww, hh, kind]) => { s += `<rect x="${f(X(x))}" y="${f(Y(y))}" width="${f(W(ww))}" height="${f(H(hh))}" rx="1" fill="#0b0c0d"/>` + rrGrid(X(x) + 0.6, Y(y) + 0.6, W(ww) - 1.2, H(hh) - 1.2, kind, "#3a3e43"); });
     [...(def.t || []), ...(dyn.t || [])].forEach(([x, y, txt, sz, b, anc, col, rot]) => { s += rrText(X(x), Y(y), txt, sz * kz, b, anc, col || ink, rot); });
-    s += rrOps(def.d, X, Y, kz, ink);
+    s += rrOps([...(def.d || []), ...(dyn.d || [])], X, Y, kz, ink);
     const pool = conns.slice(), pos = [], used = new Set();
     const take = (names) => { const got = []; names.forEach((nm) => { for (let i = 0; i < pool.length; i++) if (portKey(pool[i].p) === portKey(nm)) { got.push(pool[i]); pool.splice(i, 1); i--; } }); return got; };
     [...(def.el || []), ...(dyn.el || [])].forEach(([t, x, y, names, rep, lp, R]) => {
