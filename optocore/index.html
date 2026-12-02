@@ -315,16 +315,7 @@ const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == nu
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ---------------- Types d'appareils ---------------- */
-const DEVICE_TYPES = [
-  "DD2FR-FX", "DD2FE", "DD4MR-FX", "DD4ME", "M8", "M12", "DD32R-FX", "DD32E",
-  "LX4A", "LX4AP", "LX4B", "YG2",
-  "X6R-FX-16MicIn", "X6R-FX-16LineIn", "X6R-FX-16LineOut", "X6R-FX-16AES", "X6R-FX-8DualMic",
-  "X6R-FX-8MicIn/8LineOut", "X6R-FX-8MicIn/8LineIn", "X6R-FX-8LineIn/8LineOut", "X6R-FX-8AES/8LineOut", "X6R-FX-8AES/8LineIn", "X6R-FX-8AES/8MicIn", "X6R-FX-8Intercom",
-  "X6R-TP-16MicIn", "X6R-TP-16LineOut", "X6R-TP-8DualMic", "X6R-TP-8MicIn/8LineOut",
-  "V3R-FX-8MicIn", "V3R-FX-8LineIn", "V3R-FX-8LineOut", "V3R-FX-4Intercom",
-  "PG16-16MI-FX", "PG16-16LI-FX", "PG16-16LO-FX", "PG16-8MI-8LO-FX", "PG16-8LI-8LO-FX", "PG16-8AE-FX", "PG8-8MI-FX", "PG8-8LO-FX", "PG8-INTERCOM-FX",
-  "FMI-4", "FMI-8"
-];
+const DEVICE_TYPES = ["SD8", "YS2", "DD2FR-FX", "DD2FE", "DD4MR-FX", "DD4ME", "DD6NE", "M8", "M12", "DD32R-FX", "DD32E", "DD32", "PTP32E", "LX4A", "LX4A-96k", "LX4AP", "LX4B", "LX4B-96k", "YG2", "X6R-FX-16MicIn", "X6R-FX-16LineIn", "X6R-FX-16LineOut", "X6R-FX-16AES", "X6R-FX-16ASRC", "X6R-FX-8DualMic", "X6R-FX-8MicIn/8LineOut", "X6R-FX-8MicIn/8LineIn", "X6R-FX-8LineIn/8LineOut", "X6R-FX-8AES/8LineOut", "X6R-FX-8AES/8LineIn", "X6R-FX-8AES/8MicIn", "X6R-FX-8ASRC/8LineOut", "X6R-FX-8ASRC/8LineIn", "X6R-FX-8ASRC/8MicIn", "X6R-FX-8Intercom", "X6R-FX", "X6R-TP-16MicIn", "X6R-TP-16LineIn", "X6R-TP-16LineOut", "X6R-TP-16AES", "X6R-TP-8DualMic", "X6R-TP-8MicIn/8LineOut", "X6R-TP-8MicIn/8LineIn", "X6R-TP-8LineIn/8LineOut", "X6R-TP-8AES/8LineOut", "X6R-TP-8AES/8LineIn", "X6R-TP-8AES/8MicIn", "X6R-TP", "X6", "X6P", "X6P-16In", "X6P-8/8", "Y3R-TP", "V3R-FX-8MicIn", "V3R-FX-8LineIn", "V3R-FX-8LineOut", "V3R-FX-4Intercom", "V3R-TP-8MicIn", "V3R-TP-8LineIn", "V3R-TP-8LineOut", "PG16-16MI-FX", "PG16-16MI-TP", "PG16-16LI-FX", "PG16-16LI-TP", "PG16-16LO-FX", "PG16-16LO-TP", "PG16-8MI-8LO-FX", "PG16-8MI-8LO-TP", "PG16-8MI-8LI-FX", "PG16-8MI-8LI-TP", "PG16-8LI-8LO-FX", "PG16-8LI-8LO-TP", "PG16-8DMPRE-FX", "PG16-8DMPRE-TP", "PG16-8AE-FX", "PG16-8AE-TP", "PG16-8AE-SRC-FX", "PG16-4AE-8MI-FX", "PG16-4AE-8MI-TP", "PG16-4AE-8LI-FX", "PG16-4AE-8LI-TP", "PG16-4AE-8LO-FX", "PG16-4AE-8LO-TP", "PG16-4AE-SRC-8MI-FX", "PG16-4AE-SRC-8LI-FX", "PG16-4AE-SRC-8LO-FX", "PG32-AES-FX", "PG2-MADI-C-FX", "PG2-MADI-F-FX", "PG8-8MI-FX", "PG8-8MI-TP", "PG8-8LI-FX", "PG8-8LI-TP", "PG8-8LO-FX", "PG8-8LO-TP", "PG8-INTERCOM-FX", "PG4-INTERCOM-FX", "Mux22-MR", "Mux22-MR/MR", "Mux22-MR/MADI", "Mux22-MR/Intercom", "Mux22-IVT", "Mux22-IVT/IVT", "Mux22-IVT/MADI", "Mux22-IVT/Intercom", "Route66", "FMI-4", "FMI-8", "FM1-TP"];
 const PORT_MODULES = ["Generic", "X6-16In", "X6-16Out", "X6-8/8", "X6R-16MicIn", "X6R-16LineIn", "X6R-16LineOut", "X6R-16AES", "X6R-8DualMic", "X6R-8MicIn/8LineOut", "X6R-8MicIn/8LineIn", "X6R-8LineIn/8LineOut", "X6R-8AES/8LineOut", "X6R-8Intercom", "V3R-8MicIn", "V3R-8LineIn", "V3R-8LineOut", "V3R-4Intercom"];
 const PORT_IO = ["16 In", "16 Out", "8/8 Standard", "8/8 Reverse", "8 In Reverse", "8 Out Reverse"];
 const MADI_FMT = ["AES10-2003", "AES10-1991", "Disabled"];
@@ -347,6 +338,16 @@ function typeInfo(type) {
   const t = String(type || "");
   const P = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => "Port " + (a + i));
   const M = (n) => Array.from({ length: n }, (_, i) => "MADI " + (i + 1));
+  if (/^SD8/.test(t)) return { in: 64, out: 64, madi: null, ports: [], label: "Console DiGiCo" };
+  if (/^YS2/.test(t)) return { in: 64, out: 64, madi: null, ports: [], label: "Interface Yamaha" };
+  if (/^PTP32E/.test(t)) return { in: 32, out: 32, madi: null, ports: [], label: "Appareil" };
+  if (/^DD6NE/.test(t)) return { in: 64, out: 64, madi: null, ports: [], label: "Appareil" };
+  if (/^Mux22/.test(t)) return { in: /MADI/.test(t) ? 64 : /Intercom/.test(t) ? 8 : 0, out: /MADI/.test(t) ? 64 : /Intercom/.test(t) ? 8 : 0, madi: null, ports: [], label: "BroaMan" };
+  if (/^Route66/.test(t)) return { in: 0, out: 0, madi: null, ports: [], label: "BroaMan (vidéo)" };
+  if (/^FM1/.test(t)) return { in: 1, out: 1, madi: null, ports: [], label: "Intercom RTS" };
+  if (/^Y3R/.test(t)) return { in: 16, out: 16, mic: true, outGain: true, madi: null, ports: P(2, 8), label: "Module" };
+  if (/^PG2-MADI/.test(t)) return { in: 0, out: 0, madi: M(2), ports: [], label: "ProGrid MADI" };
+  if (/^PG32-AES/.test(t)) return { in: 32, out: 32, madi: null, ports: [], label: "ProGrid" };
   if (/^DD2F/.test(t)) return { in: 0, out: 0, madi: M(2), ports: [], label: "Interface MADI 2 ports" };
   if (/^DD4M/.test(t) || /^M8/.test(t)) return { in: 0, out: 0, madi: M(4), ports: [], label: "Interface MADI 4 ports" };
   if (/^M12/.test(t)) return { in: 0, out: 0, madi: M(8), ports: [], label: "Interface MADI" };
@@ -356,7 +357,8 @@ function typeInfo(type) {
   if (/^YG2/.test(t)) return { in: 64, out: 64, madi: null, ports: [], label: "Interface Yamaha" };
   if (/^FMI-(\d+)/.test(t)) { const n = +t.match(/^FMI-(\d+)/)[1]; return { in: n, out: n, madi: null, ports: [], label: "Intercom RTS" }; }
   if (/^(X6R|X6P|X6|V3R|Y3R|DM1)/.test(t)) {
-    const r = ioFromTokens(t.replace(/^(X6R|X6P|X6|V3R|Y3R|DM1)(-(FX|TP))?-?/, ""));
+    const rest = t.replace(/^(X6R|X6P|X6|V3R|Y3R|DM1)(-(FX|TP))?-?/, "");
+    const r = /^8\/8$/.test(rest) ? { in: 8, out: 8, mic: false, outGain: true } : ioFromTokens(rest);
     return { ...r, madi: null, ports: P(2, 8), label: "Module" };
   }
   if (/^PG/.test(t)) { const r = ioFromTokens(t.replace(/^PG\d+-/, "")); return { ...r, madi: null, ports: [], label: "ProGrid" }; }
@@ -626,10 +628,8 @@ function demoCfg() {
   const setIns = (d, names, gains, ph) => { const lay = layout(d); lay.ins.forEach((ch, i) => { if (i >= names.length) return; const x = inData(d, ch); x.name = names[i]; if (ch.mic) { x.gain = gains ? gains[i] : 0; x.flags = [ph && ph[i] ? "On" : "Off"]; } }); };
   const route = (d, from, srcId, srcStart, names) => { const lay = layout(d); lay.outs.forEach((ch, i) => { if (i < from) return; const k = i - from; if (names && k >= names.length) return; const x = outData(d, ch); if (names) x.name = names[k]; x.src = { id: srcId, n: srcStart + k }; x.mapped = true; }); };
 
-  const foh = add(1, "DD2FR-FX", "FOH", "0x80ffff");
-  const mon = add(2, "DD2FR-FX", "Monitor", "0x80ff80");
-  foh.madi = [{ key: "MADI 1 IN", fmt: "AES10-2003", n: 32 }, { key: "MADI 1 OUT", fmt: "AES10-2003", n: 64 }, { key: "MADI 2 IN", fmt: "Disabled", n: 64 }, { key: "MADI 2 OUT", fmt: "AES10-2003", n: 64 }];
-  mon.madi = [{ key: "MADI 1 IN", fmt: "AES10-2003", n: 32 }, { key: "MADI 1 OUT", fmt: "AES10-2003", n: 64 }, { key: "MADI 2 IN", fmt: "Disabled", n: 64 }, { key: "MADI 2 OUT", fmt: "Disabled", n: 64 }];
+  const foh = add(1, "SD8", "FOH SD8", "0x80ffff");
+  const mon = add(2, "SD8", "Mon SD8", "0x80ff80");
   const sa = add(3, "X6R-FX-8DualMic", "Stage A", "0xff8000");
   sa.ports["Port 2"] = { mod: "X6R-8DualMic", io: "16 In" }; sa.ports["Port 3"] = { mod: "X6R-8DualMic", io: "16 In" }; sa.ports["Port 4"] = { mod: "V3R-8LineOut", io: "8 Out Reverse" };
   const sb = add(4, "X6R-FX-8DualMic", "Stage B", "0xff8000");
@@ -637,7 +637,9 @@ function demoCfg() {
   const amp = add(5, "DD32R-FX", "Rack amplis", "0xff80c0");
   amp.ports["Port 1"] = { mod: "Generic", io: "16 Out" }; amp.ports["Port 2"] = { mod: "Generic", io: "16 In" };
   const com = add(6, "V3R-FX-4Intercom", "Intercom", "0xc0c0c0");
-  for (const d of [foh, mon, sa, sb, amp, com]) touchLayout(d);
+  const rec = add(7, "DD2FR-FX", "Enregistrement", "0xc0c0c0");
+  rec.madi = [{ key: "MADI 1 IN", fmt: "Disabled", n: 64 }, { key: "MADI 1 OUT", fmt: "AES10-2003", n: 64 }, { key: "MADI 2 IN", fmt: "Disabled", n: 64 }, { key: "MADI 2 OUT", fmt: "AES10-2003", n: 32 }];
+  for (const d of [foh, mon, sa, sb, amp, com, rec]) touchLayout(d);
 
   const A = ["Kick In", "Kick Out", "Snare Top", "Snare Bot", "HH", "Tom 1", "Tom 2", "Floor Tom", "OH L", "OH R", "Ride", "Room L", "Room R", "Bass DI", "Bass Mic", "Spare",
     "Gtr 1 Mic", "Gtr 1 Mic 2", "Gtr 2 Mic", "Gtr Acou DI", "Keys L", "Keys R", "Piano L", "Piano R", "Synth L", "Synth R", "Orgue L", "Orgue R", "Sax", "Trompette", "Trombone", "Spare",
@@ -655,19 +657,19 @@ function demoCfg() {
   const MRET = ["Wedge Chant", "Wedge Gtr 1", "Wedge Gtr 2", "Wedge Bass", "Wedge Keys", "Side L", "Side R", "Drum Fill", "Ears Chant L", "Ears Chant R", "Ears Batteur L", "Ears Batteur R", "Ears Bass L", "Ears Bass R", "Ears Gtr L", "Ears Gtr R",
     "Ears Keys L", "Ears Keys R", "Ears Cuivres L", "Ears Cuivres R", "Ears Choeurs L", "Ears Choeurs R", "Ears Cordes L", "Ears Cordes R", "Talk Mon", "Mon Rev L", "Mon Rev R", "Spare", "Spare", "Spare", "Spare", "Spare"];
   setIns(mon, MRET);
-  // MADI vers les consoles : Stage A 1-48 puis Stage B 1-16
-  const toConsole = (d) => { const lay = layout(d); lay.outs.forEach((ch, i) => { if (ch.port !== "MADI 1") return; const x = outData(d, ch); x.mapped = true; if (i < 48) { x.src = { id: 3, n: i + 1 }; x.name = A[i]; } else if (i < 64) { x.src = { id: 4, n: i - 47 }; x.name = B[i - 48]; } }); };
-  toConsole(foh); toConsole(mon);
-  // MADI 2 FOH → enregistrement : playback + retours
-  { const lay = layout(foh); lay.outs.filter((c) => c.port === "MADI 2").forEach((ch, i) => { const x = outData(foh, ch); x.mapped = true; if (i < 16) { x.src = { id: 4, n: 17 + i }; x.name = B[16 + i]; } }); }
+  // Consoles : Stage A 1-48 puis Stage B 1-16 sur les entrées des SD8
+  const toConsole = (d) => { const lay = layout(d); lay.outs.forEach((ch, i) => { const x = outData(d, ch); x.mapped = true; if (i < 48) { x.src = { id: 3, n: i + 1 }; x.name = A[i]; } else if (i < 64) { x.src = { id: 4, n: i - 47 }; x.name = B[i - 48]; } }); };
+  toConsole(foh); toConsole(mon); toConsole(rec);
+  // MADI 2 de l'enregistrement : playback + mix FOH
+  { const lay = layout(rec); lay.outs.filter((c) => c.port === "MADI 2").forEach((ch, i) => { const x = outData(rec, ch); x.mapped = true; if (i < 16) { x.src = { id: 4, n: 17 + i }; x.name = B[16 + i]; } else if (i < 32) { x.src = { id: 1, n: i - 15 }; x.name = RET[i - 16]; } }); }
   route(sa, 0, 2, 1, ["Wedge Chant", "Wedge Gtr 1", "Wedge Gtr 2", "Wedge Bass", "Wedge Keys", "Side L", "Side R", "Drum Fill"]);
   route(sb, 0, 2, 9, MRET.slice(8, 24));
   route(amp, 0, 1, 1, RET.slice(0, 16));
   setIns(amp, ["PB Click", "PB Seq L", "PB Seq R", "PB Bass", "PB Keys", "PB Perc", "PB Choeurs", "PB Spare", "TC", "Spare", "Spare", "Spare", "Spare", "Spare", "Spare", "Spare"]);
   setIns(com, ["Com Plateau", "Com Lumière", "Com Régie", "Com Spare"]);
   route(com, 0, 1, 10, ["Talk FOH"]); { const lay = layout(com); const x = outData(com, lay.outs[1]); x.name = "Talk Mon"; x.src = { id: 2, n: 25 }; x.mapped = true; }
-  for (const d of [foh, mon, sa, sb, amp, com]) { touchLayout(d); d.mapCount = null; }
-  amp.mapCount = 8; com.mapCount = 4;
+  for (const d of [foh, mon, sa, sb, amp, com, rec]) { touchLayout(d); d.mapCount = null; }
+  foh.mapCount = 32; mon.mapCount = 32; amp.mapCount = 8; com.mapCount = 4; rec.mapCount = 0;
   c.tail = ["//   Matrix visibility", "SetMatrixVisibility(ID 1, ID 3);", "SetMatrixVisibility(ID 1, ID 4);", "SetMatrixVisibility(ID 2, ID 3);", "SetMatrixVisibility(ID 2, ID 4);", "SetMatrixVisibility(ID 3, ID 2);", "SetMatrixVisibility(ID 4, ID 2);", "SetMatrixVisibility(ID 5, ID 1);", "SetMatrixVisibility(ID 6, ID 1);", "SetMatrixVisibility(ID 6, ID 2);"];
   return c;
 }
@@ -682,7 +684,7 @@ function log(msg, cls) {
 
 /* ---------------- Sauvegarde locale ---------------- */
 let saveT = 0;
-function persist() { clearTimeout(saveT); saveT = setTimeout(() => LS.set("optosim-cfg", { cfg: stripCfg(cfg), fileName }), 400); }
+function persist() { clearTimeout(saveT); saveT = setTimeout(() => LS.set("optosim-cfg2", { cfg: stripCfg(cfg), fileName }), 400); }
 function stripCfg(c) { return JSON.parse(JSON.stringify(c)); }
 function markEdit(d) { if (d && !st.online) d._dirty = true; persist(); }
 function load(c, name) {
@@ -993,7 +995,7 @@ function inLevel(d, c) { // dBFS de l'entrée c de l'appareil d
   if (!d || st.faults[d.id]) return -200;
   const k = "i" + d.id + "|" + c.key; let v = frameCache.get(k); if (v !== undefined) return v;
   const x = d.cin[c.key] || {}; const name = x.name || "";
-  const ch = charOf(name, d.id + ":" + c.key, !!c.port || !c.mic && /^DD|^M8|^M12/.test(d.type));
+  const ch = charOf(name, d.id + ":" + c.key, !!c.port || !c.mic && /^DD|^M8|^M12|^SD8|^YS2|^YG2/.test(d.type));
   const seed = hash(d.id + ":" + c.key) % 997;
   const g = x.gain ?? 0, gref = gainRef(d, c.key, g);
   const floor = c.mic ? -92 + Math.max(0, g - 18) * 0.7 : -110;
@@ -1474,7 +1476,7 @@ window.addEventListener("resize", () => { if (sel.tab === "mx") { const d = curD
 
 /* ---------------- Démarrage ---------------- */
 (function init() {
-  const saved = LS.get("optosim-cfg", null);
+  const saved = LS.get("optosim-cfg2", null);
   if (saved && saved.cfg && saved.cfg.devices) { load(saved.cfg, saved.fileName); log("Config reprise depuis la dernière visite"); }
   else { load(demoCfg(), "Démo tournée"); log("Config de démo ouverte. Cliquez « En ligne » pour la voir vivre."); }
   if (st.signal === "mic") { st.signal = "show"; } // le micro se redemande à chaque visite
