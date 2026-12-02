@@ -7,6 +7,7 @@ self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) =
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET") return;
+  if (u.origin === location.origin && u.pathname.includes("/optocore/")) return; // simulateur Optocore : page à part, hors du cache de l'appli
   if (/dropbox(api)?\.com$/.test(u.hostname)) return;
   if (e.request.mode === "navigate" || (u.origin === location.origin && /\/(index\.html)?$/.test(u.pathname))) {
     // cache "no-cache" : on redemande toujours la page au serveur, sans passer par le cache HTTP du navigateur (10 min sur GitHub Pages)
