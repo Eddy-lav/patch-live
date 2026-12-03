@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "2b8eefdf7a";</script>
+<script>window.PL_VER = "9182676bee";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -16760,6 +16760,48 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     else focusRow(n.id, out ? "mix" : "source");
     notice(`${out ? "Sortie" : "Source"} ajoutée sur ${esc(S.addr(a))}${plan.length ? `, ${plan.length} ligne${plan.length > 1 ? "s" : ""} décalée${plan.length > 1 ? "s" : ""} en dessous` : ""} : tape son nom. Ctrl+Z pour annuler.`);
   }
+  // Amener une source (ou sortie) déjà existante juste sous la ligne p : elle quitte sa case, ce qui est entre les deux glisse d'une ligne,
+  // et elle se range aussi juste après dans le master (ou Sorties) pour que les N° suivent
+  function shiftBringAfter(S, kind, x, p) {
+    const L = S.slots, here = L[p].x, j = L.findIndex((z) => z.x === x);
+    if (!here || x === here) return;
+    let dest, plan;
+    if (j >= 0) {
+      if (j === p + 1) { notice(`${esc(label(x))} est déjà juste en dessous.`); return; }
+      if (j > p) { dest = p + 1; plan = shiftDownPlan({ ...S, slots: L.map((z, k) => (k === j ? { ...z, x: null } : z)) }, dest, 1); }
+      else { dest = p; plan = []; for (let k = j + 1; k <= p; k++) if (L[k].x) { if (L[k - 1].hs) { notice(esc(`${S.addr(L[k - 1].a)} est HS : impossible d'y remonter ${label(L[k].x)}.`), true); return; } plan.push([L[k].x, k, k - 1]); } }
+    } else {
+      dest = p + 1;
+      if (dest >= L.length || L[dest].hs) { notice(esc(dest >= L.length ? `Plus de ligne après ${S.addr(L[p].a)} sur ${S.where}.` : `${S.addr(L[dest].a)} est HS.`), true); return; }
+      plan = shiftDownPlan(S, dest, 1);
+    }
+    if (typeof plan === "string") { notice(esc(plan), true); return; }
+    const before = j >= 0 ? S.addr(L[j].a) : "";
+    shiftApply(S, plan, true);
+    const a = L[dest].a;
+    if (j >= 0) S.set(x, L[j].a, a);
+    else if (kind === "box") { x.box = { ...a }; if (isOut(x)) x.to = null; }
+    else if (kind === "out") x.out = { ...a };
+    else { const r = rackById(a.r), ks = consoleKeys(); setSr(x, !ks.length ? "ALL" : r.console === "Partagé" ? ks[0] : r.console, kRack(a), occupancy()); }
+    const arr = isOut(x) ? state.sorties : state.lignes;
+    if (isOut(x) === isOut(here)) { arr.splice(arr.indexOf(x), 1); arr.splice(arr.indexOf(here) + 1, 0, x); }
+    log(`${label(x)} : ${before ? before + " déplacé vers " : "placé sur "}${S.addr(a)}, juste sous ${label(here)}${plan.length ? ` (${plan.length} ligne${plan.length > 1 ? "s" : ""} décalée${plan.length > 1 ? "s" : ""})` : ""}.`);
+    commit(true);
+    if (kind === "box") { const li = document.querySelector(`#gridOut li[data-id="${x.id}"]`); if (li) { li.scrollIntoView({ block: "center" }); flash(li); } }
+    else focusRow(x.id);
+    notice(`${esc(label(x))} est maintenant sur ${esc(S.addr(a))}, juste sous ${esc(label(here))}${plan.length ? ` ; ${plan.length} ligne${plan.length > 1 ? "s" : ""} décalée${plan.length > 1 ? "s" : ""}` : ""}. Ctrl+Z pour annuler.`);
+  }
+  // Ce qu'on peut amener sous la ligne p : les autres lignes du même appareil, puis celles qui n'y sont pas encore
+  function shiftBringList(S, kind, p) {
+    const L = S.slots, here = L[p].x, on = L.map((z) => z.x).filter((x) => x && x !== here && x !== (L[p + 1] || {}).x);
+    const tag = (x) => (isOut(x) ? x.mix || "Sortie" : `${canal(x)} · ${x.source || "(sans nom)"}`);
+    let off = [];
+    if (kind === "box") off = [...state.lignes, ...(state.sorties || [])].filter((x) => !x.box && !(isOut(x) && x.to));
+    else if (kind === "out") off = (state.sorties || []).filter((o) => !o.out && !o.rxv);
+    else { const r = rackById(L[p].a.r), ks = consoleKeys(), col = !ks.length ? "ALL" : r.console === "Partagé" ? ks[0] : r.console; off = state.lignes.filter((l) => !lineSr(l, col)); }
+    const it = (x, w) => ({ t: `${tag(x)}${w ? ` (${w})` : ""}`, fn: () => shiftBringAfter(S, kind, x, p) });
+    return [{ head: `Sur ${S.where}` }, ...on.map((x) => it(x, S.addr(L.find((z) => z.x === x).a))), off.length && { head: "Pas encore sur cet appareil" }, ...off.map((x) => it(x, ""))];
+  }
   // Entrées du clic droit pour la case p d'un espace (kind « box », « in » ou « out »)
   function shiftItems(kind, id, c, p) {
     const S = shiftSpace(kind, id, c); if (!S || !S.slots[p]) return [];
@@ -16779,6 +16821,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     return ["-",
       { t: `Insérer une ${nw} au-dessus (décale la suite)`, off: !room(p), fn: () => shiftInsertNew(S, kind, p, false) },
       { t: `Insérer une ${nw} en dessous (décale la suite)`, off: !room(p + 1), fn: () => shiftInsertNew(S, kind, p, true) },
+      { t: `Amener une ${nw} existante juste en dessous`, sub: () => shiftBringList(S, kind, p) },
       { t: "Insérer une ligne libre au-dessus", off: !ok(shiftDownPlan(S, p, 1)), fn: () => shiftApply(S, shiftDownPlan(S, p, 1)) },
       { t: "Insérer une ligne libre en dessous", off: !ok(shiftDownPlan(S, p + 1, 1)), fn: () => shiftApply(S, shiftDownPlan(S, p + 1, 1)) },
       { t: "Décaler de plusieurs lignes", sub: () => {
