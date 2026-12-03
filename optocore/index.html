@@ -1,0 +1,1488 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optocore Simulateur</title>
+<meta name="description" content="Simulateur hors matériel d'Optocore Control : créer une config, l'ouvrir ou l'enregistrer en .ocs, passer en ligne avec des vumètres qui bougent.">
+<script>
+// Thème posé avant l'affichage : "nuit" si choisi, ou si rien n'est choisi et que le système est sombre
+(function(){var t=null;try{t=localStorage.getItem("optosim-theme")}catch(e){}
+if(!t)t=(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";
+document.documentElement.setAttribute("data-theme",t)})();
+</script>
+<style>
+:root{
+  --bg:#ece9d8; --face:#f4f3ee; --win:#ffffff; --ink:#1b1b1b; --ink2:#5a5a5a; --line:#a7a6aa; --line2:#d4d0c8;
+  --group:#0046d5; --sel:#316ac5; --selink:#fff; --hover:#dfe8f6; --field:#ffffff; --fieldline:#7f9db9;
+  --tab:#f7f7f4; --tabon:#ffffff; --title1:#0a5ee0; --title2:#3b8cf5; --titleink:#fff;
+  --led-off:#1d2a1d; --meterbg:#101410; --green:#18c21c; --yellow:#f2e019; --red:#ef2222;
+  --dot:#c7ccd6; --dotline:#9aa3b2; --route:#c01414; --cross:#2a63d8;
+  --status:#ece9d8; --shadow:0 6px 24px rgba(0,0,0,.28);
+  --fs:12px; --fs-s:11px; --fs-l:14px;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#111214; --face:#1a1b1e; --win:#0c0c0d; --ink:#d6d6d6; --ink2:#8d9096; --line:#3a3c41; --line2:#2a2c30;
+  --group:#6ea2ff; --sel:#2f5fb8; --selink:#fff; --hover:#1f2a3d; --field:#16171a; --fieldline:#40444c;
+  --tab:#17181b; --tabon:#0c0c0d; --title1:#1b2a44; --title2:#223658; --titleink:#e8eefb;
+  --led-off:#0f150f; --meterbg:#050605; --dot:#2a2d33; --dotline:#454a53; --route:#ff4a4a; --cross:#5d8cff;
+  --status:#151619; --shadow:0 6px 30px rgba(0,0,0,.7);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:var(--fs)/1.35 Tahoma,Verdana,"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--sel);outline-offset:1px}
+
+/* Barre de titre + menus */
+.titlebar{display:flex;align-items:center;gap:10px;padding:5px 10px;background:linear-gradient(var(--title2),var(--title1));color:var(--titleink);font-weight:bold;font-size:var(--fs)}
+.titlebar .logo{width:16px;height:16px;flex:none}
+.titlebar .doc{font-weight:normal;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.titlebar .sim{margin-left:auto;font-weight:normal;font-size:var(--fs-s);background:rgba(255,255,255,.18);border-radius:3px;padding:1px 7px;white-space:nowrap}
+.menubar{display:flex;gap:0;background:var(--face);border-bottom:1px solid var(--line2);position:relative;z-index:30;flex-wrap:wrap}
+.menubar>div{position:relative}
+.menubar>div>button{background:none;border:0;padding:4px 9px;cursor:default}
+.menubar>div>button:hover,.menubar>div.open>button{background:var(--sel);color:var(--selink)}
+.menu{display:none;position:absolute;top:100%;left:0;min-width:230px;background:var(--win);border:1px solid var(--line);box-shadow:var(--shadow);padding:2px 0}
+.menubar>div.open .menu{display:block}
+.menu button{display:flex;justify-content:space-between;gap:24px;width:100%;text-align:left;background:none;border:0;padding:4px 20px 4px 24px;cursor:default;position:relative;white-space:nowrap}
+.menu button:hover{background:var(--sel);color:var(--selink)}
+.menu button[aria-checked="true"]::before{content:"✓";position:absolute;left:8px}
+.menu button[disabled]{opacity:.45}
+.menu kbd{font:inherit;opacity:.6}
+.menu hr{border:0;border-top:1px solid var(--line2);margin:3px 2px}
+
+/* Barre d'outils */
+.toolbar{display:flex;align-items:center;gap:2px;padding:3px 6px;background:var(--face);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tb{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 6px;border:1px solid transparent;border-radius:3px;background:none;cursor:default}
+.tb:hover{border-color:var(--line);background:var(--hover)}
+.tb[aria-pressed="true"]{border-color:var(--line);background:var(--hover);box-shadow:inset 0 1px 2px rgba(0,0,0,.18)}
+.tb svg{width:18px;height:18px;flex:none}
+.tb span{font-size:var(--fs-s)}
+.tsep{width:1px;height:22px;background:var(--line2);margin:0 4px}
+.tb.online[aria-pressed="true"]{background:#d9f5d6;border-color:#4fa84a;color:#174d14}
+:root[data-theme="dark"] .tb.online[aria-pressed="true"]{background:#173a17;border-color:#3f8a3a;color:#bff0b8}
+@media (max-width:1150px){.tb span{display:none}}
+
+/* Corps */
+.main{flex:1;display:flex;min-height:0}
+.tree{width:270px;flex:none;background:var(--win);border-right:1px solid var(--line);overflow:auto;padding:4px 0 10px;user-select:none}
+.tree ul{list-style:none;margin:0;padding:0}
+.tree li>.row{display:flex;align-items:center;gap:4px;padding:1px 6px;white-space:nowrap;cursor:default}
+.tree li>.row:hover{background:var(--hover)}
+.tree li>.row.sel{background:var(--sel);color:var(--selink)}
+.tree .tw{width:11px;height:11px;border:1px solid var(--dotline);background:var(--win);color:var(--ink);font-size:9px;line-height:9px;text-align:center;flex:none;padding:0;cursor:pointer}
+.tree .tw.empty{visibility:hidden}
+.tree .sub .row{padding-left:38px;color:var(--ink2)}
+.tree .sub .row.sel{color:var(--selink)}
+.tree .lab{overflow:hidden;text-overflow:ellipsis}
+.tree .chip{display:inline-block;width:8px;height:8px;border-radius:1px;margin-left:2px;flex:none;border:1px solid rgba(0,0,0,.3)}
+.tree .root .row{font-weight:bold}
+.dev-ico{width:18px;height:14px;flex:none}
+.blink{animation:blink .5s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.blink{animation:none}}
+
+.work{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
+.tabs{display:flex;gap:0;padding:6px 8px 0;align-items:flex-end}
+.tabs button{border:1px solid var(--line);border-bottom:0;background:var(--tab);padding:4px 12px;margin-right:-1px;border-radius:3px 3px 0 0;cursor:default}
+.tabs button[aria-selected="true"]{background:var(--tabon);position:relative;top:1px;padding-bottom:6px;border-top:2px solid #f0a12a}
+.tabs .devtitle{margin-left:auto;padding:0 6px 4px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pane{flex:1;min-height:0;overflow:auto;background:var(--tabon);border-top:1px solid var(--line);margin:0 8px 8px;border:1px solid var(--line)}
+.empty{padding:40px 24px;color:var(--ink2);max-width:520px}
+.empty b{color:var(--ink)}
+.empty button{margin-top:10px}
+
+/* Bandeau gains */
+.strip{padding:8px 10px 4px;border-bottom:1px solid var(--line2);overflow-x:auto}
+.strip-in{display:flex;gap:0;align-items:flex-end;width:max-content}
+.sc{width:15px;display:flex;flex-direction:column;align-items:center;position:relative}
+.sc .fad{position:relative;width:15px;height:64px;cursor:ns-resize;touch-action:none}
+.sc .fad::before{content:"";position:absolute;left:7px;top:2px;bottom:2px;width:1px;background:var(--dotline)}
+.sc .knob{position:absolute;left:3px;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff8,transparent 55%),var(--k,#d9d9d9);border:1px solid rgba(0,0,0,.35);transform:translateY(50%)}
+.sc .vm{position:absolute;left:11px;bottom:2px;width:3px;height:0;background:var(--green)}
+.sc .ph{width:9px;height:9px;border-radius:50%;margin-top:5px;border:1px solid rgba(0,0,0,.3);background:var(--dot);cursor:pointer;padding:0}
+.sc .ph.on{background:radial-gradient(circle at 35% 35%,#fff8,transparent 55%),#c81818}
+.sc .n{font-size:9px;color:var(--ink2);margin-top:2px;height:11px}
+.sc .n.ten{color:var(--ink)}
+.sc.off .knob,.sc.off .ph{opacity:.35}
+.strip-lab{display:flex;flex-direction:column;justify-content:flex-end;margin-right:6px;font-size:var(--fs-s);color:var(--ink2);text-align:right}
+.strip-lab div:first-child{height:64px;line-height:64px}
+
+/* Groupes de 16 voies */
+.groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(390px,1fr));gap:8px 12px;padding:8px 10px 14px}
+fieldset{border:1px solid var(--line2);border-radius:4px;margin:0;padding:2px 8px 8px;min-width:0}
+legend{color:var(--group);padding:0 3px}
+.ch{display:grid;grid-template-columns:24px minmax(80px,1fr) 70px 24px 104px;gap:4px;align-items:center;margin-top:3px}
+.outs .ch{grid-template-columns:24px minmax(70px,1fr) minmax(90px,1.25fr) 64px 104px}
+.ins.nogain .ch{grid-template-columns:24px minmax(80px,1fr) 104px}
+.ch.head{color:var(--ink2);margin-top:4px}
+.ch .no{text-align:right;color:var(--ink2);font-variant-numeric:tabular-nums}
+.ch .no small{display:block;font-size:9px;line-height:1;color:var(--ink2)}
+.ch input[type=text],.ch select{height:21px;border:1px solid var(--fieldline);background:var(--field);padding:0 3px;min-width:0;width:100%;border-radius:0}
+.ch input[type=checkbox]{margin:0 auto;width:13px;height:13px}
+.ch.offring .no,.ch.offring input[type=text]{opacity:.55}
+.ch.offring .no::after{content:"";}
+.lvl{position:relative;height:13px;background:var(--meterbg);border:1px solid #000;cursor:context-menu;overflow:hidden}
+.lvl .bar{position:absolute;inset:1px;background:linear-gradient(90deg,var(--green) 0,var(--green) var(--wz,66%),var(--yellow) var(--wz,66%),var(--yellow) 95%,var(--red) 95%);-webkit-mask:repeating-linear-gradient(90deg,#000 0 5px,transparent 5px 6px);mask:repeating-linear-gradient(90deg,#000 0 5px,transparent 5px 6px)}
+.lvl .cov{position:absolute;top:0;bottom:0;right:0;width:100%;background:var(--meterbg)}
+.lvl .pk{position:absolute;top:1px;bottom:1px;width:2px;background:#fff;left:0;opacity:0}
+.lvl.clip{border-color:var(--red)}
+.note{color:var(--ink2);padding:6px 10px 0;font-size:var(--fs-s)}
+
+/* Matrice */
+.mx-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 10px;border-bottom:1px solid var(--line2)}
+.mx-top select{height:22px;border:1px solid var(--fieldline);background:var(--field)}
+.mx-info{min-height:16px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.mx-wrap{overflow:auto;padding:6px 10px 14px}
+.mx-wrap canvas{display:block;cursor:crosshair}
+
+/* Barre d'état */
+.status{display:flex;gap:0;border-top:1px solid var(--line);background:var(--status);font-size:var(--fs-s);white-space:nowrap;overflow:hidden}
+.status>div{padding:3px 8px;border-right:1px solid var(--line2);overflow:hidden;text-overflow:ellipsis}
+.status .grow{flex:1}
+.status .on{color:#1c8a17;font-weight:bold}
+:root[data-theme="dark"] .status .on{color:#62d65b}
+.status .warn{color:#b26b00;font-weight:bold}
+:root[data-theme="dark"] .status .warn{color:#f2b13b}
+
+/* Fenêtres */
+.dlg-back{position:fixed;inset:0;background:rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;z-index:50;padding:12px}
+.dlg{background:var(--face);border:1px solid var(--title1);box-shadow:var(--shadow);max-width:100%;max-height:100%;display:flex;flex-direction:column;border-radius:6px 6px 2px 2px;overflow:hidden}
+.dlg>header{display:flex;align-items:center;justify-content:space-between;padding:5px 6px 5px 10px;background:linear-gradient(var(--title2),var(--title1));color:var(--titleink);font-weight:bold}
+.dlg>header button{width:21px;height:21px;border:1px solid #fff8;border-radius:3px;background:#d8553b;color:#fff;font-weight:bold;line-height:1;padding:0}
+.dlg .body{padding:10px 12px;overflow:auto;display:flex;gap:12px}
+.dlg .body>.col{flex:1;min-width:0}
+.dlg .btns{display:flex;flex-direction:column;gap:6px;min-width:88px}
+.dlg .btns.row{flex-direction:row;justify-content:flex-end;padding:0 12px 12px}
+.btn{min-width:80px;height:24px;padding:0 10px;border:1px solid #003c74;border-radius:3px;background:linear-gradient(#fff,#ecebe6);color:#1b1b1b;cursor:default}
+.btn:hover{box-shadow:inset 0 0 0 1px #f8b330}
+:root[data-theme="dark"] .btn{background:linear-gradient(#2b2d31,#222327);color:var(--ink);border-color:#4f5560}
+.dlg fieldset{margin-bottom:8px}
+.form{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;align-items:center}
+.form select,.form input[type=text],.form input[type=number],.dlg table select,.dlg table input[type=text],.dlg table input[type=number]{height:22px;border:1px solid var(--fieldline);background:var(--field);padding:0 3px;min-width:0;width:100%}
+.dlg table{border-collapse:collapse;width:100%}
+.dlg td,.dlg th{padding:2px 4px;text-align:left;font-weight:normal;color:var(--ink)}
+.dlg th{color:var(--ink2)}
+.dlg td.num{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.dlg tr.dis td{opacity:.5}
+.dlg .hint{color:var(--ink2);font-size:var(--fs-s);margin:4px 0 0}
+.dlg .ring{font-variant-numeric:tabular-nums}
+.ring.over{color:var(--red);font-weight:bold}
+.progress{height:16px;border:1px solid var(--line);background:var(--win);margin:10px 0 4px;overflow:hidden}
+.progress div{height:100%;width:0;background:repeating-linear-gradient(90deg,#2fb42a 0 9px,transparent 9px 11px);transition:width .2s}
+.logl{font-family:Consolas,"Lucida Console",monospace;font-size:11px;max-height:50vh;overflow:auto;background:var(--win);border:1px solid var(--line);padding:4px 6px;min-width:min(560px,80vw)}
+.logl div{white-space:pre-wrap}
+.logl .e{color:var(--red)}
+.logl .ok{color:#1c8a17}
+:root[data-theme="dark"] .logl .ok{color:#62d65b}
+
+/* Menu contextuel */
+.ctx{position:fixed;z-index:60;background:var(--win);border:1px solid var(--line);box-shadow:var(--shadow);padding:2px 0;min-width:210px}
+.ctx button{display:block;width:100%;text-align:left;background:none;border:0;padding:4px 18px;cursor:default;white-space:nowrap}
+.ctx button:hover{background:var(--sel);color:var(--selink)}
+.ctx hr{border:0;border-top:1px solid var(--line2);margin:3px 2px}
+
+/* Vumètres flottants */
+.float{position:fixed;z-index:40;width:96px;background:#0a0a0a;border:1px solid #444;color:#ddd;box-shadow:var(--shadow);user-select:none;font-size:11px}
+.float header{display:flex;justify-content:space-between;align-items:center;padding:2px 4px;background:linear-gradient(#2d6be0,#174bb5);color:#fff;font-weight:bold;cursor:move;touch-action:none}
+.float header button{background:#d8553b;border:1px solid #fff8;color:#fff;width:15px;height:15px;line-height:1;padding:0;font-size:10px;border-radius:2px}
+.float .fb{padding:4px 6px 6px}
+.float .fv{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+.float .fm{display:flex;gap:6px;height:150px;margin-top:4px}
+.float .sc2{display:flex;flex-direction:column;justify-content:space-between;font-size:9px;color:#bbb;text-align:right;width:22px}
+.float .vbar{position:relative;width:26px;background:#050505;border:1px solid #333}
+.float .vbar .bar{position:absolute;inset:1px;background:linear-gradient(0deg,var(--green) 0,var(--green) var(--wz,66%),var(--yellow) var(--wz,66%),var(--yellow) 95%,var(--red) 95%);-webkit-mask:repeating-linear-gradient(0deg,#000 0 3px,transparent 3px 4px);mask:repeating-linear-gradient(0deg,#000 0 3px,transparent 3px 4px)}
+.float .vbar .cov{position:absolute;left:0;right:0;top:0;background:#050505;height:100%}
+.float .fn{margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#bbb}
+.float .ph48{color:#ff5a5a}
+
+/* Téléphone */
+.navbtn{display:none}
+@media (max-width:760px){
+  .navbtn{display:inline-flex}
+  .tree{position:fixed;left:0;top:0;bottom:0;z-index:45;width:min(86vw,320px);transform:translateX(-102%);transition:transform .18s;box-shadow:var(--shadow)}
+  .tree.show{transform:none}
+  .groups{grid-template-columns:1fr;padding:6px}
+  .ch{grid-template-columns:22px minmax(60px,1fr) 62px 20px 74px}
+  .outs .ch{grid-template-columns:22px minmax(56px,1fr) minmax(70px,1.2fr) 58px 60px}
+  .ins.nogain .ch{grid-template-columns:22px minmax(60px,1fr) 90px}
+  .pane{margin:0 4px 4px}
+  .tabs{padding:6px 4px 0}
+  .tabs .devtitle{font-size:var(--fs-s)}
+  .status .hide-s{display:none}
+  .dlg .body{flex-direction:column}
+  .dlg .btns{flex-direction:row;flex-wrap:wrap}
+  .titlebar .doc{display:none}
+}
+.scrim{display:none}
+@media (max-width:760px){.scrim.show{display:block;position:fixed;inset:0;z-index:44;background:rgba(0,0,0,.3)}}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="titlebar">
+  <svg class="logo" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="#ffd34d" stroke-width="2"/><circle cx="8" cy="8" r="2.2" fill="#7ee06d"/></svg>
+  <span>Optocore Control</span><span class="doc" id="docname"></span>
+  <span class="sim" title="Aucun matériel n'est contacté : tout est simulé dans cette page">Simulation, sans matériel</span>
+</div>
+<nav class="menubar" id="menubar">
+  <div><button>Fichier</button><div class="menu">
+    <button data-a="new">Nouveau</button>
+    <button data-a="open">Ouvrir un .ocs…<kbd>Ctrl+O</kbd></button>
+    <button data-a="demo">Ouvrir la config de démo</button>
+    <button data-a="save">Enregistrer en .ocs<kbd>Ctrl+S</kbd></button>
+    <hr><button data-a="csv">Exporter en CSV…</button>
+  </div></div>
+  <div><button>Affichage</button><div class="menu">
+    <button data-a="log">Journal</button>
+    <button data-a="floats">Vumètres flottants</button>
+    <button data-a="tree">Arbre réseau</button>
+    <hr><button data-a="night" role="menuitemcheckbox" id="m-night">Mode nuit</button>
+  </div></div>
+  <div><button>Réglages</button><div class="menu">
+    <button data-a="online" role="menuitemcheckbox" id="m-online">Mode en ligne</button>
+    <button data-a="config">Configuration…</button>
+    <button data-a="multi">Plusieurs voies…</button>
+    <button data-a="options">Options…</button>
+    <button data-a="local">Réglages locaux…</button>
+    <hr><button data-a="receive">Recevoir du réseau</button>
+    <button data-a="send">Envoyer au réseau</button>
+  </div></div>
+  <div><button>Simulation</button><div class="menu">
+    <button data-a="sig-show" role="menuitemradio" id="m-sig-show">Signal : concert simulé</button>
+    <button data-a="sig-mic" role="menuitemradio" id="m-sig-mic">Signal : micro de l'ordinateur</button>
+    <hr><button data-a="fault">Panne de l'appareil sélectionné</button>
+    <button data-a="fiber" role="menuitemcheckbox" id="m-fiber">Fibre coupée dans le ring</button>
+    <hr><button data-a="nextsong">Passer au morceau suivant</button>
+  </div></div>
+  <div><button>Aide</button><div class="menu">
+    <button data-a="about">À propos du simulateur</button>
+  </div></div>
+</nav>
+<div class="toolbar" id="toolbar">
+  <button class="tb navbtn" data-a="tree" title="Arbre réseau"><svg viewBox="0 0 18 18"><path d="M3 4h12M3 9h12M3 14h12" stroke="currentColor" stroke-width="2"/></svg><span>Réseau</span></button>
+  <button class="tb" data-a="new" title="Nouveau"><svg viewBox="0 0 18 18"><path d="M4 1.5h7l3.5 3.5v11.5H4z" fill="#fff" stroke="#444"/><path d="M11 1.5V5h3.5" fill="none" stroke="#444"/></svg><span>Nouveau</span></button>
+  <button class="tb" data-a="open" title="Ouvrir un .ocs"><svg viewBox="0 0 18 18"><path d="M1.5 4.5h5l1.5 1.5h6.5v9h-13z" fill="#f4cf55" stroke="#8a6d10"/><path d="M3 8h13.5l-2 7.5H1.5z" fill="#fbe08a" stroke="#8a6d10"/></svg><span>Ouvrir</span></button>
+  <button class="tb" data-a="save" title="Enregistrer en .ocs"><svg viewBox="0 0 18 18"><rect x="2" y="2" width="14" height="14" rx="1" fill="#3a5fb0" stroke="#1f3570"/><rect x="5" y="2.5" width="8" height="5" fill="#e9edf6"/><rect x="4.5" y="10" width="9" height="5.5" fill="#cdd6ea"/></svg><span>Enregistrer</span></button>
+  <i class="tsep"></i>
+  <button class="tb" data-a="receive" title="Recevoir du réseau"><svg viewBox="0 0 18 18"><path d="M16 9H5M9 4.5 4.5 9 9 13.5" fill="none" stroke="#e8a316" stroke-width="2.4"/></svg><span>Recevoir</span></button>
+  <button class="tb" data-a="send" title="Envoyer au réseau"><svg viewBox="0 0 18 18"><path d="M2 9h11M9 4.5 13.5 9 9 13.5" fill="none" stroke="#2c9a2a" stroke-width="2.4"/></svg><span>Envoyer</span></button>
+  <i class="tsep"></i>
+  <button class="tb online" data-a="online" id="tb-online" aria-pressed="false" title="Mode en ligne"><svg viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.5" fill="none" stroke="#e0b020" stroke-width="2"/><circle cx="9" cy="9" r="2.6" fill="#3cbf3c"/></svg><span>En ligne</span></button>
+  <button class="tb" data-a="config" title="Configuration"><svg viewBox="0 0 18 18"><rect x="2" y="3" width="14" height="4" fill="#6b7a90" stroke="#333"/><rect x="2" y="9" width="14" height="4" fill="#6b7a90" stroke="#333"/><circle cx="4.5" cy="5" r="1" fill="#7ee06d"/><circle cx="4.5" cy="11" r="1" fill="#7ee06d"/></svg><span>Configuration</span></button>
+  <button class="tb" data-a="local" title="Réglages locaux"><svg viewBox="0 0 18 18"><path d="M4 2v14M9 2v14M14 2v14" stroke="#666"/><rect x="2.5" y="9" width="3" height="3" fill="#c8301f"/><rect x="7.5" y="4" width="3" height="3" fill="#2c9a2a"/><rect x="12.5" y="11" width="3" height="3" fill="#e8a316"/></svg><span>Réglages locaux</span></button>
+  <button class="tb" data-a="multi" title="Plusieurs voies"><svg viewBox="0 0 18 18"><path d="M3 4h12M3 8h12M3 12h12M3 16h8" stroke="#2c9a2a" stroke-width="2"/></svg><span>Plusieurs voies</span></button>
+  <button class="tb" data-a="floats" title="Vumètres flottants"><svg viewBox="0 0 18 18"><rect x="5" y="1.5" width="8" height="15" fill="#111"/><rect x="6.5" y="9" width="5" height="6" fill="#18c21c"/><rect x="6.5" y="5.5" width="5" height="3" fill="#f2e019"/><rect x="6.5" y="3" width="5" height="2" fill="#ef2222"/></svg><span>Vumètres</span></button>
+  <button class="tb" data-a="log" title="Journal"><svg viewBox="0 0 18 18"><rect x="3" y="1.5" width="12" height="15" fill="#fff" stroke="#555"/><path d="M5.5 5h7M5.5 8h7M5.5 11h5" stroke="#555"/></svg><span>Journal</span></button>
+  <button class="tb" data-a="options" title="Options"><svg viewBox="0 0 18 18"><circle cx="9" cy="9" r="3" fill="none" stroke="#555" stroke-width="2"/><path d="M9 1.5v3M9 13.5v3M1.5 9h3M13.5 9h3M3.7 3.7l2.1 2.1M12.2 12.2l2.1 2.1M3.7 14.3l2.1-2.1M12.2 5.8l2.1-2.1" stroke="#555" stroke-width="2"/></svg><span>Options</span></button>
+</div>
+<div class="main">
+  <aside class="tree" id="tree" aria-label="Réseau"></aside>
+  <div class="scrim" id="scrim"></div>
+  <section class="work">
+    <div class="tabs" role="tablist" id="tabs">
+      <button role="tab" data-tab="in" aria-selected="true">Entrées</button>
+      <button role="tab" data-tab="out" aria-selected="false">Sorties</button>
+      <button role="tab" data-tab="mx" aria-selected="false">Matrice</button>
+      <div class="devtitle" id="devtitle"></div>
+    </div>
+    <div class="pane" id="pane"></div>
+  </section>
+</div>
+<div class="status" id="status">
+  <div class="grow" id="st-msg">Prêt</div>
+  <div id="st-ring" class="hide-s"></div>
+  <div id="st-rate" class="hide-s"></div>
+  <div id="st-mode">Hors ligne</div>
+</div>
+<input type="file" id="file" accept=".ocs,.OCS,text/plain" hidden>
+
+<script>
+"use strict";
+/* ================================================================
+   Simulateur Optocore Control
+   - le modèle suit les scripts .ocs d'Optocore Control 2.21 (texte UTF-16)
+   - les lignes non comprises sont gardées telles quelles et réécrites
+   ================================================================ */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+             set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ---------------- Types d'appareils ---------------- */
+const DEVICE_TYPES = ["SD8", "YS2", "DD2FR-FX", "DD2FE", "DD4MR-FX", "DD4ME", "DD6NE", "M8", "M12", "DD32R-FX", "DD32E", "DD32", "PTP32E", "LX4A", "LX4A-96k", "LX4AP", "LX4B", "LX4B-96k", "YG2", "X6R-FX-16MicIn", "X6R-FX-16LineIn", "X6R-FX-16LineOut", "X6R-FX-16AES", "X6R-FX-16ASRC", "X6R-FX-8DualMic", "X6R-FX-8MicIn/8LineOut", "X6R-FX-8MicIn/8LineIn", "X6R-FX-8LineIn/8LineOut", "X6R-FX-8AES/8LineOut", "X6R-FX-8AES/8LineIn", "X6R-FX-8AES/8MicIn", "X6R-FX-8ASRC/8LineOut", "X6R-FX-8ASRC/8LineIn", "X6R-FX-8ASRC/8MicIn", "X6R-FX-8Intercom", "X6R-FX", "X6R-TP-16MicIn", "X6R-TP-16LineIn", "X6R-TP-16LineOut", "X6R-TP-16AES", "X6R-TP-8DualMic", "X6R-TP-8MicIn/8LineOut", "X6R-TP-8MicIn/8LineIn", "X6R-TP-8LineIn/8LineOut", "X6R-TP-8AES/8LineOut", "X6R-TP-8AES/8LineIn", "X6R-TP-8AES/8MicIn", "X6R-TP", "X6", "X6P", "X6P-16In", "X6P-8/8", "Y3R-TP", "V3R-FX-8MicIn", "V3R-FX-8LineIn", "V3R-FX-8LineOut", "V3R-FX-4Intercom", "V3R-TP-8MicIn", "V3R-TP-8LineIn", "V3R-TP-8LineOut", "PG16-16MI-FX", "PG16-16MI-TP", "PG16-16LI-FX", "PG16-16LI-TP", "PG16-16LO-FX", "PG16-16LO-TP", "PG16-8MI-8LO-FX", "PG16-8MI-8LO-TP", "PG16-8MI-8LI-FX", "PG16-8MI-8LI-TP", "PG16-8LI-8LO-FX", "PG16-8LI-8LO-TP", "PG16-8DMPRE-FX", "PG16-8DMPRE-TP", "PG16-8AE-FX", "PG16-8AE-TP", "PG16-8AE-SRC-FX", "PG16-4AE-8MI-FX", "PG16-4AE-8MI-TP", "PG16-4AE-8LI-FX", "PG16-4AE-8LI-TP", "PG16-4AE-8LO-FX", "PG16-4AE-8LO-TP", "PG16-4AE-SRC-8MI-FX", "PG16-4AE-SRC-8LI-FX", "PG16-4AE-SRC-8LO-FX", "PG32-AES-FX", "PG2-MADI-C-FX", "PG2-MADI-F-FX", "PG8-8MI-FX", "PG8-8MI-TP", "PG8-8LI-FX", "PG8-8LI-TP", "PG8-8LO-FX", "PG8-8LO-TP", "PG8-INTERCOM-FX", "PG4-INTERCOM-FX", "Mux22-MR", "Mux22-MR/MR", "Mux22-MR/MADI", "Mux22-MR/Intercom", "Mux22-IVT", "Mux22-IVT/IVT", "Mux22-IVT/MADI", "Mux22-IVT/Intercom", "Route66", "FMI-4", "FMI-8", "FM1-TP"];
+const PORT_MODULES = ["Generic", "X6-16In", "X6-16Out", "X6-8/8", "X6R-16MicIn", "X6R-16LineIn", "X6R-16LineOut", "X6R-16AES", "X6R-8DualMic", "X6R-8MicIn/8LineOut", "X6R-8MicIn/8LineIn", "X6R-8LineIn/8LineOut", "X6R-8AES/8LineOut", "X6R-8Intercom", "V3R-8MicIn", "V3R-8LineIn", "V3R-8LineOut", "V3R-4Intercom"];
+const PORT_IO = ["16 In", "16 Out", "8/8 Standard", "8/8 Reverse", "8 In Reverse", "8 Out Reverse"];
+const MADI_FMT = ["AES10-2003", "AES10-1991", "Disabled"];
+
+// Entrées / sorties d'une désignation de module (« 8MicIn/8LineOut », « 16MI », « 8AE »…)
+function ioFromTokens(s) {
+  let r = { in: 0, out: 0, mic: false, outGain: false };
+  for (const m of s.matchAll(/(\d+)\s*(MicIn|LineIn|LineOut|AES|ASRC|Intercom|DualMic|MI|LI|LO|AE|DMPRE|In|Out)\b/gi)) {
+    const n = +m[1], k = m[2].toLowerCase();
+    if (k === "micin" || k === "mi") { r.in += n; r.mic = true; }
+    else if (k === "dualmic" || k === "dmpre") { r.in += 2 * n; r.mic = true; }
+    else if (k === "linein" || k === "li" || k === "in") r.in += n;
+    else if (k === "lineout" || k === "lo" || k === "out") { r.out += n; r.outGain = true; }
+    else { r.in += n; r.out += n; }
+  }
+  if (/INTERCOM/i.test(s) && !r.in) { const n = +(s.match(/PG(\d+)/i) || [0, 8])[1]; r.in = r.out = n; }
+  return r;
+}
+function typeInfo(type) {
+  const t = String(type || "");
+  const P = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => "Port " + (a + i));
+  const M = (n) => Array.from({ length: n }, (_, i) => "MADI " + (i + 1));
+  if (/^SD8/.test(t)) return { in: 64, out: 64, madi: null, ports: [], label: "Console DiGiCo" };
+  if (/^YS2/.test(t)) return { in: 64, out: 64, madi: null, ports: [], label: "Interface Yamaha" };
+  if (/^PTP32E/.test(t)) return { in: 32, out: 32, madi: null, ports: [], label: "Appareil" };
+  if (/^DD6NE/.test(t)) return { in: 64, out: 64, madi: null, ports: [], label: "Appareil" };
+  if (/^Mux22/.test(t)) return { in: /MADI/.test(t) ? 64 : /Intercom/.test(t) ? 8 : 0, out: /MADI/.test(t) ? 64 : /Intercom/.test(t) ? 8 : 0, madi: null, ports: [], label: "BroaMan" };
+  if (/^Route66/.test(t)) return { in: 0, out: 0, madi: null, ports: [], label: "BroaMan (vidéo)" };
+  if (/^FM1/.test(t)) return { in: 1, out: 1, madi: null, ports: [], label: "Intercom RTS" };
+  if (/^Y3R/.test(t)) return { in: 16, out: 16, mic: true, outGain: true, madi: null, ports: P(2, 8), label: "Module" };
+  if (/^PG2-MADI/.test(t)) return { in: 0, out: 0, madi: M(2), ports: [], label: "ProGrid MADI" };
+  if (/^PG32-AES/.test(t)) return { in: 32, out: 32, madi: null, ports: [], label: "ProGrid" };
+  if (/^DD2F/.test(t)) return { in: 0, out: 0, madi: M(2), ports: [], label: "Interface MADI 2 ports" };
+  if (/^DD4M/.test(t) || /^M8/.test(t)) return { in: 0, out: 0, madi: M(4), ports: [], label: "Interface MADI 4 ports" };
+  if (/^M12/.test(t)) return { in: 0, out: 0, madi: M(8), ports: [], label: "Interface MADI" };
+  if (/^DD32R/.test(t)) return { in: 0, out: 0, madi: null, ports: P(1, 8), label: "Châssis 8 ports" };
+  if (/^DD32/.test(t)) return { in: 0, out: 0, madi: null, ports: P(1, 4), label: "Châssis 4 ports" };
+  if (/^LX4/.test(t)) return { in: 48, out: 16, mic: true, outGain: true, madi: null, ports: [], label: "Stage box" };
+  if (/^YG2/.test(t)) return { in: 64, out: 64, madi: null, ports: [], label: "Interface Yamaha" };
+  if (/^FMI-(\d+)/.test(t)) { const n = +t.match(/^FMI-(\d+)/)[1]; return { in: n, out: n, madi: null, ports: [], label: "Intercom RTS" }; }
+  if (/^(X6R|X6P|X6|V3R|Y3R|DM1)/.test(t)) {
+    const rest = t.replace(/^(X6R|X6P|X6|V3R|Y3R|DM1)(-(FX|TP))?-?/, "");
+    const r = /^8\/8$/.test(rest) ? { in: 8, out: 8, mic: false, outGain: true } : ioFromTokens(rest);
+    return { ...r, madi: null, ports: P(2, 8), label: "Module" };
+  }
+  if (/^PG/.test(t)) { const r = ioFromTokens(t.replace(/^PG\d+-/, "")); return { ...r, madi: null, ports: [], label: "ProGrid" }; }
+  return { in: 0, out: 0, madi: null, ports: [], label: "Appareil" };
+}
+function portIO(p) {
+  if (!p || p.mod === "Disabled") return { in: 0, out: 0, mic: false, outGain: false };
+  const io = p.io || "";
+  let i = 0, o = 0;
+  if (/^16 In/.test(io)) i = 16; else if (/^16 Out/.test(io)) o = 16;
+  else if (/^8\/8/.test(io)) { i = 8; o = 8; } else if (/^8 In/.test(io)) i = 8; else if (/^8 Out/.test(io)) o = 8;
+  const mic = /MicIn|DualMic/i.test(p.mod), outGain = /LineOut/i.test(p.mod);
+  return { in: i, out: o, mic, outGain };
+}
+function defaultPortIO(mod) {
+  if (/16MicIn|16LineIn|16In|DualMic/.test(mod)) return "16 In";
+  if (/16LineOut|16Out/.test(mod)) return "16 Out";
+  if (/V3R-8(MicIn|LineIn)/.test(mod)) return "8 In Reverse";
+  if (/V3R-8LineOut/.test(mod)) return "8 Out Reverse";
+  return "8/8 Standard";
+}
+
+/* ---------------- Modèle ---------------- */
+// cfg = { name, header, sys, mapIds, devices:{id:Dev}, tail:[lignes brutes] }
+// Dev = { id, type, name, seq:[...], idext, clock:[...], ports:{label:{mod,io}}, madi:[{key,fmt,n}], madiOld,
+//         cin:{key:{name,gain,flags}}, cout:{key:{name,src:{id,n}|null,none,gain}}, mapCount, color:{bg,fg} }
+let cfg = null, snapshot = null, fileName = "";
+let sel = { id: null, tab: LS.get("optosim-tab", "in"), mxSrc: null };
+const st = { online: false, connecting: false, devState: {}, faults: {}, fiber: false, signal: LS.get("optosim-signal", "show"),
+             warn: LS.get("optosim-warn", -20), floats: LS.get("optosim-floats", []), log: [], t0: performance.now(), songShift: 0 };
+
+function newDev(id, type) {
+  const ti = typeInfo(type);
+  const d = { id, type, name: "", seq: [{ k: "idext" }, { k: "clock" }, { k: "raw", s: `SetDeviceEthernet(ID ${id}, On, On);` }, { k: "ports" }, { k: "madi" }, { k: "chans" }],
+    idext: "No", clock: ["48 kHz", "Auto"], ports: {}, madi: [], madiOld: false, cin: {}, cout: {}, mapCount: null, color: null };
+  for (const p of ti.ports) d.ports[p] = { mod: "Disabled", io: "" };
+  if (ti.madi) for (const m of ti.madi) {
+    const first = m === "MADI 1";
+    d.madi.push({ key: m + " IN", fmt: first ? "AES10-2003" : "Disabled", n: 64 }, { key: m + " OUT", fmt: first ? "AES10-2003" : "Disabled", n: 64 });
+  }
+  return d;
+}
+function emptyCfg() {
+  return { name: "Nouvelle config", header: null, sys: 256, mapIds: 0, devices: {}, tail: [], mapRaw: {} };
+}
+
+// Liste des voies d'un appareil : [{key, gi, port, pn, mic|outGain}]
+function layout(d) {
+  const ti = typeInfo(d.type);
+  const ins = [], outs = [];
+  if (ti.madi && !d.madiOld) {
+    for (const dir of ["IN", "OUT"]) {
+      let g = 0;
+      for (const m of ti.madi) {
+        const e = d.madi.find((x) => x.key.toUpperCase() === (m + " " + dir).toUpperCase());
+        if (!e || e.fmt === "Disabled") continue;
+        for (let k = 1; k <= e.n; k++) { g++; (dir === "IN" ? ins : outs).push(d.plain ? { key: "|" + g, gi: g, port: null, pn: g, via: m, mic: false, outGain: false } : { key: m + "|" + k, gi: g, port: m, pn: k, mic: false, outGain: false }); }
+      }
+    }
+  } else {
+    let gi = 0, go = 0;
+    for (let k = 0; k < ti.in; k++) { gi++; ins.push({ key: "|" + gi, gi, port: null, pn: gi, mic: !!ti.mic }); }
+    for (let k = 0; k < ti.out; k++) { go++; outs.push({ key: "|" + go, gi: go, port: null, pn: go, outGain: !!ti.outGain }); }
+    for (const p of ti.ports) {
+      const io = portIO(d.ports[p]);
+      for (let k = 0; k < io.in; k++) { gi++; ins.push({ key: "|" + gi, gi, port: null, pn: gi, mic: io.mic, via: p }); }
+      for (let k = 0; k < io.out; k++) { go++; outs.push({ key: "|" + go, gi: go, port: null, pn: go, outGain: io.outGain, via: p }); }
+    }
+    // voies citées dans le fichier au-delà de ce que l'on sait du type
+    const maxIn = Math.max(0, ...Object.keys(d.cin).filter((k) => k[0] === "|").map((k) => +k.slice(1)));
+    const maxOut = Math.max(0, ...Object.keys(d.cout).filter((k) => k[0] === "|").map((k) => +k.slice(1)));
+    while (gi < maxIn) { gi++; ins.push({ key: "|" + gi, gi, port: null, pn: gi, mic: d.cin["|" + gi]?.gain != null }); }
+    while (go < maxOut) { go++; outs.push({ key: "|" + go, gi: go, port: null, pn: go, outGain: d.cout["|" + go]?.gain != null }); }
+  }
+  for (const c of ins) { const x = d.cin[c.key]; if (x && x.gain != null) c.mic = true; }
+  for (const c of outs) { const x = d.cout[c.key]; if (x && x.gain != null) c.outGain = true; }
+  return { ins, outs };
+}
+const layoutCache = new Map();
+function L(d) { let l = layoutCache.get(d); if (!l) { l = layout(d); layoutCache.set(d, l); } return l; }
+function touchLayout(d) { layoutCache.delete(d); }
+function mapCount(d) { return d.mapCount == null ? L(d).ins.length : Math.max(0, d.mapCount); } // canaux réservés sur le ring
+function onRing(d) { return Math.min(mapCount(d), L(d).ins.length); } // entrées réellement sur le ring
+function devList() { return Object.values(cfg.devices).sort((a, b) => a.id - b.id); }
+function inData(d, c) { return d.cin[c.key] || (d.cin[c.key] = { name: "", gain: c.mic ? 0 : null, flags: c.mic ? ["Off"] : null }); }
+function outData(d, c) { return d.cout[c.key] || (d.cout[c.key] = { name: "", src: null, gain: c.outGain ? 0 : null }); }
+function inName(d, c) { const x = d.cin[c.key]; return (x && x.name) || ""; }
+function ringStart(d) { let s = 1; for (let id = 1; id < d.id; id++) s += cfg.devices[id] ? mapCount(cfg.devices[id]) : (cfg.mapRaw?.[id] || 0); return s; }
+function ringUsed() { return devList().reduce((a, d) => a + mapCount(d), 0) + Object.entries(cfg.mapRaw || {}).reduce((a, [id, n]) => a + (cfg.devices[id] ? 0 : n), 0); }
+function ringCap() { const r = devList()[0]?.clock?.[0] || "48 kHz"; return /96/.test(r) ? Math.floor(cfg.sys / 2) : cfg.sys; }
+function devLabel(d) { return `ID${d.id} - ${d.name || "Device " + d.id} - ${d.type}`; }
+function chLabel(d, c, dir) { return (c.port ? c.port + " " : "") + (dir === "in" ? "In " : "Out ") + c.pn; }
+
+/* ---------------- Lecture d'un .ocs ---------------- */
+function splitArgs(s) {
+  const out = []; let cur = "", q = false;
+  for (const ch of s) {
+    if (ch === '"') { q = !q; cur += ch; continue; }
+    if (ch === "," && !q) { out.push(cur.trim()); cur = ""; continue; }
+    cur += ch;
+  }
+  if (cur.trim() !== "" || out.length) out.push(cur.trim());
+  return out;
+}
+const unq = (s) => (s || "").replace(/^"|"$/g, "");
+const idOf = (s) => { const m = /^ID\s+(\d+)$/i.exec(s || ""); return m ? +m[1] : null; };
+const gainOf = (s) => { const m = /^([+-]?\d+(?:\.\d+)?)\s*dB/i.exec(s || ""); return m ? +m[1] : 0; };
+
+function parseOCS(text) {
+  text = text.replace(/^﻿/, "");
+  const lines = text.split(/\r?\n/);
+  const c = emptyCfg();
+  c.header = []; c.name = "";
+  let inBody = false, ended = false, tail = false, cur = null;
+  const TAIL = /^(SetMatrixVisibility|SetFloatLevelMeter|SetAutocalibrateParameters|SetYamahaEmulationModeMap|SetDeviceTextColor|SetDeviceBackgroundColor|SetFloatMacroButton)$/;
+  const TAILC = /^\/\/\s+(Matrix visibility|Float level meters|Autocalibration|GUI|Software Yamaha)/;
+  const ensure = (id) => c.devices[id] || (c.devices[id] = { ...newDev(id, ""), seq: [], ports: {}, madi: [] });
+  const once = (d, k) => { if (!d.seq.some((x) => x.k === k)) d.seq.push({ k }); };
+  for (const raw of lines) {
+    const line = raw.replace(/\s+$/, "");
+    if (ended) continue;
+    if (!inBody) { if (/^\{/.test(line.trim())) { inBody = true; continue; } if (line.trim() !== "" || c.header.length) c.header.push(line); continue; }
+    const t = line.trim();
+    if (t === "}") { inBody = false; ended = true; continue; }
+    if (t === "") continue;
+    if (t.startsWith("//")) {
+      if (TAILC.test(t)) { tail = true; if (!/GUI/.test(t)) c.tail.push(t); continue; }
+      if (/^\/\/\s+(Configration|Configuration|Audio input map|Device ID \d+)\s*$/.test(t)) continue;
+      if (tail) c.tail.push(t); else if (cur) cur.seq.push({ k: "raw", s: t }); else c.tail.push(t);
+      continue;
+    }
+    const m = /^(\w+)\((.*)\);?$/.exec(t);
+    if (!m) { (tail || !cur ? c.tail : cur.seq).push(tail || !cur ? t : { k: "raw", s: t }); continue; }
+    const cmd = m[1], a = splitArgs(m[2]);
+    const id = idOf(a[0]);
+    if (cmd === "SetConfigurationName") { c.name = unq(a[0]); continue; }
+    if (cmd === "SetAudioInputMap" && id) { const d = ensure(id); d._map = { start: +a[1], n: +a[2] }; c.mapIds = Math.max(c.mapIds, id); continue; }
+    if (cmd === "SetDeviceTextColor" && id) { const d = ensure(id); (d.color ||= {}).fg = a[1]; tail = true; continue; }
+    if (cmd === "SetDeviceBackgroundColor" && id) { const d = ensure(id); (d.color ||= {}).bg = a[1]; tail = true; continue; }
+    if (TAIL.test(cmd) || tail) { tail = true; c.tail.push(t); continue; }
+    if (!id) { (cur ? cur.seq : c.tail).push(cur ? { k: "raw", s: t } : t); continue; }
+    const d = ensure(id); cur = d;
+    switch (cmd) {
+      case "SetDevice": d.type = a[1]; break;
+      case "SetDeviceName": d.name = unq(a[1]); break;
+      case "SetDeviceIDExtension": d.idext = a.slice(1).join(", "); once(d, "idext"); break;
+      case "SetDeviceClock": d.clock = a.slice(1); once(d, "clock"); break;
+      case "SetDevicePort": { const lab = a[1]; d.ports[lab] = a[2] === "Disabled" ? { mod: "Disabled", io: "" } : { mod: a[2], io: a.slice(3).join(", ") }; once(d, "ports"); break; }
+      case "SetDevicePortMADI": d.madi.push({ key: a[1], fmt: a[2], n: +a[3] || 64 }); once(d, "madi"); break;
+      case "SetChannelName": case "SetChannelAnalogSettings": case "SetChannelAudioOutputMap": {
+        once(d, "chans");
+        let i = 1, port = null;
+        if (/^(MADI|Port)\b/i.test(a[1])) { port = a[1]; i = 2; }
+        const dm = /^(In|Out)\s+(\d+)$/i.exec(a[i]); if (!dm) { d.seq.push({ k: "raw", s: t }); break; }
+        const dir = dm[1].toLowerCase(), pn = +dm[2];
+        const key = (port && /^MADI/i.test(port) ? port : "") + "|" + pn;
+        const box = dir === "in" ? d.cin : d.cout;
+        const x = box[key] || (box[key] = dir === "in" ? { name: "", gain: null, flags: null } : { name: "", src: null, gain: null });
+        if (cmd === "SetChannelName") { x.name = unq(a[i + 1]); x.named = true; }
+        else if (cmd === "SetChannelAnalogSettings") { x.gain = gainOf(a[i + 1]); if (dir === "in") x.flags = a.slice(i + 2); else x.oflags = a.slice(i + 2); }
+        else { const sid = idOf(a[i + 1]); const sm = /^In\s+(\d+)$/i.exec(a[i + 2] || ""); x.src = sid && sm ? { id: sid, n: +sm[1] } : null; if (!sid) x.none = a[i + 2]; x.mapped = true; }
+        break;
+      }
+      default: d.seq.push({ k: "raw", s: t });
+    }
+  }
+  for (const d of Object.values(c.devices)) {
+    if (!d.type) { if (!d.seq.length && !Object.keys(d.cin).length && !Object.keys(d.cout).length) { if (d._map && d._map.n) (c.mapRaw ||= {})[d.id] = d._map.n; delete c.devices[d.id]; continue; } d.type = "Generic"; }
+    const ti = typeInfo(d.type);
+    for (const p of ti.ports) if (!d.ports[p]) d.ports[p] = { mod: "Disabled", io: "", auto: true };
+    if (ti.madi && !d.madi.length) d.madiOld = true;
+    if (ti.madi && !d.madiOld && [...Object.keys(d.cin), ...Object.keys(d.cout)].some((k) => k[0] === "|")) d.plain = true; // voies numérotées sans le port MADI
+    if (!d.seq.some((x) => x.k === "chans")) d.seq.push({ k: "chans" });
+    if (!d.seq.some((x) => x.k === "idext")) d.seq.unshift({ k: "idext" });
+    d.mapCount = d._map ? d._map.n : null; delete d._map;
+    if (d.madiOld) { // ancien format : voies sans port MADI → on reprend le compte des voies du fichier
+      const mi = Math.max(0, ...Object.keys(d.cin).map((k) => +k.split("|")[1]));
+      const mo = Math.max(0, ...Object.keys(d.cout).map((k) => +k.split("|")[1]));
+      d.cin["|" + Math.max(mi, d.mapCount || 0)] ||= { name: "", gain: null, flags: null };
+      if (mo) d.cout["|" + mo] ||= { name: "", src: null, gain: null };
+    }
+  }
+  // configuration vide côté appareils sans SetDevice (ex. seulement une carte audio) : on les garde comme « Generic »
+  if (!c.name) c.name = "Sans nom";
+  c.sys = Math.max(256, ...[ringUsedOf(c)]) > 256 ? 512 : 256;
+  return c;
+}
+function ringUsedOf(c) { return Object.values(c.devices).reduce((a, d) => { touchLayout(d); return a + (d.mapCount == null ? L(d).ins.length : d.mapCount); }, 0) + Object.values(c.mapRaw || {}).reduce((a, n) => a + n, 0); }
+
+/* ---------------- Écriture d'un .ocs ---------------- */
+const gstr = (v) => (v > 0 ? "+" + v : String(v)) + " dB";
+function writeOCS(c) {
+  const o = [];
+  const I = (s) => o.push("   " + s);
+  const head = c.header && c.header.length ? c.header : ["/*   OPTOCORE configuration script   */", "", "#define SCRIPTVERSION 1.1.0", "", 'default Configuration("OPTOCORE")'];
+  for (const h of head) o.push(h);
+  o.push("{");
+  I("//   Configration");
+  I(`SetConfigurationName("${c.name}");`);
+  I("//   Audio input map");
+  const devs = Object.values(c.devices).sort((a, b) => a.id - b.id);
+  const maxId = Math.max(c.mapIds || 0, ...devs.map((d) => d.id));
+  let s = 1;
+  for (let id = 1; id <= maxId; id++) { const d = c.devices[id]; const n = d ? mapCount(d) : (c.mapRaw?.[id] || 0); I(`SetAudioInputMap(ID ${id}, ${s}, ${n});`); s += n; }
+  for (const d of devs) {
+    const lay = L(d);
+    I(`//   Device ID ${d.id}`);
+    I(`SetDevice(ID ${d.id}, ${d.type});`);
+    I(`SetDeviceName(ID ${d.id}, "${d.name}");`);
+    const hasPorts = Object.keys(d.ports).length, hasMadi = d.madi.length;
+    for (const it of d.seq) {
+      if (it.k === "raw") I(it.s);
+      else if (it.k === "idext") I(`SetDeviceIDExtension(ID ${d.id}, ${d.idext || "No"});`);
+      else if (it.k === "clock") I(`SetDeviceClock(ID ${d.id}, ${d.clock.join(", ")});`);
+      else if (it.k === "ports" && hasPorts) { for (const [lab, p] of Object.entries(d.ports)) { if (!(p.auto && p.mod === "Disabled")) I(p.mod === "Disabled" ? `SetDevicePort(ID ${d.id}, ${lab}, Disabled);` : `SetDevicePort(ID ${d.id}, ${lab}, ${p.mod}, ${p.io});`); } }
+      else if (it.k === "madi" && hasMadi) for (const m of d.madi) I(`SetDevicePortMADI(ID ${d.id}, ${m.key}, ${m.fmt}, ${m.n});`);
+      else if (it.k === "chans") {
+        for (const ch of lay.ins) {
+          const x = d.cin[ch.key]; if (!x) continue;
+          const P = ch.port ? ch.port + ", " : "";
+          if (x.named || x.name) I(`SetChannelName(ID ${d.id}, ${P}In ${ch.pn}, "${x.name}");`);
+          if (x.gain != null) I(`SetChannelAnalogSettings(ID ${d.id}, ${P}In ${ch.pn}, ${gstr(x.gain)}${(x.flags || ["Off"]).map((f) => ", " + f).join("")});`);
+        }
+        for (const ch of lay.outs) {
+          const x = d.cout[ch.key]; if (!x) continue;
+          const P = ch.port ? ch.port + ", " : "";
+          if (x.named || x.name) I(`SetChannelName(ID ${d.id}, ${P}Out ${ch.pn}, "${x.name}");`);
+          if (x.gain != null) I(`SetChannelAnalogSettings(ID ${d.id}, ${P}Out ${ch.pn}, ${x.gain} dB${(x.oflags || []).map((f) => ", " + f).join("")});`);
+          if (x.mapped || x.src) I(`SetChannelAudioOutputMap(ID ${d.id}, ${P}Out ${ch.pn}, ${x.src ? `ID ${x.src.id}, In ${x.src.n}` : `None, ${x.none || "In 256"}`});`);
+        }
+      }
+    }
+  }
+  for (const l of c.tail) I(l);
+  const col = devs.filter((d) => d.color && (d.color.bg || d.color.fg));
+  if (col.length) { I("//   GUI"); for (const d of col) { if (d.color.fg) I(`SetDeviceTextColor(ID ${d.id}, ${d.color.fg});`); if (d.color.bg) I(`SetDeviceBackgroundColor(ID ${d.id}, ${d.color.bg});`); } }
+  o.push("}");
+  return o.join("\r\n") + "\r\n";
+}
+function downloadOCS() {
+  const txt = writeOCS(cfg);
+  const buf = new Uint8Array(2 + txt.length * 2); buf[0] = 0xff; buf[1] = 0xfe;
+  for (let i = 0; i < txt.length; i++) { const c = txt.charCodeAt(i); buf[2 + i * 2] = c & 255; buf[3 + i * 2] = c >> 8; }
+  const name = (fileName || cfg.name || "config").replace(/\.ocs$/i, "") + ".ocs";
+  saveBlob(new Blob([buf], { type: "application/octet-stream" }), name);
+  log(`Enregistré : ${name}`, "ok");
+}
+function saveBlob(blob, name) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function exportCSV() {
+  const rows = [["ID", "Appareil", "Sens", "Voie", "Nom", "Gain (dB)", "48V", "Source", "Canal réseau"]];
+  for (const d of devList()) {
+    const lay = L(d), mc = mapCount(d), rs = ringStart(d);
+    for (const c of lay.ins) { const x = d.cin[c.key] || {}; rows.push([d.id, d.name, "Entrée", chLabel(d, c, "in"), x.name || "", x.gain ?? "", x.flags?.[0] === "On" ? "oui" : "", "", c.gi <= mc ? rs + c.gi - 1 : ""]); }
+    for (const c of lay.outs) { const x = d.cout[c.key] || {}; rows.push([d.id, d.name, "Sortie", chLabel(d, c, "out"), x.name || "", x.gain ?? "", "", x.src ? srcText(x.src) : "", ""]); }
+  }
+  const csv = rows.map((r) => r.map((v) => /[;"\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(";")).join("\r\n");
+  saveBlob(new Blob(["﻿" + csv], { type: "text/csv" }), (cfg.name || "config") + ".csv");
+}
+
+/* ---------------- Config de démo (contenu propre au simulateur) ---------------- */
+function demoCfg() {
+  const c = emptyCfg(); c.name = "Démo tournée";
+  const add = (id, type, name, bg) => { const d = newDev(id, type); d.name = name; if (bg) d.color = { fg: "0x000000", bg }; c.devices[id] = d; touchLayout(d); return d; };
+  const setIns = (d, names, gains, ph) => { const lay = layout(d); lay.ins.forEach((ch, i) => { if (i >= names.length) return; const x = inData(d, ch); x.name = names[i]; if (ch.mic) { x.gain = gains ? gains[i] : 0; x.flags = [ph && ph[i] ? "On" : "Off"]; } }); };
+  const route = (d, from, srcId, srcStart, names) => { const lay = layout(d); lay.outs.forEach((ch, i) => { if (i < from) return; const k = i - from; if (names && k >= names.length) return; const x = outData(d, ch); if (names) x.name = names[k]; x.src = { id: srcId, n: srcStart + k }; x.mapped = true; }); };
+
+  const foh = add(1, "SD8", "FOH SD8", "0x80ffff");
+  const mon = add(2, "SD8", "Mon SD8", "0x80ff80");
+  const sa = add(3, "X6R-FX-8DualMic", "Stage A", "0xff8000");
+  sa.ports["Port 2"] = { mod: "X6R-8DualMic", io: "16 In" }; sa.ports["Port 3"] = { mod: "X6R-8DualMic", io: "16 In" }; sa.ports["Port 4"] = { mod: "V3R-8LineOut", io: "8 Out Reverse" };
+  const sb = add(4, "X6R-FX-8DualMic", "Stage B", "0xff8000");
+  sb.ports["Port 2"] = { mod: "X6R-8DualMic", io: "16 In" }; sb.ports["Port 3"] = { mod: "X6R-16LineOut", io: "16 Out" };
+  const amp = add(5, "DD32R-FX", "Rack amplis", "0xff80c0");
+  amp.ports["Port 1"] = { mod: "Generic", io: "16 Out" }; amp.ports["Port 2"] = { mod: "Generic", io: "16 In" };
+  const com = add(6, "V3R-FX-4Intercom", "Intercom", "0xc0c0c0");
+  const rec = add(7, "DD2FR-FX", "Enregistrement", "0xc0c0c0");
+  rec.madi = [{ key: "MADI 1 IN", fmt: "Disabled", n: 64 }, { key: "MADI 1 OUT", fmt: "AES10-2003", n: 64 }, { key: "MADI 2 IN", fmt: "Disabled", n: 64 }, { key: "MADI 2 OUT", fmt: "AES10-2003", n: 32 }];
+  for (const d of [foh, mon, sa, sb, amp, com, rec]) touchLayout(d);
+
+  const A = ["Kick In", "Kick Out", "Snare Top", "Snare Bot", "HH", "Tom 1", "Tom 2", "Floor Tom", "OH L", "OH R", "Ride", "Room L", "Room R", "Bass DI", "Bass Mic", "Spare",
+    "Gtr 1 Mic", "Gtr 1 Mic 2", "Gtr 2 Mic", "Gtr Acou DI", "Keys L", "Keys R", "Piano L", "Piano R", "Synth L", "Synth R", "Orgue L", "Orgue R", "Sax", "Trompette", "Trombone", "Spare",
+    "Perc L", "Perc R", "Conga", "Shaker", "Chant Lead", "Chant Spare", "BV 1", "BV 2", "BV 3", "Talk Batteur", "Talk MD", "Amb Public L", "Amb Public R", "Spare", "Spare", "Spare"];
+  const gA = [18, 12, 26, 30, 34, 24, 24, 22, 32, 32, 34, 40, 40, 8, 30, 0, 22, 22, 22, 12, 6, 6, 6, 6, 6, 6, 6, 6, 32, 28, 30, 0, 30, 30, 34, 40, 38, 38, 40, 40, 40, 36, 36, 44, 44, 0, 0, 0];
+  const pA = A.map((n) => /Kick In|OH|HH|Ride|Room|Gtr Acou|Piano|BV|Chant|Amb|Perc|Shaker|Conga|DI/.test(n));
+  setIns(sa, A, gA, pA);
+  const B = ["Violon 1", "Violon 2", "Alto", "Cello", "Choeur 1", "Choeur 2", "Choeur 3", "Choeur 4", "Guest Vox", "Guest Spare", "Harmo", "Ukulele", "Spare", "Spare", "Spare", "Spare",
+    "PB Click", "PB Seq L", "PB Seq R", "PB Bass", "PB Keys", "PB Perc", "PB Choeurs", "PB Spare", "Spare", "Spare", "Spare", "Spare", "Spare", "Spare", "Spare", "Spare"];
+  const gB = [30, 30, 30, 28, 40, 40, 40, 40, 38, 38, 36, 30, 0, 0, 0, 0, ...Array(16).fill(0)];
+  setIns(sb, B, gB, B.map((n) => /Violon|Alto|Cello|Choeur|Guest|Ukulele/.test(n)));
+  const RET = ["Main L", "Main R", "Sub", "Front Fill L", "Front Fill R", "Out Fill L", "Out Fill R", "Delay L", "Delay R", "Talk FOH", "Rec L", "Rec R", "Mix Vidéo L", "Mix Vidéo R", "Spare", "Spare",
+    "Rev Vox L", "Rev Vox R", "Rev Drums L", "Rev Drums R", "Delay Vox L", "Delay Vox R", "Spare", "Spare", "Spare", "Spare", "Spare", "Spare", "Spare", "Spare", "Spare", "Spare"];
+  setIns(foh, RET);
+  const MRET = ["Wedge Chant", "Wedge Gtr 1", "Wedge Gtr 2", "Wedge Bass", "Wedge Keys", "Side L", "Side R", "Drum Fill", "Ears Chant L", "Ears Chant R", "Ears Batteur L", "Ears Batteur R", "Ears Bass L", "Ears Bass R", "Ears Gtr L", "Ears Gtr R",
+    "Ears Keys L", "Ears Keys R", "Ears Cuivres L", "Ears Cuivres R", "Ears Choeurs L", "Ears Choeurs R", "Ears Cordes L", "Ears Cordes R", "Talk Mon", "Mon Rev L", "Mon Rev R", "Spare", "Spare", "Spare", "Spare", "Spare"];
+  setIns(mon, MRET);
+  // Consoles : Stage A 1-48 puis Stage B 1-16 sur les entrées des SD8
+  const toConsole = (d) => { const lay = layout(d); lay.outs.forEach((ch, i) => { const x = outData(d, ch); x.mapped = true; if (i < 48) { x.src = { id: 3, n: i + 1 }; x.name = A[i]; } else if (i < 64) { x.src = { id: 4, n: i - 47 }; x.name = B[i - 48]; } }); };
+  toConsole(foh); toConsole(mon); toConsole(rec);
+  // MADI 2 de l'enregistrement : playback + mix FOH
+  { const lay = layout(rec); lay.outs.filter((c) => c.port === "MADI 2").forEach((ch, i) => { const x = outData(rec, ch); x.mapped = true; if (i < 16) { x.src = { id: 4, n: 17 + i }; x.name = B[16 + i]; } else if (i < 32) { x.src = { id: 1, n: i - 15 }; x.name = RET[i - 16]; } }); }
+  route(sa, 0, 2, 1, ["Wedge Chant", "Wedge Gtr 1", "Wedge Gtr 2", "Wedge Bass", "Wedge Keys", "Side L", "Side R", "Drum Fill"]);
+  route(sb, 0, 2, 9, MRET.slice(8, 24));
+  route(amp, 0, 1, 1, RET.slice(0, 16));
+  setIns(amp, ["PB Click", "PB Seq L", "PB Seq R", "PB Bass", "PB Keys", "PB Perc", "PB Choeurs", "PB Spare", "TC", "Spare", "Spare", "Spare", "Spare", "Spare", "Spare", "Spare"]);
+  setIns(com, ["Com Plateau", "Com Lumière", "Com Régie", "Com Spare"]);
+  route(com, 0, 1, 10, ["Talk FOH"]); { const lay = layout(com); const x = outData(com, lay.outs[1]); x.name = "Talk Mon"; x.src = { id: 2, n: 25 }; x.mapped = true; }
+  for (const d of [foh, mon, sa, sb, amp, com, rec]) { touchLayout(d); d.mapCount = null; }
+  foh.mapCount = 32; mon.mapCount = 32; amp.mapCount = 8; com.mapCount = 4; rec.mapCount = 0;
+  c.tail = ["//   Matrix visibility", "SetMatrixVisibility(ID 1, ID 3);", "SetMatrixVisibility(ID 1, ID 4);", "SetMatrixVisibility(ID 2, ID 3);", "SetMatrixVisibility(ID 2, ID 4);", "SetMatrixVisibility(ID 3, ID 2);", "SetMatrixVisibility(ID 4, ID 2);", "SetMatrixVisibility(ID 5, ID 1);", "SetMatrixVisibility(ID 6, ID 1);", "SetMatrixVisibility(ID 6, ID 2);"];
+  return c;
+}
+
+/* ---------------- Journal ---------------- */
+function log(msg, cls) {
+  const d = new Date(); const ts = d.toLocaleTimeString("fr-FR");
+  st.log.push({ ts, msg, cls }); if (st.log.length > 500) st.log.shift();
+  $("#st-msg").textContent = msg;
+  const l = $("#logl"); if (l) { l.insertAdjacentHTML("beforeend", `<div class="${cls || ""}">${ts}  ${esc(msg)}</div>`); l.scrollTop = l.scrollHeight; }
+}
+
+/* ---------------- Sauvegarde locale ---------------- */
+let saveT = 0;
+function persist() { clearTimeout(saveT); saveT = setTimeout(() => LS.set("optosim-cfg2", { cfg: stripCfg(cfg), fileName }), 400); }
+function stripCfg(c) { return JSON.parse(JSON.stringify(c)); }
+function markEdit(d) { if (d && !st.online) d._dirty = true; persist(); }
+function load(c, name) {
+  cfg = c; fileName = name || ""; layoutCache.clear();
+  for (const d of devList()) touchLayout(d);
+  snapshot = stripCfg(cfg);
+  for (const d of devList()) d._dirty = false;
+  const first = devList().find((d) => L(d).ins.some((x) => x.mic)) || devList()[0];
+  sel.id = first ? first.id : null; sel.mxSrc = null;
+  st.faults = {}; gainRefs.clear();
+  if (st.online) goOffline(true);
+  $("#docname").textContent = "— " + (fileName || cfg.name);
+  renderAll(); persist();
+}
+
+/* ---------------- Rendu ---------------- */
+function renderAll() { renderTree(); renderPane(); renderStatus(); renderFloats(); }
+function devState(d) {
+  if (st.faults[d.id]) return st.online ? "fault" : "off";
+  if (st.connecting) return st.devState[d.id] || "search";
+  if (!st.online) return "off";
+  return d._dirty ? "diff" : "ok";
+}
+function devIcon(state, bg) {
+  const fill = { ok: "#47c845", diff: "#f2d23a", off: "#ffffff", search: "#ffffff", fault: "#ffffff" }[state];
+  const cls = state === "search" ? "blink" : "";
+  return `<svg class="dev-ico ${cls}" viewBox="0 0 18 14" aria-hidden="true"><path d="M1 5 5 1h12l-4 4z" fill="${fill}" stroke="#333" stroke-width=".8"/><path d="M1 5h12v8H1z" fill="${fill}" stroke="#333" stroke-width=".8"/><path d="M13 5l4-4v8l-4 4z" fill="${fill}" stroke="#333" stroke-width=".8" opacity=".85"/>${state === "fault" ? '<path d="M3 6.5l8 5M11 6.5l-8 5" stroke="#d01515" stroke-width="1.8"/>' : ""}${bg ? `<rect x="3" y="8" width="8" height="3" fill="${bg}"/>` : ""}</svg>`;
+}
+const openTree = new Set(LS.get("optosim-open", []));
+function colorCss(v) { if (!v) return null; const n = parseInt(v, 16); if (isNaN(n)) return null; const r = n & 255, g = (n >> 8) & 255, b = (n >> 16) & 255; return `rgb(${r},${g},${b})`; }
+function renderTree() {
+  const t = $("#tree");
+  if (!cfg) { t.innerHTML = ""; return; }
+  const items = devList().map((d) => {
+    const lay = L(d), ti = typeInfo(d.type);
+    const subs = [];
+    if (ti.madi && !d.madiOld) for (const m of ti.madi) {
+      const i = d.madi.find((x) => x.key.toUpperCase() === m.toUpperCase() + " IN"), o = d.madi.find((x) => x.key.toUpperCase() === m.toUpperCase() + " OUT");
+      const ii = i && i.fmt !== "Disabled" ? i.n : 0, oo = o && o.fmt !== "Disabled" ? o.n : 0;
+      if (ii || oo) subs.push(`${m} - ${ii} In / ${oo} Out`);
+    }
+    for (const [lab, p] of Object.entries(d.ports)) if (p.mod !== "Disabled") subs.push(`${lab.replace("Port ", "")} - ${p.mod} ${p.io}`);
+    const open = openTree.has(d.id);
+    const state = devState(d);
+    const bg = d.color && colorCss(d.color.bg);
+    return `<li><div class="row ${sel.id === d.id ? "sel" : ""}" data-id="${d.id}" tabindex="0" title="${esc(devLabel(d))} · ${lay.ins.length} in / ${lay.outs.length} out">
+      <button class="tw ${subs.length ? "" : "empty"}" data-tw="${d.id}" aria-label="Déplier">${open ? "−" : "+"}</button>${devIcon(state, bg)}<span class="lab">${esc(devLabel(d))}</span></div>
+      ${subs.length && open ? `<ul class="sub">${subs.map((s) => `<li><div class="row" data-id="${d.id}">${devIcon(state)}<span class="lab">${esc(s)}</span></div></li>`).join("")}</ul>` : ""}</li>`;
+  }).join("");
+  t.innerHTML = `<ul><li class="root"><div class="row"><svg class="dev-ico" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#e0b020" stroke-width="2"/><circle cx="8" cy="8" r="2.4" fill="${st.online ? "#3cbf3c" : "#bbb"}"/></svg><span class="lab">${esc((cfg.name || "OPTOCORE").toUpperCase())}</span></div>
+    <ul>${items}</ul></li></ul>${devList().length ? "" : `<p class="note">Aucun appareil. Ouvrez Réglages › Configuration pour en ajouter.</p>`}`;
+}
+function curDev() { return cfg && sel.id != null ? cfg.devices[sel.id] : null; }
+function renderPane() {
+  const d = curDev(), pane = $("#pane");
+  $$("#tabs [role=tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === sel.tab)));
+  meters.clear();
+  if (!d) {
+    $("#devtitle").textContent = "";
+    pane.innerHTML = `<div class="empty"><p><b>Aucun appareil dans cette configuration.</b></p><p>Ajoutez les appareils du ring dans la Configuration, ou ouvrez un fichier .ocs exporté d'Optocore Control.</p>
+      <button class="btn" data-a="config">Configuration…</button> <button class="btn" data-a="open">Ouvrir un .ocs…</button> <button class="btn" data-a="demo">Config de démo</button></div>`;
+    return;
+  }
+  $("#devtitle").textContent = `ID ${d.id} - ${d.name || "Device " + d.id}`;
+  if (sel.tab === "in") renderInputs(d, pane);
+  else if (sel.tab === "out") renderOutputs(d, pane);
+  else renderMatrix(d, pane);
+}
+const gainColor = (g) => g >= 50 ? "#8a2ac0" : g >= 35 ? "#c81818" : g >= 20 ? "#ef8a12" : g > 0 ? "#efd21a" : "#d9d9d9";
+function gainOptions(v, out) {
+  let s = ""; const a = out ? -30 : 0, b = out ? 15 : 66;
+  for (let g = b; g >= a; g--) s += `<option value="${g}"${g === v ? " selected" : ""}>${g > 0 && out ? "+" : ""}${g} dB</option>`;
+  if (v != null && (v < a || v > b)) s += `<option value="${v}" selected>${v} dB</option>`;
+  return s;
+}
+function renderInputs(d, pane) {
+  const lay = L(d), mc = mapCount(d), rs = ringStart(d);
+  if (!lay.ins.length) { pane.innerHTML = `<div class="empty"><p><b>Cet appareil n'a pas d'entrée.</b></p><p>Pour un châssis, choisissez les modules dans les Réglages locaux (ports). Pour une interface MADI, activez un port MADI IN.</p><button class="btn" data-a="local">Réglages locaux…</button></div>`; return; }
+  const anyMic = lay.ins.some((c) => c.mic);
+  let strip = "";
+  if (anyMic) {
+    strip = `<div class="strip"><div class="strip-in"><div class="strip-lab"><div>Gain</div><div>48V</div><div>&nbsp;</div></div>` + lay.ins.map((c) => {
+      const x = d.cin[c.key] || {}; const g = x.gain ?? 0;
+      return `<div class="sc ${c.mic ? "" : "off"}" data-key="${esc(c.key)}" title="${esc(chLabel(d, c, "in") + " " + (x.name || ""))}">
+        <div class="fad" data-fad="${esc(c.key)}">${c.mic ? `<div class="knob" style="bottom:${(g / 66) * 60 + 2}px;--k:${gainColor(g)}"></div>` : ""}<div class="vm" data-vm="${esc(c.key)}"></div></div>
+        ${c.mic ? `<button class="ph ${x.flags?.[0] === "On" ? "on" : ""}" data-ph="${esc(c.key)}" aria-label="48V ${c.gi}"></button>` : `<span class="ph" style="visibility:hidden"></span>`}
+        <div class="n ${c.gi % 10 === 0 ? "ten" : ""}">${c.gi % 10 === 0 ? c.gi / 10 : c.gi % 10}</div></div>`;
+    }).join("") + `</div></div>`;
+  }
+  const groups = [];
+  for (let i = 0; i < lay.ins.length; i += 16) groups.push(lay.ins.slice(i, i + 16));
+  const cls = anyMic ? "ins" : "ins nogain";
+  pane.innerHTML = strip + `<div class="groups ${cls}">` + groups.map((g) => {
+    const p = g[0].port ? g[0].port + " · " : g[0].via ? g[0].via + " · " : "";
+    return `<fieldset><legend>${esc(p)}${g[0].pn}-${g[g.length - 1].pn}</legend>
+      <div class="ch head"><span></span><span>Nom</span>${anyMic ? "<span>Gain</span><span title='Alimentation fantôme 48 V'>Ph</span>" : ""}<span>Niveau</span></div>` +
+      g.map((c) => {
+        const x = d.cin[c.key] || {}; const off = c.gi > mc;
+        return `<div class="ch ${off ? "offring" : ""}" data-key="${esc(c.key)}" title="${off ? "Hors réseau : cette entrée n'a pas de canal dans le ring (voir Configuration)" : "Canal réseau " + (rs + c.gi - 1)}">
+          <span class="no">${c.pn}</span><input type="text" value="${esc(x.name || "")}" data-name="${esc(c.key)}" aria-label="Nom entrée ${c.gi}" maxlength="32">
+          ${anyMic ? (c.mic ? `<select data-gain="${esc(c.key)}" aria-label="Gain">${gainOptions(x.gain ?? 0)}</select><input type="checkbox" data-phc="${esc(c.key)}" ${x.flags?.[0] === "On" ? "checked" : ""} aria-label="48V">` : "<span></span><span></span>") : ""}
+          <div class="lvl" data-m="in|${esc(c.key)}"><div class="bar"></div><div class="cov"></div><div class="pk"></div></div></div>`;
+      }).join("") + `</fieldset>`;
+  }).join("") + `</div>` + (mc < lay.ins.length ? `<p class="note">Entrées ${mc + 1} à ${lay.ins.length} hors réseau : elles n'ont pas de canal dans le ring. Changez « Canaux réseau » dans la Configuration.</p>` : "");
+  bindMeters(pane, d);
+}
+function srcText(s) {
+  if (!s) return "Aucune";
+  const d = cfg.devices[s.id]; if (!d) return `ID ${s.id} : ${s.n}`;
+  const c = L(d).ins.find((x) => x.gi === s.n);
+  return `ID ${s.id} : ${s.n}${c && inName(d, c) ? " " + inName(d, c) : ""}`;
+}
+let srcOptCache = null;
+function srcOptionsHTML() {
+  if (srcOptCache) return srcOptCache;
+  let s = `<option value="">Aucune</option>`;
+  for (const d of devList()) {
+    const lay = L(d), mc = mapCount(d);
+    if (!mc) continue;
+    s += `<optgroup label="${esc(devLabel(d))}">` + lay.ins.slice(0, mc).map((c) => `<option value="${d.id}:${c.gi}">ID ${d.id} : ${c.gi} ${esc(inName(d, c))}</option>`).join("") + `</optgroup>`;
+  }
+  return (srcOptCache = s);
+}
+function renderOutputs(d, pane) {
+  const lay = L(d);
+  srcOptCache = null;
+  if (!lay.outs.length) { pane.innerHTML = `<div class="empty"><p><b>Cet appareil n'a pas de sortie.</b></p><p>Pour un châssis, choisissez les modules dans les Réglages locaux (ports). Pour une interface MADI, activez un port MADI OUT.</p><button class="btn" data-a="local">Réglages locaux…</button></div>`; return; }
+  const groups = [];
+  for (let i = 0; i < lay.outs.length; i += 16) groups.push(lay.outs.slice(i, i + 16));
+  const opts = srcOptionsHTML();
+  pane.innerHTML = `<div class="groups outs">` + groups.map((g) => {
+    const p = g[0].port ? g[0].port + " · " : g[0].via ? g[0].via + " · " : "";
+    return `<fieldset><legend>${esc(p)}${g[0].pn}-${g[g.length - 1].pn}</legend>
+      <div class="ch head"><span></span><span>Nom</span><span>Source</span><span>Gain</span><span>Niveau</span></div>` +
+      g.map((c) => {
+        const x = d.cout[c.key] || {};
+        return `<div class="ch" data-key="${esc(c.key)}"><span class="no">${c.pn}</span>
+          <input type="text" value="${esc(x.name || "")}" data-oname="${esc(c.key)}" aria-label="Nom sortie ${c.gi}" maxlength="32">
+          <select data-src="${esc(c.key)}" data-v="${x.src ? x.src.id + ":" + x.src.n : ""}" aria-label="Source">${opts}</select>
+          ${c.outGain ? `<select data-ogain="${esc(c.key)}" aria-label="Gain">${gainOptions(x.gain ?? 0, true)}</select>` : "<span></span>"}
+          <div class="lvl" data-m="out|${esc(c.key)}"><div class="bar"></div><div class="cov"></div><div class="pk"></div></div></div>`;
+      }).join("") + `</fieldset>`;
+  }).join("") + `</div>`;
+  for (const s of $$("select[data-src]", pane)) { s.value = s.dataset.v; if (s.value !== s.dataset.v) { const o = document.createElement("option"); o.value = s.dataset.v; o.textContent = srcText(parseSrc(s.dataset.v)) + " (hors réseau)"; s.appendChild(o); s.value = s.dataset.v; } }
+  bindMeters(pane, d);
+}
+const parseSrc = (v) => { if (!v) return null; const [a, b] = v.split(":"); return { id: +a, n: +b }; };
+
+/* ----- Matrice (canvas) ----- */
+function visibleSources(d) {
+  const vis = cfg.tail.map((l) => /^SetMatrixVisibility\(ID (\d+), ID (\d+)\)/.exec(l)).filter((m) => m && +m[1] === d.id).map((m) => +m[2]);
+  return vis;
+}
+function renderMatrix(d, pane) {
+  const lay = L(d);
+  const others = devList().filter((x) => onRing(x) > 0);
+  if (!lay.outs.length || !others.length) { pane.innerHTML = `<div class="empty"><p><b>Rien à router ici.</b></p><p>La matrice croise les sorties de l'appareil sélectionné avec les entrées réseau d'un autre appareil.</p></div>`; return; }
+  const vis = visibleSources(d);
+  if (sel.mxSrc == null || !cfg.devices[sel.mxSrc] || !mapCount(cfg.devices[sel.mxSrc])) {
+    sel.mxSrc = (vis.find((id) => cfg.devices[id] && mapCount(cfg.devices[id])) ?? others.find((x) => x.id !== d.id)?.id ?? others[0].id);
+  }
+  pane.innerHTML = `<div class="mx-top"><label>Entrées de : <select id="mx-src">${others.map((x) => `<option value="${x.id}" ${x.id === sel.mxSrc ? "selected" : ""}>${esc(devLabel(x))}${vis.includes(x.id) ? "" : ""}</option>`).join("")}</select></label>
+    <label><input type="checkbox" id="mx-flip" ${LS.get("optosim-flip", false) ? "checked" : ""}> Matrice retournée</label>
+    <span class="mx-info" id="mx-info">Cliquez sur un point pour router une entrée vers une sortie.</span></div><div class="mx-wrap"><canvas id="mx"></canvas></div>`;
+  drawMatrix(d);
+}
+let mxGeo = null;
+function drawMatrix(d) {
+  const cv = $("#mx"); if (!cv) return;
+  const src = cfg.devices[sel.mxSrc]; const flip = LS.get("optosim-flip", false);
+  const ins = L(src).ins.slice(0, mapCount(src)), outs = L(d).outs;
+  const rowsArr = flip ? outs : ins, colsArr = flip ? ins : outs;
+  const cs = 13, cx = document.createElement("canvas").getContext("2d");
+  cx.font = "11px Tahoma, Verdana, sans-serif";
+  const rowLabel = (c) => flip ? `${c.pn} - ${(d.cout[c.key] || {}).name || "Out " + c.pn}` : `${(src.cin[c.key] || {}).name || "Input " + c.gi} - ${String(c.gi).padStart(2, "0")}`;
+  const lw = Math.min(190, Math.max(60, ...rowsArr.map((c) => cx.measureText(rowLabel(c)).width))) + 10;
+  const top = 34, W = lw + colsArr.length * cs + 20, H = top + rowsArr.length * cs + 30;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
+  const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  const css = getComputedStyle(document.documentElement);
+  const C = (v) => css.getPropertyValue(v).trim();
+  g.fillStyle = C("--tabon"); g.fillRect(0, 0, W, H);
+  g.font = "10px Tahoma, Verdana, sans-serif"; g.fillStyle = C("--ink"); g.textAlign = "center";
+  colsArr.forEach((c, i) => { const n = flip ? c.gi : c.pn; const x = lw + i * cs + cs / 2; g.fillText(String(n % 10), x, top - 6); if (n % 10 === 0) g.fillText(String(n / 10), x, top - 18); });
+  g.textAlign = "right"; g.font = "11px Tahoma, Verdana, sans-serif";
+  rowsArr.forEach((c, j) => { g.fillStyle = C("--ink"); g.fillText(rowLabel(c), lw - 6, top + j * cs + cs - 3); });
+  const routed = (o, i) => { const x = d.cout[o.key]; return x && x.src && x.src.id === src.id && x.src.n === i.gi; };
+  for (let j = 0; j < rowsArr.length; j++) for (let i = 0; i < colsArr.length; i++) {
+    const o = flip ? rowsArr[j] : colsArr[i], inn = flip ? colsArr[i] : rowsArr[j];
+    const x = lw + i * cs + cs / 2, y = top + j * cs + cs / 2;
+    const on = routed(o, inn);
+    g.beginPath(); g.arc(x, y, on ? 4.6 : 3.6, 0, Math.PI * 2);
+    if (on) { const gr = g.createRadialGradient(x - 1.5, y - 1.5, .5, x, y, 5); gr.addColorStop(0, "#ff9a9a"); gr.addColorStop(1, C("--route")); g.fillStyle = gr; }
+    else g.fillStyle = C("--dot");
+    g.fill(); if (!on) { g.strokeStyle = C("--dotline"); g.lineWidth = .7; g.stroke(); }
+  }
+  g.textAlign = "center"; g.font = "bold 14px Tahoma, Verdana, sans-serif"; g.fillStyle = C("--ink");
+  g.fillText(flip ? `ID ${src.id} - ${src.name || "Device " + src.id}` : `ID ${src.id} - ${src.name || "Device " + src.id}  →  ID ${d.id} - ${d.name || "Device " + d.id}`, Math.max(W / 2, 160), H - 8);
+  mxGeo = { lw, top, cs, rowsArr, colsArr, flip, d, src };
+}
+function mxHit(ev) {
+  if (!mxGeo) return null; const r = ev.target.getBoundingClientRect();
+  const i = Math.floor((ev.clientX - r.left - mxGeo.lw) / mxGeo.cs), j = Math.floor((ev.clientY - r.top - mxGeo.top) / mxGeo.cs);
+  if (i < 0 || j < 0 || i >= mxGeo.colsArr.length || j >= mxGeo.rowsArr.length) return null;
+  const o = mxGeo.flip ? mxGeo.rowsArr[j] : mxGeo.colsArr[i], inn = mxGeo.flip ? mxGeo.colsArr[i] : mxGeo.rowsArr[j];
+  return { o, inn };
+}
+
+function renderStatus() {
+  if (!cfg) return;
+  const u = ringUsed(), cap = ringCap();
+  $("#st-ring").innerHTML = `Ring : <span class="${u > cap ? "warn" : ""}">${u} / ${cap} canaux</span>${st.fiber ? ' · <span class="warn">fibre coupée (redondance)</span>' : ""}`;
+  $("#st-rate").textContent = (devList()[0]?.clock?.[0] || "48 kHz");
+  $("#st-mode").innerHTML = st.connecting ? "Connexion…" : st.online ? `<span class="on">En ligne (simulation)</span>` : "Hors ligne";
+  $("#tb-online").setAttribute("aria-pressed", String(st.online || st.connecting));
+  $("#m-online").setAttribute("aria-checked", String(st.online));
+  $("#m-fiber").setAttribute("aria-checked", String(st.fiber));
+  $("#m-sig-show").setAttribute("aria-checked", String(st.signal === "show"));
+  $("#m-sig-mic").setAttribute("aria-checked", String(st.signal === "mic"));
+  $("#m-night").setAttribute("aria-checked", String(document.documentElement.dataset.theme === "dark"));
+}
+
+/* ---------------- Simulation du signal ---------------- */
+const CHARS = [
+  [/kick|kik|\bbd\b|\bgc\b|grosse/, "kick"], [/snare|\bsn\b|\bsd\b|caisse|\bcc\b/, "snare"], [/\bh\.?h\b|hat|charley|charleston/, "hh"],
+  [/\btom|\bft\b|floor/, "tom"], [/\boh\b|over|ride|cymb|crash|china|splash/, "oh"], [/\bpb\b|playback|\bseq|track|ableton|bande/, "pb"],
+  [/bass|basse|\bbs\b|\bsub\b/, "bass"], [/gtr|guit|\bgt\b|gratte/, "gtr"], [/key|\bkb|piano|pno|synth|orgue|organ|rhodes|wurli|clav|nord/, "keys"],
+  [/\bbv|choeur|chœur|chor|back ?vo/, "bv"], [/vox|voc|voix|chant|lead|\bld\b|singer|\bmc\b|guest/, "vox"],
+  [/\bamb|audience|public|crowd|room/, "amb"], [/talk|\bcom\b|intercom|ordre|\btb\b|\bcue|\bprod/, "talk"], [/click|clic/, "click"],
+  [/\bret\b|return|\brev|\bfx|delay|\bdly|verb/, "fx"], [/sax|\btp\b|\btrp|trompette|trumpet|tbn|trombone|cuivre|brass|horn|flute|flûte|violon|violin|cello|alto|cordes|strings|harmo/, "lead"],
+  [/perc|conga|bongo|shaker|tamb|cajon|djembe|timb|ukul/, "perc"], [/spare|libre|vide|n\/c|\bnc\b|\btc\b|timecode/, "spare"],
+  [/\bout\b|\bmix|main|\blr\b|\bbus|\baux|\bmon\b|wedge|\biem|ears?\b|front|fill|side|rec\b|vidéo|video|madi/, "mix"]
+];
+const PEAK = { kick: -6, snare: -7, hh: -17, tom: -9, oh: -13, bass: -9, gtr: -11, keys: -13, vox: -8, bv: -13, amb: -24, talk: -13, click: -11, pb: -11, fx: -17, lead: -10, perc: -14, mix: -9, spare: -200 };
+const GENERIC = ["kick", "snare", "hh", "tom", "tom", "oh", "oh", "bass", "gtr", "gtr", "keys", "keys", "vox", "bv", "bv", "perc", "lead", "amb", "spare"];
+function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const rnd = (a, b) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
+const charCache = new Map();
+function charOf(name, fallbackKey, isMadi) {
+  const k = name + "\u0001" + fallbackKey;
+  let c = charCache.get(k); if (c) return c;
+  const n = (name || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  if (!n.trim()) c = isMadi ? "mix" : "spare";
+  else { const m = CHARS.find(([r]) => r.test(n)); c = m ? m[1] : (isMadi ? "mix" : GENERIC[hash(fallbackKey) % GENERIC.length]); }
+  charCache.set(k, c); return c;
+}
+const SONG = 200, GAP = 11, BPMS = [118, 96, 128, 84, 140, 104];
+const KICKP = [[1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0]];
+function show(t) {
+  const L2 = SONG + GAP; const tt = t + st.songShift;
+  const song = Math.floor(tt / L2), s = tt - song * L2;
+  const bpm = BPMS[song % BPMS.length];
+  const beats = s * bpm / 60, bar = Math.floor(beats / 4);
+  return { song, s, gap: s > SONG, bpm, beats, bar, spb: 60 / bpm, chorus: Math.floor(bar / 8) % 2 === 1, intro: bar < 4, outro: s > SONG - 6, brk: bar % 32 >= 28 && bar % 32 < 30 };
+}
+function lastHit(sh, pattern, steps = 16) { // secondes depuis la dernière frappe du motif (en doubles croches)
+  const pos = sh.beats * 4; let k = Math.floor(pos);
+  for (let back = 0; back < 16; back++, k--) { if (k < 0) break; if (pattern(k % steps, k)) return (pos - k) * sh.spb / 4; }
+  return 9;
+}
+function env(ch, sh, seed, t) {
+  if (sh.gap) {
+    const g = sh.s - SONG;
+    if (ch === "amb") return 0.85 * Math.exp(-g / 4) + 0.12;
+    if (ch === "vox" && g < 3.2) return (0.35 + 0.3 * Math.abs(Math.sin(t * 9 + seed))) * (rnd(Math.floor(t * 5), seed) > 0.25 ? 1 : 0.05);
+    if (ch === "talk") return rnd(Math.floor(t / 2), seed) > 0.6 ? 0.5 * Math.abs(Math.sin(t * 8 + seed)) : 0;
+    if (ch === "fx") return 0.3 * Math.exp(-g / 1.5);
+    if (ch === "mix") return 0.25 * Math.exp(-g / 2) + 0.05;
+    return 0;
+  }
+  const amp = (sh.chorus ? 1 : 0.78) * (sh.outro ? Math.max(0, (SONG - sh.s) / 6) : 1);
+  const drumsOut = sh.brk && /^(kick|snare|hh|tom|oh)$/.test(ch);
+  const sixteenth = Math.floor(sh.beats * 4);
+  switch (ch) {
+    case "kick": if (drumsOut) return 0; { const p = KICKP[sh.song % 2]; return amp * Math.exp(-lastHit(sh, (k) => p[k]) / 0.11); }
+    case "snare": if (drumsOut || sh.intro) return 0; { const dt = lastHit(sh, (k) => k === 4 || k === 12); const ghost = lastHit(sh, (k, a) => rnd(a, seed) > 0.85); return amp * Math.max(Math.exp(-dt / 0.14), 0.18 * Math.exp(-ghost / 0.06)); }
+    case "hh": if (drumsOut) return 0; { const dt = lastHit(sh, (k) => k % 2 === 0); const acc = sixteenth % 4 === 0 ? 1 : 0.65; return amp * acc * Math.exp(-dt / 0.05) * 0.9 + 0.05; }
+    case "tom": if (drumsOut) return 0; { const fill = sh.bar % 8 === 7 && (sh.beats % 4) >= 2; if (!fill) return 0.02; return amp * Math.exp(-lastHit(sh, (k) => k >= 8 && k % 2 === (seed & 1)) / 0.2); }
+    case "oh": if (drumsOut) return 0.15 * Math.exp(-(sh.beats % 4) / 4); { const crash = sh.bar % 8 === 0 ? Math.exp(-(sh.beats % 4) * sh.spb / 1.4) : 0; const k = Math.exp(-lastHit(sh, (k) => k % 2 === 0) / 0.09) * 0.55; return amp * Math.max(crash, k, 0.25); }
+    case "bass": if (sh.intro) return 0; { const dt = lastHit(sh, (k) => k % 2 === 0 || rnd(k, seed) > 0.8); return amp * (0.55 + 0.4 * Math.exp(-dt / 0.35)) * (0.85 + 0.15 * rnd(Math.floor(sh.beats * 2), seed)); }
+    case "gtr": if (sh.intro && seed % 2) return 0; { const dt = lastHit(sh, (k) => k % 4 === 0 || k % 4 === 3); return amp * (0.45 + 0.45 * Math.exp(-dt / 0.25)) * (sh.chorus ? 1 : 0.8); }
+    case "keys": { const bt = sh.beats % 4; return amp * (0.5 + 0.25 * Math.exp(-bt * sh.spb / 1.2) + 0.08 * Math.sin(t * 1.3 + seed)); }
+    case "vox": case "bv": {
+      if (sh.intro) return 0.004;
+      if (ch === "bv" && !sh.chorus) return 0.004;
+      const phraseOn = sh.bar % 4 !== 3 && (sh.beats % 4) < 3.6;
+      if (!phraseOn) return 0.008;
+      const syl = Math.floor(sh.beats * 2), r = rnd(syl, seed);
+      return amp * (0.45 + 0.5 * r) * (0.7 + 0.3 * Math.abs(Math.sin(t * 11 + seed)));
+    }
+    case "amb": return 0.12 + 0.05 * rnd(Math.floor(t * 4), seed) + (sh.chorus ? 0.08 : 0) + 0.25 * Math.exp(-lastHit(sh, (k) => k === 0) / 0.3) * 0.3;
+    case "talk": { const slot = Math.floor(t / 3); if (rnd(slot, seed) < 0.82) return 0; return 0.5 * Math.abs(Math.sin(t * 8.5 + seed)) * (rnd(Math.floor(t * 6), seed) > 0.2 ? 1 : 0.1); }
+    case "click": { const dt = lastHit(sh, (k) => k % 4 === 0); const acc = sixteenth % 16 < 4 ? 1 : 0.7; return acc * Math.exp(-dt / 0.018); }
+    case "pb": return amp * (0.55 + 0.3 * Math.exp(-lastHit(sh, (k) => k % 4 === 0) / 0.2) + 0.1 * rnd(Math.floor(sh.beats * 4), seed));
+    case "fx": return amp * (0.35 + 0.2 * Math.sin(t * 0.9 + seed) + 0.15 * Math.exp(-lastHit(sh, (k) => k === 4 || k === 12) / 0.4));
+    case "lead": { if (sh.intro) return 0.003; const on = (sh.bar + (seed & 3)) % 8 < 5; if (!on) return 0.004; return amp * (0.5 + 0.4 * rnd(Math.floor(sh.beats * 2), seed)) * (0.8 + 0.2 * Math.sin(t * 6 + seed)); }
+    case "perc": { const dt = lastHit(sh, (k, a) => rnd(a, seed) > 0.45); return amp * Math.exp(-dt / 0.07) * 0.9; }
+    case "mix": return (0.55 + 0.2 * Math.exp(-lastHit(sh, (k) => k % 4 === 0) / 0.15) + 0.1 * rnd(Math.floor(sh.beats * 4), seed)) * (sh.chorus ? 1 : 0.85);
+    default: return 0;
+  }
+}
+const gainRefs = new Map();
+function gainRef(d, key, g) { const k = d.id + "|" + key; if (!gainRefs.has(k)) gainRefs.set(k, g); return gainRefs.get(k); }
+let mic = null;
+let frameCache = new Map(), frameT = 0, frameSh = null;
+function inLevel(d, c) { // dBFS de l'entrée c de l'appareil d
+  if (!d || st.faults[d.id]) return -200;
+  const k = "i" + d.id + "|" + c.key; let v = frameCache.get(k); if (v !== undefined) return v;
+  const x = d.cin[c.key] || {}; const name = x.name || "";
+  const ch = charOf(name, d.id + ":" + c.key, !!c.port || !c.mic && /^DD|^M8|^M12|^SD8|^YS2|^YG2/.test(d.type));
+  const seed = hash(d.id + ":" + c.key) % 997;
+  const g = x.gain ?? 0, gref = gainRef(d, c.key, g);
+  const floor = c.mic ? -92 + Math.max(0, g - 18) * 0.7 : -110;
+  let db;
+  if (ch === "spare") db = floor;
+  else if (st.signal === "mic" && mic) db = mic.db + (PEAK[ch] - PEAK.vox) * 0.6 + (rnd(Math.floor(frameT * 3), seed) - 0.5) * 6;
+  else { const e = env(ch, frameSh, seed, frameT); db = e > 1e-5 ? 20 * Math.log10(e) + PEAK[ch] : -200; db += (rnd(Math.floor(frameT * 20), seed) - 0.5) * 1.6; }
+  if (c.mic) db += g - gref;
+  v = Math.max(db, floor); v = Math.min(v, 6);
+  frameCache.set(k, v); return v;
+}
+function outLevel(d, c) {
+  if (st.faults[d.id]) return -200;
+  const x = d.cout[c.key]; if (!x || !x.src) return -200;
+  const s = cfg.devices[x.src.id]; if (!s) return -200;
+  const sc = L(s).ins.find((q) => q.gi === x.src.n); if (!sc || x.src.n > mapCount(s)) return -200;
+  return inLevel(s, sc) + (x.gain || 0);
+}
+
+/* ---------------- Vumètres ---------------- */
+const meters = new Map(); // élément → {d, c, dir, val, pk, pkT}
+function bindMeters(root, d) {
+  const lay = L(d);
+  const ix = new Map(lay.ins.map((c) => [c.key, c])), ox = new Map(lay.outs.map((c) => [c.key, c]));
+  for (const el of $$(".lvl[data-m]", root)) { const [dir, key] = splitOnce(el.dataset.m); const c = (dir === "in" ? ix : ox).get(key); if (c) meters.set(el, { d, c, dir, val: -200, pk: -200, pkT: 0, kind: "h", bar: el.querySelector(".cov"), pkel: el.querySelector(".pk") }); }
+  for (const el of $$("[data-vm]", root)) { const c = ix.get(el.dataset.vm); if (c) meters.set(el, { d, c, dir: "in", val: -200, pk: -200, pkT: 0, kind: "v" }); }
+  applyWarn();
+}
+const splitOnce = (s) => { const i = s.indexOf("|"); return [s.slice(0, i), s.slice(i + 1)]; };
+const RANGE = 60;
+const frac = (db) => clamp((db + RANGE) / RANGE, 0, 1);
+function applyWarn() { document.documentElement.style.setProperty("--wz", (frac(st.warn) * 100).toFixed(1) + "%"); }
+let lastFrame = performance.now(), overT = {};
+function tick(now) {
+  const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
+  frameT = (now - st.t0) / 1000; frameSh = show(frameT); frameCache.clear();
+  if (mic) micRead();
+  const live = st.online && !st.connecting;
+  for (const [el, m] of meters) {
+    if (!el.isConnected) { meters.delete(el); continue; }
+    let v = live ? (m.dir === "in" ? inLevel(m.d, m.c) : outLevel(m.d, m.c)) : -200;
+    m.val = v > m.val ? v : Math.max(v, m.val - 24 * dt);
+    if (m.val > m.pk || now - m.pkT > 1500) { m.pk = m.val; m.pkT = now; }
+    const f = frac(m.val);
+    if (m.kind === "h") {
+      m.bar.style.width = ((1 - f) * 100).toFixed(1) + "%";
+      if (m.pkel) { const pf = frac(m.pk); m.pkel.style.opacity = live && pf > 0.02 ? 1 : 0; m.pkel.style.left = `calc(${(pf * 100).toFixed(1)}% - 2px)`; }
+      el.classList.toggle("clip", live && m.pk >= -1);
+    } else if (m.kind === "v") {
+      el.style.height = (f * 60).toFixed(1) + "px";
+      el.style.background = m.val >= -3 ? "var(--red)" : m.val >= st.warn ? "var(--yellow)" : "var(--green)";
+    } else if (m.kind === "f") {
+      m.bar.style.height = ((1 - f) * 100).toFixed(1) + "%";
+      m.txt.textContent = live && m.pk > -RANGE ? m.pk.toFixed(1) : "-∞";
+    }
+    if (live && v >= -0.5) { const k = m.d.id + m.dir + m.c.key; if (!overT[k] || now - overT[k] > 8000) { overT[k] = now; log(`Overrange ID ${m.d.id} ${m.dir === "in" ? "In" : "Out"} ${m.c.gi}${(m.dir === "in" ? m.d.cin : m.d.cout)[m.c.key]?.name ? " (" + (m.dir === "in" ? m.d.cin : m.d.cout)[m.c.key].name + ")" : ""}`, "e"); } }
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ---------------- Micro ---------------- */
+async function startMic() {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(s).connect(an);
+    mic = { s, ac, an, buf: new Float32Array(an.fftSize), db: -90 };
+    st.signal = "mic"; LS.set("optosim-signal", "mic"); log("Signal : micro de l'ordinateur", "ok");
+  } catch (e) { st.signal = "show"; LS.set("optosim-signal", "show"); log("Micro refusé ou absent : retour au concert simulé", "e"); alertDlg("Micro indisponible", "Le navigateur n'a pas donné accès au micro. Le concert simulé continue."); }
+  renderStatus();
+}
+function stopMic() { if (mic) { mic.s.getTracks().forEach((t) => t.stop()); mic.ac.close(); mic = null; } }
+function micRead() {
+  mic.an.getFloatTimeDomainData(mic.buf); let p = 0; for (const v of mic.buf) p = Math.max(p, Math.abs(v));
+  mic.db = p > 1e-6 ? 20 * Math.log10(p) + 6 : -100;
+}
+
+/* ---------------- En ligne / hors ligne ---------------- */
+let connTimer = null;
+function goOnline() {
+  if (!cfg || st.online || st.connecting) return;
+  const devs = devList();
+  st.connecting = true; st.devState = {};
+  for (const d of devs) st.devState[d.id] = "search";
+  const dlg = openDlg("Connexion à Optocore", `<div class="col" style="min-width:min(380px,80vw)"><p>Recherche des appareils sur le ring…</p><div class="progress"><div id="cp"></div></div><p class="hint" id="cpt"></p></div>`, [["Annuler", () => { cancelOnline(); return true; }]]);
+  log("Passage en ligne (simulation)…");
+  renderAll();
+  let i = 0;
+  const step = () => {
+    if (!st.connecting) return;
+    if (i >= devs.length) {
+      st.connecting = false; st.online = true; dlg.close();
+      const diff = devs.filter((d) => d._dirty && !st.faults[d.id]);
+      log(`En ligne : ${devs.length - Object.keys(st.faults).length} appareil(s) trouvé(s)`, "ok");
+      if (diff.length) log(`Réglages différents sur ${diff.map((d) => "ID " + d.id).join(", ")} : utilisez Envoyer (garder le fichier) ou Recevoir (garder le réseau)`, "e");
+      renderAll(); return;
+    }
+    const d = devs[i++];
+    if (st.faults[d.id]) { st.devState[d.id] = "off"; log(`ID ${d.id} absent`, "e"); }
+    else { st.devState[d.id] = d._dirty ? "diff" : "ok"; log(`ID ${d.id} ${d.type} « ${d.name} » trouvé, firmware 2.21`); }
+    const p = $("#cp"); if (p) p.style.width = (i / devs.length * 100) + "%";
+    const t = $("#cpt"); if (t) t.textContent = `ID ${d.id} - ${d.name || d.type}`;
+    renderTree();
+    connTimer = setTimeout(step, 1600 / Math.max(4, devs.length) + 120);
+  };
+  connTimer = setTimeout(step, 450);
+}
+function cancelOnline() { clearTimeout(connTimer); st.connecting = false; st.online = false; log("Connexion annulée"); renderAll(); }
+function goOffline(silent) { clearTimeout(connTimer); st.connecting = false; st.online = false; if (!silent) log("Hors ligne"); renderAll(); }
+function sendAll() {
+  if (!st.online) { alertDlg("Envoyer au réseau", "Passez d'abord en ligne : l'envoi écrit les réglages du fichier dans les appareils (ici, dans le réseau simulé)."); return; }
+  for (const d of devList()) { if (st.faults[d.id]) continue; d._dirty = false; log(`Réglages envoyés à ID ${d.id}`, "ok"); }
+  snapshot = stripCfg(cfg); renderAll();
+}
+function receiveAll() {
+  if (!st.online) { alertDlg("Recevoir du réseau", "Passez d'abord en ligne : la réception reprend les réglages présents dans les appareils (ici, ceux du dernier envoi ou de l'ouverture du fichier)."); return; }
+  for (const d of devList()) {
+    if (!d._dirty || st.faults[d.id]) continue;
+    const s = snapshot.devices[d.id]; if (s) { Object.assign(d, JSON.parse(JSON.stringify(s))); touchLayout(d); }
+    d._dirty = false; log(`Réglages reçus de ID ${d.id}`, "ok");
+  }
+  gainRefs.clear(); renderAll(); persist();
+}
+
+/* ---------------- Fenêtres ---------------- */
+function openDlg(title, body, buttons, opts = {}) {
+  const back = document.createElement("div"); back.className = "dlg-back";
+  back.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(title)}" style="${opts.width ? "width:" + opts.width : ""}"><header><span>${esc(title)}</span><button aria-label="Fermer" data-x>×</button></header>
+    <div class="body">${body}<div class="btns">${buttons.map((b, i) => `<button class="btn" data-b="${i}">${esc(b[0])}</button>`).join("")}</div></div></div>`;
+  document.body.appendChild(back);
+  const api = { el: back, close() { back.remove(); document.removeEventListener("keydown", onKey); } };
+  const onKey = (e) => { if (e.key === "Escape") { (opts.onCancel || (() => true))() !== false && api.close(); } };
+  document.addEventListener("keydown", onKey);
+  back.addEventListener("click", (e) => {
+    if (e.target.closest("[data-x]")) { if ((opts.onCancel || (() => true))() !== false) api.close(); return; }
+    const b = e.target.closest("[data-b]"); if (b) { const r = buttons[+b.dataset.b][1](api); if (r !== false) api.close(); }
+  });
+  setTimeout(() => { const f = back.querySelector("input,select,button.btn"); f && f.focus(); }, 0);
+  return api;
+}
+function alertDlg(title, msg) { openDlg(title, `<div class="col" style="max-width:420px"><p>${esc(msg)}</p></div>`, [["OK", () => true]]); }
+
+function configDlg() {
+  const rows = () => {
+    let s = 1, h = "";
+    for (let id = 1; id <= 24; id++) {
+      const d = cfg.devices[id];
+      const n = d ? mapCount(d) : (cfg.mapRaw?.[id] || 0), max = d ? L(d).ins.length : 0;
+      h += `<tr class="${d ? "" : "dis"}" data-id="${id}"><td>ID ${id}</td><td><input type="checkbox" data-en ${d ? "checked" : ""} aria-label="Utiliser ID ${id}"></td>
+        <td><input type="text" data-nm value="${esc(d ? d.name : "")}" ${d ? "" : "disabled"} maxlength="24" aria-label="Nom"></td>
+        <td><select data-ty ${d ? "" : "disabled"} aria-label="Type">${typeOptions(d ? d.type : "X6R-FX-16MicIn")}</select></td>
+        <td><input type="number" data-mc min="0" max="${max}" value="${d ? n : ""}" ${d && max ? "" : "disabled"} style="width:64px" aria-label="Canaux réseau"></td>
+        <td class="num">${d && n ? s + "–" + (s + n - 1) : ""}</td>
+        <td><button class="btn" data-ls ${d ? "" : "disabled"} style="min-width:0">Réglages locaux…</button></td></tr>`;
+      s += n;
+    }
+    return h;
+  };
+  const body = `<div class="col"><fieldset><legend>Réseau</legend><div class="form" style="max-width:460px">
+      <label for="cf-name">Nom</label><input type="text" id="cf-name" value="${esc(cfg.name)}">
+      <label for="cf-sys">Canaux système</label><select id="cf-sys">${[128, 256, 512].map((n) => `<option ${cfg.sys === n ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+      <p class="hint ring" id="cf-ring"></p></fieldset>
+    <div style="overflow:auto;max-height:56vh"><table><thead><tr><th></th><th></th><th>Nom</th><th>Type</th><th>Canaux réseau</th><th>Canaux</th><th></th></tr></thead><tbody id="cf-rows">${rows()}</tbody></table></div>
+    <p class="hint">« Canaux réseau » : combien d'entrées de l'appareil sont mises sur le ring. Les canaux se suivent dans l'ordre des ID, comme dans Optocore Control.</p></div>`;
+  const dlg = openDlg("Configuration", body, [["OK", () => true]], { width: "min(900px,100%)" });
+  const el = dlg.el;
+  const upd = () => { const u = ringUsed(), c = ringCap(); const r = $("#cf-ring", el); r.textContent = `Ring : ${u} canaux utilisés sur ${c}`; r.classList.toggle("over", u > c); };
+  const redraw = () => { $("#cf-rows", el).innerHTML = rows(); upd(); renderAll(); persist(); };
+  upd();
+  $("#cf-name", el).addEventListener("input", (e) => { cfg.name = e.target.value; renderTree(); persist(); });
+  $("#cf-sys", el).addEventListener("change", (e) => { cfg.sys = +e.target.value; upd(); renderStatus(); persist(); });
+  el.addEventListener("change", (e) => {
+    const tr = e.target.closest("tr[data-id]"); if (!tr) return; const id = +tr.dataset.id;
+    if (e.target.matches("[data-en]")) {
+      if (e.target.checked) { if (cfg.mapRaw) delete cfg.mapRaw[id]; const d = newDev(id, $("[data-ty]", tr).value); d.name = $("[data-nm]", tr).value || "Device " + id; cfg.devices[id] = d; touchLayout(d); if (sel.id == null) sel.id = id; log(`ID ${id} ajouté (${d.type})`); }
+      else { delete cfg.devices[id]; if (sel.id === id) sel.id = devList()[0]?.id ?? null; log(`ID ${id} retiré`); }
+      redraw();
+    } else if (e.target.matches("[data-ty]")) {
+      const d = cfg.devices[id]; if (!d) return; const old = d.type; const nd = newDev(id, e.target.value);
+      d.type = e.target.value; d.ports = nd.ports; d.madi = nd.madi; d.madiOld = false; d.mapCount = null; touchLayout(d); markEdit(d); log(`ID ${id} : ${old} → ${d.type}`); redraw();
+    } else if (e.target.matches("[data-mc]")) {
+      const d = cfg.devices[id]; if (!d) return; d.mapCount = clamp(+e.target.value || 0, 0, L(d).ins.length); markEdit(d); redraw();
+    }
+  });
+  el.addEventListener("input", (e) => { if (e.target.matches("[data-nm]")) { const id = +e.target.closest("tr").dataset.id; const d = cfg.devices[id]; if (d) { d.name = e.target.value; markEdit(d); renderTree(); $("#devtitle").textContent = curDev() ? `ID ${curDev().id} - ${curDev().name}` : ""; } } });
+  el.addEventListener("click", (e) => { const b = e.target.closest("[data-ls]"); if (b) { const id = +b.closest("tr").dataset.id; localDlg(id, () => redraw()); } });
+}
+function typeOptions(v) {
+  const list = DEVICE_TYPES.includes(v) || !v ? DEVICE_TYPES : [v, ...DEVICE_TYPES];
+  return list.map((t) => `<option ${t === v ? "selected" : ""}>${esc(t)}</option>`).join("");
+}
+function localDlg(id, after) {
+  const d = cfg.devices[id ?? sel.id]; if (!d) { alertDlg("Réglages locaux", "Choisissez d'abord un appareil dans l'arbre réseau."); return; }
+  const ti = typeInfo(d.type);
+  const lay = L(d);
+  const portRows = Object.entries(d.ports).map(([lab, p]) => `<tr data-port="${esc(lab)}"><td>${esc(lab)}</td>
+      <td><select data-pm>${["Disabled", ...PORT_MODULES].map((m) => `<option ${m === p.mod ? "selected" : ""} value="${esc(m)}">${m === "Disabled" ? "Désactivé" : esc(m)}</option>`).join("")}${p.mod && p.mod !== "Disabled" && !PORT_MODULES.includes(p.mod) ? `<option selected>${esc(p.mod)}</option>` : ""}</select></td>
+      <td><select data-pio ${p.mod === "Disabled" ? "disabled" : ""}>${PORT_IO.map((m) => `<option ${m === p.io ? "selected" : ""}>${m}</option>`).join("")}${p.io && !PORT_IO.includes(p.io) ? `<option selected>${esc(p.io)}</option>` : ""}</select></td></tr>`).join("");
+  const madiRows = d.madi.map((m, i) => `<tr data-madi="${i}"><td>${esc(m.key)}</td><td><select data-mf>${MADI_FMT.map((f) => `<option ${f === m.fmt ? "selected" : ""} value="${f}">${f === "Disabled" ? "Désactivé" : f}</option>`).join("")}${MADI_FMT.includes(m.fmt) ? "" : `<option selected>${esc(m.fmt)}</option>`}</select></td>
+      <td><select data-mn>${[8, 16, 24, 32, 48, 56, 64].map((n) => `<option ${n === m.n ? "selected" : ""}>${n}</option>`).join("")}</select></td></tr>`).join("");
+  const body = `<div class="col" style="min-width:min(420px,84vw)">
+    <fieldset><legend>Appareil</legend><div class="form"><span>Type</span><b>${esc(d.type)}</b><span>Entrées / sorties</span><span>${lay.ins.length} in / ${lay.outs.length} out</span>
+      <label for="ls-name">Nom</label><input type="text" id="ls-name" value="${esc(d.name)}" maxlength="24">
+      <label for="ls-col">Couleur dans l'arbre</label><input type="color" id="ls-col" value="${d.color && colorCss(d.color.bg) ? rgbToHex(colorCss(d.color.bg)) : "#ffffff"}"></div></fieldset>
+    <fieldset><legend>Horloge</legend><div class="form">
+      <label for="ls-rate">Fréquence</label><select id="ls-rate">${["44.1 kHz", "48 kHz", "88.2 kHz", "96 kHz"].map((r) => `<option ${r === d.clock[0] ? "selected" : ""}>${r}</option>`).join("")}</select>
+      <label for="ls-src">Source</label><select id="ls-src">${["Auto", "Int", "BNC", "Video", "MADI 1", "MADI 2"].map((r) => `<option ${r === d.clock[1] ? "selected" : ""}>${r}</option>`).join("")}${["Auto", "Int", "BNC", "Video", "MADI 1", "MADI 2"].includes(d.clock[1]) ? "" : `<option selected>${esc(d.clock[1] || "")}</option>`}</select></div></fieldset>
+    ${portRows ? `<fieldset><legend>Ports</legend><table><thead><tr><th>Port</th><th>Module</th><th>E/S</th></tr></thead><tbody>${portRows}</tbody></table></fieldset>` : ""}
+    ${madiRows ? `<fieldset><legend>Ports MADI</legend><table><thead><tr><th>Port</th><th>Format</th><th>Canaux</th></tr></thead><tbody>${madiRows}</tbody></table></fieldset>` : ""}
+    ${d.madiOld ? `<p class="hint">Fichier ancien format : les ports MADI ne sont pas détaillés, les voies du fichier sont gardées telles quelles.</p>` : ""}
+    <p class="hint">${st.online ? "En ligne : les changements partent tout de suite vers l'appareil simulé." : "Hors ligne : les changements restent dans le fichier jusqu'à l'envoi."}</p></div>`;
+  const dlg = openDlg(`Réglages locaux - ID ${d.id}`, body, [["Fermer", () => true]], { onCancel: () => true });
+  const el = dlg.el;
+  const changed = (msg) => { touchLayout(d); markEdit(d); if (msg) log(`ID ${d.id} : ${msg}`); renderAll(); after && after(); };
+  $("#ls-name", el).addEventListener("input", (e) => { d.name = e.target.value; markEdit(d); renderTree(); });
+  $("#ls-col", el).addEventListener("input", (e) => { const h = e.target.value.slice(1); const bgr = "0x" + h.slice(4, 6) + h.slice(2, 4) + h.slice(0, 2); d.color = { fg: (d.color && d.color.fg) || "0x000000", bg: bgr }; markEdit(d); renderTree(); });
+  $("#ls-rate", el).addEventListener("change", (e) => { d.clock[0] = e.target.value; changed("fréquence " + e.target.value); });
+  $("#ls-src", el).addEventListener("change", (e) => { d.clock[1] = e.target.value; changed("horloge " + e.target.value); });
+  el.addEventListener("change", (e) => {
+    const pr = e.target.closest("tr[data-port]");
+    if (pr) {
+      const p = d.ports[pr.dataset.port];
+      delete p.auto;
+      if (e.target.matches("[data-pm]")) { p.mod = e.target.value; p.io = p.mod === "Disabled" ? "" : defaultPortIO(p.mod); const io = $("[data-pio]", pr); io.disabled = p.mod === "Disabled"; if (p.io) io.value = p.io; }
+      else p.io = e.target.value;
+      changed(`${pr.dataset.port} ${p.mod} ${p.io}`);
+    }
+    const mr = e.target.closest("tr[data-madi]");
+    if (mr) { const m = d.madi[+mr.dataset.madi]; if (e.target.matches("[data-mf]")) m.fmt = e.target.value; else m.n = +e.target.value; changed(`${m.key} ${m.fmt} ${m.n}`); }
+  });
+}
+function rgbToHex(rgb) { const m = rgb.match(/\d+/g).map(Number); return "#" + m.map((v) => v.toString(16).padStart(2, "0")).join(""); }
+
+function optionsDlg() {
+  const body = `<div class="col" style="min-width:min(360px,84vw)"><fieldset><legend>Vumètres</legend><div class="form">
+      <label for="op-warn">Seuil jaune</label><select id="op-warn">${[-40, -30, -24, -20, -18, -12, -9, -6].map((v) => `<option value="${v}" ${v === st.warn ? "selected" : ""}>${v} dB</option>`).join("")}</select></div></fieldset>
+    <fieldset><legend>Signal simulé</legend><div class="form">
+      <span>Source</span><div><label><input type="radio" name="sig" value="show" ${st.signal === "show" ? "checked" : ""}> Concert simulé</label><br><label><input type="radio" name="sig" value="mic" ${st.signal === "mic" ? "checked" : ""}> Micro de l'ordinateur</label></div></div>
+      <p class="hint">Concert simulé : chaque voie bouge selon son nom (Kick, Snare, Chant, Basse, Amb, Talk…), en morceaux d'environ 3 minutes avec applaudissements entre deux. Le gain de chaque entrée agit sur son niveau.</p></fieldset></div>`;
+  const dlg = openDlg("Options", body, [["OK", () => true]]);
+  $("#op-warn", dlg.el).addEventListener("change", (e) => { st.warn = +e.target.value; LS.set("optosim-warn", st.warn); applyWarn(); });
+  dlg.el.addEventListener("change", (e) => { if (e.target.name === "sig") setSignal(e.target.value); });
+}
+function setSignal(v) { if (v === "mic") startMic(); else { stopMic(); st.signal = "show"; LS.set("optosim-signal", "show"); renderStatus(); } }
+
+function multiDlg() {
+  const d = curDev(); if (!d) return;
+  const lay = L(d);
+  const isIn = sel.tab !== "out", list = isIn ? lay.ins : lay.outs;
+  if (!list.length) { alertDlg("Plusieurs voies", "Cet appareil n'a pas de voie de ce côté."); return; }
+  const body = `<div class="col" style="min-width:min(380px,84vw)"><fieldset><legend>${isIn ? "Entrées" : "Sorties"} de ID ${d.id}</legend><div class="form">
+    <label for="mu-a">De</label><input type="number" id="mu-a" min="1" max="${list.length}" value="1">
+    <label for="mu-b">À</label><input type="number" id="mu-b" min="1" max="${list.length}" value="${Math.min(16, list.length)}">
+    <label for="mu-n">Nom</label><input type="text" id="mu-n" placeholder="ex. Mic {n}  ({n} = numéro)">
+    <label for="mu-s">Premier numéro</label><input type="number" id="mu-s" value="1">
+    ${isIn ? `<label for="mu-g">Gain</label><select id="mu-g"><option value="">inchangé</option>${gainOptions(null)}</select>
+    <label for="mu-p">48V</label><select id="mu-p"><option value="">inchangé</option><option value="On">Oui</option><option value="Off">Non</option></select>` :
+    `<label for="mu-src">Source à partir de</label><select id="mu-src"><option value="">inchangée</option>${srcOptionsHTML()}</select>`}
+    </div><p class="hint">${isIn ? "" : "Les sorties suivantes prennent les entrées suivantes de la même source."}</p></fieldset></div>`;
+  openDlg("Plusieurs voies", body, [["Appliquer", (api) => {
+    const el = api.el; const a = clamp(+$("#mu-a", el).value, 1, list.length), b = clamp(+$("#mu-b", el).value, a, list.length);
+    const nm = $("#mu-n", el).value, s0 = +$("#mu-s", el).value || 1;
+    for (let i = a; i <= b; i++) {
+      const c = list[i - 1];
+      if (isIn) { const x = inData(d, c); if (nm) x.name = nm.replace("{n}", s0 + i - a); const g = $("#mu-g", el).value; if (g !== "" && c.mic) x.gain = +g; const p = $("#mu-p", el).value; if (p && c.mic) { x.flags = x.flags || ["Off"]; x.flags[0] = p; } }
+      else { const x = outData(d, c); if (nm) x.name = nm.replace("{n}", s0 + i - a); const v = $("#mu-src", el).value; if (v) { const s = parseSrc(v); x.src = { id: s.id, n: s.n + (i - a) }; x.mapped = true; } }
+    }
+    log(`ID ${d.id} : ${isIn ? "entrées" : "sorties"} ${a}-${b} modifiées`); markEdit(d); srcOptCache = null; renderAll(); return true;
+  }], ["Annuler", () => true]]);
+}
+
+function logDlg() {
+  openDlg("Journal", `<div class="col"><div class="logl" id="logl">${st.log.map((l) => `<div class="${l.cls || ""}">${l.ts}  ${esc(l.msg)}</div>`).join("")}</div></div>`, [["Effacer", () => { st.log = []; const l = $("#logl"); if (l) l.innerHTML = ""; return false; }], ["Fermer", () => true]]);
+  const l = $("#logl"); if (l) l.scrollTop = l.scrollHeight;
+}
+function aboutDlg() {
+  openDlg("À propos", `<div class="col" style="max-width:460px"><p><b>Simulateur d'Optocore Control</b></p>
+    <p>Cette page reprend l'organisation d'Optocore Control 2.21 (arbre réseau, Entrées, Sorties, Matrice, Configuration, Réglages locaux) pour préparer une config et voir à quoi elle ressemble en ligne, sans matériel.</p>
+    <p>Elle ouvre et enregistre les fichiers .ocs du vrai logiciel. Les lignes qu'elle ne comprend pas (modes d'émulation, RS485, vidéo, vumètres flottants…) sont gardées telles quelles. Vérifiez quand même un fichier dans Optocore Control avant un concert.</p>
+    <p>Rien n'est envoyé à du matériel : « En ligne », « Envoyer » et « Recevoir » agissent sur un réseau simulé.</p></div>`, [["OK", () => true]]);
+}
+
+/* ---------------- Vumètres flottants ---------------- */
+function addFloat(d, c, dir) {
+  if (st.floats.some((f) => f.id === d.id && f.key === c.key && f.dir === dir)) return;
+  const n = st.floats.length;
+  st.floats.push({ id: d.id, key: c.key, dir, x: Math.max(0, innerWidth - 116 - (n % 8) * 104), y: 150 + Math.floor(n / 8) * 40 });
+  LS.set("optosim-floats", st.floats); renderFloats();
+}
+function renderFloats() {
+  $$(".float").forEach((e) => { meters.delete(e); e.remove(); });
+  if (!cfg) return;
+  for (const f of st.floats) {
+    const d = cfg.devices[f.id]; if (!d) continue;
+    const lay = L(d); const c = (f.dir === "in" ? lay.ins : lay.outs).find((q) => q.key === f.key); if (!c) continue;
+    const x = (f.dir === "in" ? d.cin : d.cout)[c.key] || {};
+    const el = document.createElement("div"); el.className = "float";
+    el.style.left = clamp(f.x, 0, innerWidth - 100) + "px"; el.style.top = clamp(f.y, 0, innerHeight - 120) + "px";
+    el.innerHTML = `<header><span>ID ${d.id} : ${f.dir === "in" ? "In" : "Out"} ${c.gi}</span><button aria-label="Fermer">×</button></header>
+      <div class="fb"><div class="fv"><span>dB</span><b data-v>-∞</b></div>
+      <div class="fm"><div class="sc2"><span>0</span><span>-10</span><span>-20</span><span>-30</span><span>-40</span><span>-50</span><span>-60</span></div><div class="vbar"><div class="bar"></div><div class="cov"></div></div></div>
+      <div class="fn">${esc(x.name || "")}</div>${f.dir === "in" && c.mic ? `<div class="fv"><span>${gstr(x.gain ?? 0)}</span>${x.flags?.[0] === "On" ? '<span class="ph48">48V</span>' : ""}</div>` : ""}</div>`;
+    document.body.appendChild(el);
+    meters.set(el, { d, c, dir: f.dir, val: -200, pk: -200, pkT: 0, kind: "f", bar: el.querySelector(".cov"), txt: el.querySelector("[data-v]") });
+    el.querySelector("header button").onclick = () => { st.floats = st.floats.filter((q) => q !== f); LS.set("optosim-floats", st.floats); meters.delete(el); el.remove(); };
+    const h = el.querySelector("header");
+    h.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button")) return; h.setPointerCapture(e.pointerId);
+      const ox = e.clientX - el.offsetLeft, oy = e.clientY - el.offsetTop;
+      const mv = (ev) => { f.x = ev.clientX - ox; f.y = ev.clientY - oy; el.style.left = f.x + "px"; el.style.top = f.y + "px"; };
+      const up = () => { h.removeEventListener("pointermove", mv); h.removeEventListener("pointerup", up); LS.set("optosim-floats", st.floats); };
+      h.addEventListener("pointermove", mv); h.addEventListener("pointerup", up);
+    });
+  }
+}
+
+/* ---------------- Menu contextuel ---------------- */
+function ctxMenu(x, y, items) {
+  closeCtx();
+  const m = document.createElement("div"); m.className = "ctx"; m.id = "ctx";
+  m.innerHTML = items.map((it, i) => it === "-" ? "<hr>" : `<button data-i="${i}">${esc(it[0])}</button>`).join("");
+  document.body.appendChild(m);
+  m.style.left = Math.min(x, innerWidth - m.offsetWidth - 4) + "px"; m.style.top = Math.min(y, innerHeight - m.offsetHeight - 4) + "px";
+  m.addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) { closeCtx(); items[+b.dataset.i][1](); } });
+}
+function closeCtx() { const m = $("#ctx"); if (m) m.remove(); }
+
+/* ---------------- Actions ---------------- */
+function act(a) {
+  closeMenus();
+  switch (a) {
+    case "new": load(emptyCfg(), ""); configDlg(); break;
+    case "open": $("#file").click(); break;
+    case "demo": load(demoCfg(), "Démo tournée"); log("Config de démo ouverte"); break;
+    case "save": cfg && downloadOCS(); break;
+    case "csv": cfg && exportCSV(); break;
+    case "online": st.online || st.connecting ? goOffline() : goOnline(); break;
+    case "config": cfg && configDlg(); break;
+    case "local": cfg && localDlg(); break;
+    case "multi": cfg && multiDlg(); break;
+    case "options": optionsDlg(); break;
+    case "log": logDlg(); break;
+    case "floats": { const d = curDev(); if (!d) break; if (!st.floats.length) { const c = L(d).ins.find((c) => (d.cin[c.key] || {}).name) || L(d).ins[0]; if (c) addFloat(d, c, "in"); } else { st.floats = []; LS.set("optosim-floats", []); renderFloats(); } break; }
+    case "tree": $("#tree").classList.toggle("show"); $("#scrim").classList.toggle("show", $("#tree").classList.contains("show")); break;
+    case "night": { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; try { localStorage.setItem("optosim-theme", t); } catch (e) {} renderStatus(); if (sel.tab === "mx") renderPane(); break; }
+    case "receive": receiveAll(); break;
+    case "send": sendAll(); break;
+    case "sig-show": setSignal("show"); break;
+    case "sig-mic": setSignal("mic"); break;
+    case "fault": { const d = curDev(); if (!d) break; toggleFault(d); break; }
+    case "fiber": st.fiber = !st.fiber; log(st.fiber ? "Fibre coupée : le ring passe en redondance, l'audio continue" : "Fibre rétablie : ring fermé", st.fiber ? "e" : "ok"); renderStatus(); break;
+    case "nextsong": { const sh = show((performance.now() - st.t0) / 1000); st.songShift += (SONG + GAP) - sh.s + 0.01; log("Morceau suivant"); break; }
+    case "about": aboutDlg(); break;
+  }
+}
+function toggleFault(d) {
+  if (st.faults[d.id]) { delete st.faults[d.id]; log(`ID ${d.id} de retour sur le ring`, "ok"); }
+  else { st.faults[d.id] = true; log(`ID ${d.id} « ${d.name} » absent du ring (panne simulée)`, "e"); }
+  renderAll();
+}
+function closeMenus() { $$(".menubar>div.open").forEach((m) => m.classList.remove("open")); }
+
+/* ---------------- Événements ---------------- */
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("[data-a]");
+  if (a && !a.closest(".menubar>div>button")) { act(a.dataset.a); return; }
+  const mb = e.target.closest(".menubar>div>button");
+  if (mb) { const p = mb.parentElement; const was = p.classList.contains("open"); closeMenus(); if (!was) p.classList.add("open"); return; }
+  if (!e.target.closest(".menubar")) closeMenus();
+  if (!e.target.closest("#ctx")) closeCtx();
+});
+$("#menubar").addEventListener("mouseover", (e) => { const mb = e.target.closest(".menubar>div"); if (mb && $(".menubar>div.open") && !mb.classList.contains("open")) { closeMenus(); mb.classList.add("open"); } });
+$("#scrim").addEventListener("click", () => act("tree"));
+$("#tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (!b) return; sel.tab = b.dataset.tab; LS.set("optosim-tab", sel.tab); renderPane(); });
+$("#tabs").addEventListener("keydown", (e) => { if (!/Arrow(Left|Right)/.test(e.key)) return; const t = ["in", "out", "mx"]; const i = (t.indexOf(sel.tab) + (e.key === "ArrowRight" ? 1 : 2)) % 3; sel.tab = t[i]; renderPane(); $(`#tabs [data-tab=${t[i]}]`).focus(); });
+$("#tree").addEventListener("click", (e) => {
+  const tw = e.target.closest("[data-tw]");
+  if (tw) { const id = +tw.dataset.tw; openTree.has(id) ? openTree.delete(id) : openTree.add(id); LS.set("optosim-open", [...openTree]); renderTree(); return; }
+  const r = e.target.closest(".row[data-id]"); if (!r) return;
+  const nid = +r.dataset.id;
+  if (nid !== sel.id) { sel.id = nid; sel.mxSrc = null; $$("#tree .row.sel").forEach((x) => x.classList.remove("sel")); $$(`#tree .row[data-id="${nid}"]`)[0]?.classList.add("sel"); renderPane(); }
+  if (innerWidth <= 760) act("tree");
+});
+$("#tree").addEventListener("dblclick", (e) => { const r = e.target.closest(".row[data-id]"); if (r) localDlg(+r.dataset.id); });
+$("#tree").addEventListener("keydown", (e) => { const r = e.target.closest(".row[data-id]"); if (r && e.key === "Enter") r.click(); });
+$("#tree").addEventListener("contextmenu", (e) => {
+  const r = e.target.closest(".row[data-id]"); if (!r) return; e.preventDefault();
+  const d = cfg.devices[+r.dataset.id]; sel.id = d.id; renderTree(); renderPane();
+  ctxMenu(e.clientX, e.clientY, [["Réglages locaux…", () => localDlg(d.id)], ["Configuration…", configDlg], "-",
+    [st.faults[d.id] ? "Réparer (retour sur le ring)" : "Simuler une panne", () => toggleFault(d)],
+    ["Envoyer à cet appareil", () => { if (!st.online) return alertDlg("Envoyer", "Passez d'abord en ligne."); d._dirty = false; snapshot.devices[d.id] = JSON.parse(JSON.stringify(d)); log(`Réglages envoyés à ID ${d.id}`, "ok"); renderTree(); }]]);
+});
+
+const pane = $("#pane");
+pane.addEventListener("change", (e) => {
+  const d = curDev(); if (!d) return; const t = e.target; const lay = L(d);
+  const ci = (k) => lay.ins.find((c) => c.key === k), co = (k) => lay.outs.find((c) => c.key === k);
+  if (t.dataset.gain != null) { const c = ci(t.dataset.gain); const x = inData(d, c); x.gain = +t.value; afterGain(d, c, x); }
+  else if (t.dataset.phc != null) { const c = ci(t.dataset.phc); const x = inData(d, c); x.flags = x.flags || ["Off"]; x.flags[0] = t.checked ? "On" : "Off"; afterPh(d, c, x); }
+  else if (t.dataset.src != null) { const c = co(t.dataset.src); const x = outData(d, c); x.src = parseSrc(t.value); x.mapped = true; markEdit(d); log(`ID ${d.id} Out ${c.pn} ← ${srcText(x.src)}`); }
+  else if (t.dataset.ogain != null) { const c = co(t.dataset.ogain); const x = outData(d, c); x.gain = +t.value; markEdit(d); if (st.online) log(`ID ${d.id} Out ${c.pn} : ${gstr(x.gain)}`); }
+  else if (t.id === "mx-src") { sel.mxSrc = +t.value; drawMatrix(d); }
+  else if (t.id === "mx-flip") { LS.set("optosim-flip", t.checked); drawMatrix(d); }
+});
+pane.addEventListener("input", (e) => {
+  const d = curDev(); if (!d) return; const t = e.target; const lay = L(d);
+  if (t.dataset.name != null) { const c = lay.ins.find((q) => q.key === t.dataset.name); inData(d, c).name = t.value; srcOptCache = null; markEdit(d); }
+  else if (t.dataset.oname != null) { const c = lay.outs.find((q) => q.key === t.dataset.oname); outData(d, c).name = t.value; markEdit(d); }
+});
+function afterGain(d, c, x) {
+  markEdit(d); if (st.online) log(`ID ${d.id} In ${c.gi} : gain ${gstr(x.gain)}`);
+  const k = $(`.sc[data-key="${CSS.escape(c.key)}"] .knob`, pane); if (k) { k.style.bottom = (x.gain / 66 * 60 + 2) + "px"; k.style.setProperty("--k", gainColor(x.gain)); }
+  const s = $(`select[data-gain="${CSS.escape(c.key)}"]`, pane); if (s && +s.value !== x.gain) s.value = x.gain;
+}
+function afterPh(d, c, x) {
+  markEdit(d); if (st.online) log(`ID ${d.id} In ${c.gi} : 48V ${x.flags[0] === "On" ? "on" : "off"}`);
+  const p = $(`[data-ph="${CSS.escape(c.key)}"]`, pane); if (p) p.classList.toggle("on", x.flags[0] === "On");
+  const cb = $(`[data-phc="${CSS.escape(c.key)}"]`, pane); if (cb) cb.checked = x.flags[0] === "On";
+}
+pane.addEventListener("click", (e) => {
+  const d = curDev(); if (!d) return;
+  const p = e.target.closest("[data-ph]");
+  if (p) { const c = L(d).ins.find((q) => q.key === p.dataset.ph); const x = inData(d, c); x.flags = x.flags || ["Off"]; x.flags[0] = x.flags[0] === "On" ? "Off" : "On"; afterPh(d, c, x); return; }
+  if (e.target.id === "mx") {
+    const h = mxHit(e); if (!h) return; const x = outData(d, h.o);
+    const same = x.src && x.src.id === mxGeo.src.id && x.src.n === h.inn.gi;
+    x.src = same ? null : { id: mxGeo.src.id, n: h.inn.gi }; x.mapped = true; markEdit(d);
+    log(`ID ${d.id} Out ${h.o.pn} ← ${srcText(x.src)}`); drawMatrix(d);
+  }
+});
+pane.addEventListener("mousemove", (e) => {
+  if (e.target.id !== "mx") return; const h = mxHit(e); const info = $("#mx-info"); if (!info) return;
+  if (!h) { info.textContent = "Cliquez sur un point pour router une entrée vers une sortie."; return; }
+  const d = curDev(), x = d.cout[h.o.key] || {};
+  info.textContent = `Sortie ${h.o.pn}${x.name ? " (" + x.name + ")" : ""} ← ${srcText({ id: mxGeo.src.id, n: h.inn.gi })}   ·   actuelle : ${srcText(x.src)}`;
+});
+// Glisser un bouton de gain dans le bandeau
+pane.addEventListener("pointerdown", (e) => {
+  const f = e.target.closest("[data-fad]"); if (!f) return; const d = curDev(); const c = L(d).ins.find((q) => q.key === f.dataset.fad); if (!c || !c.mic) return;
+  e.preventDefault(); f.setPointerCapture(e.pointerId);
+  const r = f.getBoundingClientRect();
+  const set = (ev) => { const g = Math.round(clamp((r.bottom - 2 - ev.clientY) / 60, 0, 1) * 66); const x = inData(d, c); if (x.gain !== g) { x.gain = g; afterGain(d, c, x); } };
+  set(e); const mv = (ev) => set(ev); const up = () => { f.removeEventListener("pointermove", mv); f.removeEventListener("pointerup", up); };
+  f.addEventListener("pointermove", mv); f.addEventListener("pointerup", up);
+});
+pane.addEventListener("contextmenu", (e) => {
+  const lv = e.target.closest(".lvl[data-m], .sc[data-key]"); if (!lv) return; e.preventDefault();
+  const d = curDev(); const [dir, key] = lv.dataset.m ? splitOnce(lv.dataset.m) : ["in", lv.dataset.key];
+  const c = (dir === "in" ? L(d).ins : L(d).outs).find((q) => q.key === key);
+  ctxMenu(e.clientX, e.clientY, [["Afficher en vumètre flottant", () => addFloat(d, c, dir)]]);
+});
+// appui long sur téléphone = clic droit
+let lpT = 0; pane.addEventListener("touchstart", (e) => { const lv = e.target.closest(".lvl[data-m]"); if (!lv) return; const t = e.touches[0]; lpT = setTimeout(() => lv.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: t.clientX, clientY: t.clientY })), 550); }, { passive: true });
+pane.addEventListener("touchend", () => clearTimeout(lpT)); pane.addEventListener("touchmove", () => clearTimeout(lpT), { passive: true });
+
+$("#file").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = "";
+  try {
+    const buf = new Uint8Array(await f.arrayBuffer());
+    const utf16 = buf[0] === 0xff && buf[1] === 0xfe || (buf.length > 3 && buf[1] === 0 && buf[3] === 0);
+    const text = new TextDecoder(utf16 ? "utf-16le" : "utf-8").decode(buf);
+    if (!/Configuration\s*\(/.test(text)) throw new Error("Ce fichier n'est pas un script de configuration Optocore (.ocs).");
+    const c = parseOCS(text);
+    load(c, f.name);
+    log(`Ouvert : ${f.name} (${devList().length} appareils)`, "ok");
+  } catch (err) { alertDlg("Ouverture impossible", err.message || String(err)); }
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); act("save"); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "o") { e.preventDefault(); act("open"); }
+  if (e.key === "F8") { e.preventDefault(); act("floats"); }
+  if (e.key === "Escape") { closeMenus(); closeCtx(); }
+});
+// Glisser-déposer d'un .ocs sur la page
+document.addEventListener("dragover", (e) => e.preventDefault());
+document.addEventListener("drop", (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) { const dt = new DataTransfer(); dt.items.add(f); $("#file").files = dt.files; $("#file").dispatchEvent(new Event("change")); } });
+window.addEventListener("resize", () => { if (sel.tab === "mx") { const d = curDev(); d && drawMatrix(d); } });
+
+/* ---------------- Démarrage ---------------- */
+(function init() {
+  const saved = LS.get("optosim-cfg2", null);
+  if (saved && saved.cfg && saved.cfg.devices) { load(saved.cfg, saved.fileName); log("Config reprise depuis la dernière visite"); }
+  else { load(demoCfg(), "Démo tournée"); log("Config de démo ouverte. Cliquez « En ligne » pour la voir vivre."); }
+  if (st.signal === "mic") { st.signal = "show"; } // le micro se redemande à chaque visite
+  applyWarn(); renderStatus();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

@@ -9,6 +9,12 @@ Appli de dossiers techniques de tournée / one shot live : master patch, sorties
 - Travail à plusieurs : chacun se connecte avec son propre compte Dropbox. L'appli enregistre automatiquement, est prévenue quand un collègue enregistre et fusionne les modifs ligne par ligne. Si la même valeur est changée des deux côtés, la sienne est gardée et l'autre est proposée.
 - Hors ligne : les modifs attendent et sont fusionnées au retour du réseau.
 
+## Simulateur Optocore
+
+**Adresse : https://eddy-lav.github.io/patch-live/optocore/** (page à part, un seul fichier : `optocore/index.html`)
+
+Reprend Optocore Control 2.21 sans matériel : créer ou modifier une config (appareils du ring, ports, MADI, noms, gains, 48V, routage, matrice), ouvrir et enregistrer les `.ocs` du vrai logiciel, passer « en ligne » avec des vumètres qui bougent (concert simulé ou micro de l'ordinateur), simuler une panne ou une fibre coupée.
+
 ## Construire
 
 `src/patch-live.html` est la source unique. Pour régénérer le site à la racine :
