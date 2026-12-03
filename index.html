@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "0dfef2ef0a";</script>
+<script>window.PL_VER = "9c494dea4d";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -4921,7 +4921,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       const x = occMap.get(`${r.id}:${c}:${i}`);
       const adr = esc(rackShort(r, c, i));
       const card = !r.flat && i === 1 && k ? "card" : "";
-      const pre = `<td class="adr ent" data-l="${outs ? "Sortie" : "Entrée"}">${adr}</td>`;
+      const pre = `<td class="adr ent" data-l="${outs ? "Sortie" : "Entrée"}" data-pk="${outs ? "out" : "in"}:${r.id}:${c}:${i}">${adr}</td>`;
       if (!x) return `<tr class="free${card ? " card" : ""}"><td class="nfree"></td>${pre}<td colspan="${nCols - 2}"><input type="text" class="quick" data-qk="${r.id}:${c}:${i}" data-qo="${outs ? 1 : 0}" placeholder="libre" aria-label="${outs ? "Nouvelle sortie" : "Nouvelle source"} sur ${adr}" autocomplete="off"${outs ? "" : ' data-suggest="dlFree"'}></td></tr>`;
       used++;
       return outs ? outRow(x, state.sorties.indexOf(x), occ, pre, card) : masterRow(x, canal(x) - 1, occ, cols, matches(x, query), pre, card);
@@ -16670,6 +16670,9 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   }
   function ctxGrid(li) {
     const bx = li.closest(".box[data-bid]"), b = bx && boxById(bx.dataset.bid); if (!b) return null;
+    const m = ctxGrid0(li, b); return m && ctxWithShift(m, shiftItems("box", b.id, 0, +(li.querySelector(".n") || {}).textContent - 1));
+  }
+  function ctxGrid0(li, b) {
     const n = +(li.querySelector(".n") || {}).textContent, go = li.querySelector("[data-goto]");
     if (go) {
       const id = go.dataset.goto, x = state.lignes.find((z) => z.id === id) || state.sorties.find((z) => z.id === id); if (!x) return null;
@@ -16687,6 +16690,93 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       { t: "Mettre ici une source", off: !ls.length, sub: () => ls.map((l) => ({ t: `${canal(l)} · ${l.source}`, fn: () => put(l) })) },
       { t: "Mettre ici une sortie", off: !os.length, sub: () => os.map((o) => ({ t: o.mix || "Sortie", fn: () => put(o) })) },
       { t: "Renvoyer ici une voie de récepteur HF", off: !rx.length, sub: () => rx.map(({ d, k, src }) => ({ t: `${hfVoie(d, k)}${src ? " · " + src : ""}`, fn: () => hfRetSet(d, k, `${b.id}:${n}`) })) }]];
+  }
+  // ---------- Décaler des entrées / sorties pour insérer une ligne libre entre deux ----------
+  // Un « espace » = les cases numérotées d'un boîtier, des entrées ou des sorties d'un appareil (d'un seul port pour un appareil à ports nommés).
+  // Vers le bas, on ne pousse que ce qu'il faut : le premier trou plus bas absorbe le décalage, le reste ne bouge pas. Une case HS n'est jamais utilisée.
+  function shiftSpace(kind, id, c) {
+    const occ = occupancy(), same = (a, b) => a && b && a.r === b.r && a.c === b.c && a.i === b.i;
+    if (kind === "box") {
+      const b = boxById(id); if (!b) return null;
+      const slots = Array.from({ length: boxSize(b) }, (_, k) => { const a = { b: id, i: k + 1 }; return { a, x: occ.box.get(kBox(a)) || null, hs: isHs(kBox(a)) }; });
+      return { slots, where: boxName(b), addr: boxAddr, set: (x, from, to) => { x.box = { ...to }; } };
+    }
+    const r = rackById(id); if (!r) return null;
+    const out = kind === "out", map = out ? occ.out : occ.rack;
+    const cells = (out ? rackOutputs(r) : rackInputs(r)).filter((z) => !r.ports || z.c === c);
+    const slots = cells.map(({ c: cc, i }) => { const a = { r: id, c: cc, i }; return { a, x: map.get(kRack(a)) || null, hs: false }; });
+    return { slots, where: rackTitle(r) + (r.ports ? ` · ${(r.ports[c - 1] || {}).nom || "Port " + c}` : ""), addr: rackAddr, set: out ? (x, from, to) => { x.out = { ...to }; } : (x, from, to) => { Object.keys(x.sr || {}).forEach((k) => { if (same(x.sr[k], from)) x.sr[k] = { ...to }; }); } };
+  }
+  // Libère les cases p … p+n-1 en poussant vers le bas ; renvoie les déplacements [x, de, vers] ou un message d'erreur
+  function shiftDownPlan(S, p, n) {
+    const L = S.slots, moves = []; let t = p + n;
+    for (let k = p; k < L.length; k++) {
+      if (!L[k].x) continue;
+      if (k >= t) break;
+      let np = Math.max(k, t); while (np < L.length && L[np].hs) np++;
+      if (np >= L.length) return `Plus de place sur ${S.where} : ${label(L[k].x)} passerait après la dernière ligne (${S.addr(L[L.length - 1].a)}). Libère une ligne plus bas, puis recommence.`;
+      moves.push([L[k].x, k, np]); t = np + 1;
+    }
+    return moves;
+  }
+  // Remonte de n cases le bloc collé qui commence en p (jusqu'à la première case libre)
+  function shiftUpPlan(S, p, n) {
+    const L = S.slots, moves = [];
+    for (let k = p; k < L.length && L[k].x; k++) {
+      const np = k - n;
+      if (np < 0) return `Impossible de remonter de ${n} ligne${n > 1 ? "s" : ""} : on sortirait du haut de ${S.where}.`;
+      if (L[np].hs) return `${S.addr(L[np].a)} est HS : impossible d'y remonter ${label(L[k].x)}.`;
+      if (L[np].x && np < p) return `${S.addr(L[np].a)} est occupée par ${label(L[np].x)}. Déplace d'abord cette ${isOut(L[np].x) ? "sortie" : "source"}.`;
+      moves.push([L[k].x, k, np]);
+    }
+    return moves;
+  }
+  // Applique tous les déplacements d'un coup (une seule étape à annuler, une seule modif à fusionner par ligne)
+  function shiftApply(S, plan) {
+    if (typeof plan === "string") { notice(esc(plan), true); return; }
+    if (!plan.length) { notice("Rien à décaler ici."); return; }
+    // Vers le bas on part de la fin, vers le haut du début : une case n'est jamais prise avant d'avoir été vidée
+    (plan[0][2] > plan[0][1] ? [...plan].reverse() : plan).forEach(([x, k, np]) => { S.set(x, S.slots[k].a, S.slots[np].a); log(`${label(x)} : ${S.addr(S.slots[k].a)} décalé vers ${S.addr(S.slots[np].a)}.`); });
+    commit(true);
+    const n = plan.length, f = plan[0], l = plan[n - 1];
+    notice(`${n} ligne${n > 1 ? "s" : ""} décalée${n > 1 ? "s" : ""} sur ${esc(S.where)} : ${esc(label(f[0]))} passe de ${esc(S.addr(S.slots[f[1]].a))} à ${esc(S.addr(S.slots[f[2]].a))}${n > 1 ? `, jusqu'à ${esc(label(l[0]))} en ${esc(S.addr(S.slots[l[2]].a))}` : ""}. Ctrl+Z pour annuler.`);
+  }
+  // Entrées du clic droit pour la case p d'un espace (kind « box », « in » ou « out »)
+  function shiftItems(kind, id, c, p) {
+    const S = shiftSpace(kind, id, c); if (!S || !S.slots[p]) return [];
+    const L = S.slots, here = L[p], lines = (n) => `${n} ligne${n > 1 ? "s" : ""}`, NS = [1, 2, 3, 4, 5, 6, 7, 8, 12, 16];
+    const ok = (plan) => typeof plan !== "string" && plan.length > 0;
+    let up = 0; for (let k = p - 1; k >= 0 && !L[k].x && !L[k].hs; k--) up++;
+    const nextOcc = L.findIndex((z, k) => k > p && z.x);
+    if (here.hs) return [];
+    if (!here.x) {
+      let gap = 0; for (let k = p; k < L.length && !L[k].x && !L[k].hs; k++) gap++;
+      return ["-",
+        { t: "Insérer une ligne libre en dessous", off: !ok(shiftDownPlan(S, p + 1, 1)), fn: () => shiftApply(S, shiftDownPlan(S, p + 1, 1)) },
+        nextOcc > 0 && { t: "Remonter la suite d'une ligne", fn: () => shiftApply(S, shiftUpPlan(S, p + gap, 1)) },
+        nextOcc > 0 && gap > 1 && { t: `Remonter la suite jusqu'ici (${lines(gap)})`, fn: () => shiftApply(S, shiftUpPlan(S, p + gap, gap)) }];
+    }
+    return ["-",
+      { t: "Insérer une ligne libre au-dessus", off: !ok(shiftDownPlan(S, p, 1)), fn: () => shiftApply(S, shiftDownPlan(S, p, 1)) },
+      { t: "Insérer une ligne libre en dessous", off: !ok(shiftDownPlan(S, p + 1, 1)), fn: () => shiftApply(S, shiftDownPlan(S, p + 1, 1)) },
+      { t: "Décaler de plusieurs lignes", sub: () => {
+        const dn = NS.filter((n) => ok(shiftDownPlan(S, p, n))), upn = NS.filter((n) => n <= up);
+        return [{ head: dn.length ? "Vers le bas (pousse la suite)" : "Vers le bas : plus de place" }, ...dn.map((n) => ({ t: lines(n), fn: () => shiftApply(S, shiftDownPlan(S, p, n)) })),
+          { head: upn.length ? "Vers le haut (avec la suite collée)" : "Vers le haut : pas de ligne libre au-dessus" }, ...upn.map((n) => ({ t: lines(n), fn: () => shiftApply(S, shiftUpPlan(S, p, n)) }))];
+      } }];
+  }
+  // Glisse les entrées de décalage après le premier groupe du menu (près des « Insérer … » existants)
+  function ctxWithShift(m, items) {
+    if (!items.length) return m;
+    const i = m[1].indexOf("-"), at = i < 0 ? m[1].length : i;
+    return [m[0], [...m[1].slice(0, at), ...items, ...m[1].slice(at)]];
+  }
+  // Case d'un tableau de Racks et I/O → ses entrées de décalage
+  function shiftItemsRackRow(tr) {
+    const td = tr && tr.querySelector("td[data-pk]"); if (!td) return [];
+    const [kind, rid, c, i] = td.dataset.pk.split(":"), r = rackById(rid); if (!r) return [];
+    const cells = (kind === "out" ? rackOutputs(r) : rackInputs(r)).filter((z) => !r.ports || z.c === +c);
+    return shiftItems(kind, rid, +c, cells.findIndex((z) => z.c === +c && z.i === +i));
   }
   function ctxBoxHead(b) {
     const n = boxSize(b);
@@ -16964,10 +17054,11 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     else if ((g = t.closest("#gridOut .box > h3"))) { const b = boxById(g.closest(".box").dataset.bid); m = b && ctxBoxHead(b); }
     else if ((g = t.closest("#rackOut details.rackd > summary"))) m = ctxRackHead(g.parentNode);
     else if ((g = t.closest("#hfOut .hfg > .hfhead")) && (t.closest("[data-hgfold]") || !t.closest("input, button, select, a, label"))) m = ctxHfHead(g.parentNode);
-    else if ((g = t.closest("tr.free")) && g.querySelector("input.quick")) m = ctxFree(g.querySelector("input.quick"));
+    else if ((g = t.closest("tr.free")) && g.querySelector("input.quick")) { m = ctxFree(g.querySelector("input.quick")); if (m) m = ctxWithShift(m, shiftItemsRackRow(g)); }
     else if ((g = t.closest("tr[data-id]"))) {
       const l = state.lignes.find((z) => z.id === g.dataset.id), o = !l && (state.sorties || []).find((z) => z.id === g.dataset.id);
       m = l ? ctxLine(l, x, y) : o ? ctxOut(o) : null;
+      if (m && g.closest("#rackOut")) m = ctxWithShift(m, shiftItemsRackRow(g));
     }
     else if ((g = t.closest("#journalList li")) && g.querySelector(".when")) m = ["Journal", [{ t: "Copier cette entrée", fn: () => copyText(g.innerText.replace(/\s*\n\s*/g, " ").trim(), "Entrée copiée.") }, { t: "Copier tout le journal", fn: () => copyText([...g.parentNode.children].map((li) => li.innerText.replace(/\s*\n\s*/g, " ").trim()).join("\n"), "Journal copié.") }]];
     // Titre de colonne, dans n'importe quel tableau de l'appli
