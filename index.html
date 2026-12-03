@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "1cd11056c2";</script>
+<script>window.PL_VER = "62175df7e0";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -16754,8 +16754,20 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const out = kind === "out", map = out ? occ.out : occ.rack;
     const cells = (out ? rackOutputs(r) : rackInputs(r)).filter((z) => !r.ports || z.c === c);
     const slots = cells.map(({ c: cc, i }) => { const a = { r: id, c: cc, i }; return { a, x: map.get(kRack(a)) || null, hs: false }; });
-    return { slots, where: rackTitle(r) + (r.ports ? ` · ${(r.ports[c - 1] || {}).nom || "Port " + c}` : ""), addr: rackAddr, set: out ? (x, from, to) => { x.out = { ...to }; } : (x, from, to) => { Object.keys(x.sr || {}).forEach((k) => { if (same(x.sr[k], from)) x.sr[k] = { ...to }; }); } };
+    return { kind, slots, where: rackTitle(r) + (r.ports ? ` · ${(r.ports[c - 1] || {}).nom || "Port " + c}` : ""), addr: rackAddr, set: out ? (x, from, to) => { x.out = { ...to }; } : (x, from, to) => { Object.keys(x.sr || {}).forEach((k) => { if (same(x.sr[k], from)) x.sr[k] = { ...to }; }); } };
   }
+  // Range le master (les N°) dans l'ordre des entrées de racks : d'abord la console du rack touché, puis les autres ; les sources sans entrée passent après
+  function linesInRackOrder(first) {
+    const racks = [...state.racks].sort(byRackId), cols = srCols(), rank = new Map(); let n = 0;
+    const order = first ? [...cols.filter((c) => c.k === first), ...cols.filter((c) => c.k !== first)] : cols;
+    order.forEach((c) => racks.forEach((r) => { if (racksFor(c.k).includes(r)) rackInputs(r).forEach((z) => { const k = `${c.k}|${r.id}:${z.c}:${z.i}`; if (!rank.has(k)) rank.set(k, n++); }); }));
+    const key = (l) => { for (const c of order) { const a = lineSr(l, c.k), v = a && rank.get(`${c.k}|${kRack(a)}`); if (v != null) return v; } return Infinity; };
+    const before = state.lignes.map((l) => l.id).join();
+    state.lignes = state.lignes.map((l, i) => [l, key(l), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]);
+    return before !== state.lignes.map((l) => l.id).join();
+  }
+  // Sans onglet Master patch, les N° suivent les racks : on les remet dans l'ordre après chaque décalage d'entrées
+  function shiftRenumber(S) { if (showMaster || !S.kind || S.kind !== "in") return; const r = rackById(S.slots[0] && S.slots[0].a.r), ks = consoleKeys(); linesInRackOrder(r && ks.length ? (r.console === "Partagé" ? ks[0] : r.console) : null); }
   // Libère les cases p … p+n-1 en poussant vers le bas ; renvoie les déplacements [x, de, vers] ou un message d'erreur
   function shiftDownPlan(S, p, n) {
     const L = S.slots, moves = []; let t = p + n;
@@ -16787,7 +16799,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     // Vers le bas on part de la fin, vers le haut du début : une case n'est jamais prise avant d'avoir été vidée
     (plan[0][2] > plan[0][1] ? [...plan].reverse() : plan).forEach(([x, k, np]) => { S.set(x, S.slots[k].a, S.slots[np].a); log(`${label(x)} : ${S.addr(S.slots[k].a)} décalé vers ${S.addr(S.slots[np].a)}.`); });
     if (quiet) return true;
-    commit(true);
+    shiftRenumber(S); commit(true);
     const n = plan.length, f = plan[0], l = plan[n - 1];
     toast(`${n} ligne${n > 1 ? "s" : ""} décalée${n > 1 ? "s" : ""} sur ${esc(S.where)} : ${esc(label(f[0]))} passe de ${esc(S.addr(S.slots[f[1]].a))} à ${esc(S.addr(S.slots[f[2]].a))}${n > 1 ? `, jusqu'à ${esc(label(l[0]))} en ${esc(S.addr(S.slots[l[2]].a))}` : ""}. Ctrl+Z pour annuler.`);
     return true;
@@ -16804,7 +16816,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     else if (kind === "out") n.out = { ...a };
     else { const r = rackById(a.r), ks = consoleKeys(); setSr(n, !ks.length ? "ALL" : r.console === "Partagé" ? ks[0] : r.console, kRack(a), occupancy()); }
     log(`${label(n)} : ajoutée sur ${S.addr(a)}${plan.length ? ` (${plan.length} ligne${plan.length > 1 ? "s" : ""} décalée${plan.length > 1 ? "s" : ""})` : ""}.`);
-    commit(true);
+    shiftRenumber(S); commit(true);
     if (kind === "box") { const i = document.querySelector(`#gridOut li[data-id="${n.id}"] input.bname`); if (i) { i.scrollIntoView({ block: "center" }); flash(i.closest("li")); i.focus(); i.select(); } }
     else focusRow(n.id, out ? "mix" : "source");
     toast(`${out ? "Sortie" : "Source"} ajoutée sur ${esc(S.addr(a))}${plan.length ? `, ${plan.length} ligne${plan.length > 1 ? "s" : ""} décalée${plan.length > 1 ? "s" : ""} en dessous` : ""} : tape son nom. Ctrl+Z pour annuler.`);
@@ -16835,7 +16847,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const arr = isOut(x) ? state.sorties : state.lignes;
     if (isOut(x) === isOut(here)) { arr.splice(arr.indexOf(x), 1); arr.splice(arr.indexOf(here) + 1, 0, x); }
     log(`${label(x)} : ${before ? before + " déplacé vers " : "placé sur "}${S.addr(a)}, juste sous ${label(here)}${plan.length ? ` (${plan.length} ligne${plan.length > 1 ? "s" : ""} décalée${plan.length > 1 ? "s" : ""})` : ""}.`);
-    commit(true);
+    shiftRenumber(S); commit(true);
     if (kind === "box") { const li = document.querySelector(`#gridOut li[data-id="${x.id}"]`); if (li) { li.scrollIntoView({ block: "center" }); flash(li); } }
     else focusRow(x.id);
     toast(`${esc(label(x))} est maintenant sur ${esc(S.addr(a))}, juste sous ${esc(label(here))}${plan.length ? ` ; ${plan.length} ligne${plan.length > 1 ? "s" : ""} décalée${plan.length > 1 ? "s" : ""}` : ""}. Ctrl+Z pour annuler.`);
@@ -16905,6 +16917,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       { t: "Tout replier", fn: () => all.forEach((x) => { x.open = false; }) },
       { t: "Tout déplier", fn: () => all.forEach((x) => { x.open = true; }) },
       r && "-",
+      { t: "Ranger les N° dans l'ordre des racks", fn: () => { if (linesInRackOrder(r && r.console !== "Partagé" ? r.console : null)) { log("N° rangés dans l'ordre des entrées de racks."); commit(true); toast("N° rangés dans l'ordre des racks.", { t: "Annuler", fn: () => undo() }); } else toast("Les N° suivent déjà l'ordre des racks."); } },
       r && { t: "Réglages de l'appareil", fn: () => { setView("materiel"); showSetupRow(`button[data-delrack="${r.id}"]`); } },
       r && { t: "Voir dans le synoptique", fn: () => { synSel = r.id; setView("syn"); } },
       r && rpPutItem("rack", r.id)]];
