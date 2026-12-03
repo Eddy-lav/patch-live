@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "9182676bee";</script>
+<script>window.PL_VER = "cb328644ea";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -14762,14 +14762,41 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     lastSnap = snap; paintHistory();
   }
   function paintHistory() { $("#undoBtn").disabled = !undoStack.length; $("#redoBtn").disabled = !redoStack.length; }
-  function travel(from, to) {
+  function travel(from, to, back) {
     if (!from.length) return;
+    const was = state;
     to.push(lastSnap); lastSnap = from.pop(); state = JSON.parse(lastSnap);
     persist(); paintHistory(); dbxDirty(); markSave("dirty");
     ["#newBoxForm", "#rangeForm"].forEach((f) => { $(f).hidden = true; });
     render();
+    let what = ""; try { what = histWhat(back ? was : state, back ? state : was); } catch (e) { /* description facultative */ }
+    notice(`<b>${back ? "Annulé" : "Rétabli"}</b> : ${what || "dernière modification"}. <button class="btn small" type="button" data-hist="${back ? "redo" : "undo"}">${back ? "Rétablir" : "Annuler"}</button>`);
   }
-  const undo = () => travel(undoStack, redoStack), redo = () => travel(redoStack, undoStack);
+  // Ce qu'une étape de l'historique a changé, en une phrase : d'abord les lignes du journal qu'elle a ajoutées,
+  // sinon les champs changés (source, sortie, boîtier, rack…)
+  function histWhat(newer, older) {
+    const J = (x) => (x.journal || []).map((e) => e.t + "\u0001" + e.txt), had = new Set(J(older));
+    const added = (newer.journal || []).filter((e) => !had.has(e.t + "\u0001" + e.txt)).map((e) => e.txt.replace(/\.$/, "")).reverse(); // la dernière ligne notée résume souvent l'action
+    const few = (list, n = 3) => esc(list.slice(0, n).join(" ; ")) + (list.length > n ? ` <span class="hint">(et ${list.length - n} autre${list.length - n > 1 ? "s" : ""})</span>` : "");
+    if (added.length) return few(added);
+    const show = (v) => (v == null || v === "" ? "vide" : typeof v === "object" ? (v.b ? boxAddr(v) : v.r ? rackAddr(v) : "…") : typeof v === "boolean" ? (v ? "oui" : "non") : `« ${String(v).slice(0, 40)} »`);
+    const name = (k, x) => (k === "lignes" ? `source ${x.source || "(sans nom)"}` : k === "sorties" ? `sortie ${x.mix || "(sans nom)"}` : k === "boites" ? `boîtier ${boxTitle(x)}` : k === "racks" ? `appareil ${rackTitle(x)}` : `${(FIELD_FR[k] || k).toLowerCase()} ${x.nom || x.txt || ""}`.trim());
+    const out = [];
+    Object.keys({ ...older, ...newer }).forEach((k) => {
+      if (k === "journal" || JSON.stringify(older[k]) === JSON.stringify(newer[k])) return;
+      const a = older[k], b = newer[k];
+      if (Array.isArray(a) && Array.isArray(b) && [...a, ...b].every((x) => x && typeof x === "object" && x.id)) {
+        const A = new Map(a.map((x) => [x.id, x])), B = new Map(b.map((x) => [x.id, x]));
+        b.forEach((x) => { if (!A.has(x.id)) out.push(`ajout : ${name(k, x)}`); });
+        a.forEach((x) => { if (!B.has(x.id)) out.push(`suppression : ${name(k, x)}`); });
+        b.forEach((x) => { const y = A.get(x.id); if (!y || JSON.stringify(x) === JSON.stringify(y)) return; const f = Object.keys({ ...x, ...y }).filter((z) => JSON.stringify(x[z]) !== JSON.stringify(y[z])); out.push(f.length === 1 && FIELD_FR[f[0]] ? `${name(k, x)} : ${FIELD_FR[f[0]]} ${show(y[f[0]])} → ${show(x[f[0]])}` : `${name(k, y)} modifiée`); });
+        if (!out.length && a.length === b.length) out.push(`ordre ${k === "lignes" ? "du master" : `de ${(FIELD_FR[k] || k).toLowerCase()}`}`);
+      } else out.push(FIELD_FR[k] || k);
+    });
+    return out.length ? few(out) : "";
+  }
+  document.addEventListener("click", (e) => { const b = e.target.closest("[data-hist]"); if (b) (b.dataset.hist === "undo" ? undo : redo)(); });
+  const undo = () => travel(undoStack, redoStack, true), redo = () => travel(redoStack, undoStack, false);
   // Réaffiche après le changement de case (Tab, clic) : la case qui a le curseur le garde, avec sa sélection
   function renderKeepFocus() {
     setTimeout(() => {
