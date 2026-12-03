@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "9c494dea4d";</script>
+<script>window.PL_VER = "2b8eefdf7a";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -16560,7 +16560,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       { t: "Tous les porteurs…", fn: () => setView("porteurs") }];
   };
   function moveIn(arr, x, d) { const i = arr.indexOf(x), j = i + d; if (i < 0 || j < 0 || j >= arr.length) return false; arr.splice(i, 1); arr.splice(j, 0, x); return true; }
-  function focusRow(id, f) { const tr = document.querySelector(`section:not([hidden]) tr[data-id="${id}"]`); if (!tr) return; tr.scrollIntoView({ block: "center" }); flash(tr); const i = f && tr.querySelector(`input[data-f="${f}"]`); if (i) { i.focus(); i.select(); } }
+  function focusRow(id, f) { const tr = document.querySelector(`section:not([hidden]) tr[data-id="${id}"]`); if (!tr) return; for (let d = tr.closest("details"); d; d = d.parentElement && d.parentElement.closest("details")) d.open = true; tr.scrollIntoView({ block: "center" }); flash(tr); const i = f && tr.querySelector(`input[data-f="${f}"]`); if (i) { i.focus(); i.select(); } }
   function delLines(ls) {
     const ids = new Set(ls.map((l) => l.id));
     state.lignes.forEach((x) => { if (x.pair && ids.has(x.pair) && !ids.has(x.id)) x.pair = null; });
@@ -16732,14 +16732,33 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     return moves;
   }
   // Applique tous les déplacements d'un coup (une seule étape à annuler, une seule modif à fusionner par ligne)
-  function shiftApply(S, plan) {
-    if (typeof plan === "string") { notice(esc(plan), true); return; }
-    if (!plan.length) { notice("Rien à décaler ici."); return; }
+  function shiftApply(S, plan, quiet) {
+    if (typeof plan === "string") { notice(esc(plan), true); return false; }
+    if (!plan.length) { if (!quiet) notice("Rien à décaler ici."); return true; }
     // Vers le bas on part de la fin, vers le haut du début : une case n'est jamais prise avant d'avoir été vidée
     (plan[0][2] > plan[0][1] ? [...plan].reverse() : plan).forEach(([x, k, np]) => { S.set(x, S.slots[k].a, S.slots[np].a); log(`${label(x)} : ${S.addr(S.slots[k].a)} décalé vers ${S.addr(S.slots[np].a)}.`); });
+    if (quiet) return true;
     commit(true);
     const n = plan.length, f = plan[0], l = plan[n - 1];
     notice(`${n} ligne${n > 1 ? "s" : ""} décalée${n > 1 ? "s" : ""} sur ${esc(S.where)} : ${esc(label(f[0]))} passe de ${esc(S.addr(S.slots[f[1]].a))} à ${esc(S.addr(S.slots[f[2]].a))}${n > 1 ? `, jusqu'à ${esc(label(l[0]))} en ${esc(S.addr(S.slots[l[2]].a))}` : ""}. Ctrl+Z pour annuler.`);
+    return true;
+  }
+  // Nouvelle source (ou sortie) juste au-dessus ou en dessous d'une ligne patchée : la suite est décalée, la nouvelle prend la case
+  // et se range au même endroit dans le master (ou dans Sorties)
+  function shiftInsertNew(S, kind, p, below) {
+    const L = S.slots, x = L[p].x, q = p + (below ? 1 : 0); if (!x) return;
+    if (q >= L.length || L[q].hs) { notice(esc(q >= L.length ? `Plus de ligne après ${S.addr(L[p].a)} sur ${S.where}.` : `${S.addr(L[q].a)} est HS.`), true); return; }
+    const plan = shiftDownPlan(S, q, 1); if (!shiftApply(S, plan, true)) return;
+    const out = isOut(x), arr = out ? state.sorties : state.lignes, n = out ? newOut("NOUVELLE SORTIE") : newLine("NOUVELLE SOURCE"), a = L[q].a;
+    arr.splice(arr.indexOf(x) + (below ? 1 : 0), 0, n);
+    if (kind === "box") n.box = { ...a };
+    else if (kind === "out") n.out = { ...a };
+    else { const r = rackById(a.r), ks = consoleKeys(); setSr(n, !ks.length ? "ALL" : r.console === "Partagé" ? ks[0] : r.console, kRack(a), occupancy()); }
+    log(`${label(n)} : ajoutée sur ${S.addr(a)}${plan.length ? ` (${plan.length} ligne${plan.length > 1 ? "s" : ""} décalée${plan.length > 1 ? "s" : ""})` : ""}.`);
+    commit(true);
+    if (kind === "box") { const i = document.querySelector(`#gridOut li[data-id="${n.id}"] input.bname`); if (i) { i.scrollIntoView({ block: "center" }); flash(i.closest("li")); i.focus(); i.select(); } }
+    else focusRow(n.id, out ? "mix" : "source");
+    notice(`${out ? "Sortie" : "Source"} ajoutée sur ${esc(S.addr(a))}${plan.length ? `, ${plan.length} ligne${plan.length > 1 ? "s" : ""} décalée${plan.length > 1 ? "s" : ""} en dessous` : ""} : tape son nom. Ctrl+Z pour annuler.`);
   }
   // Entrées du clic droit pour la case p d'un espace (kind « box », « in » ou « out »)
   function shiftItems(kind, id, c, p) {
@@ -16756,7 +16775,10 @@ tr.flash > td { animation: flash 1.6s ease-out; }
         nextOcc > 0 && { t: "Remonter la suite d'une ligne", fn: () => shiftApply(S, shiftUpPlan(S, p + gap, 1)) },
         nextOcc > 0 && gap > 1 && { t: `Remonter la suite jusqu'ici (${lines(gap)})`, fn: () => shiftApply(S, shiftUpPlan(S, p + gap, gap)) }];
     }
+    const nw = isOut(here.x) ? "sortie" : "source", room = (q) => q < L.length && !L[q].hs && (!L[q].x || ok(shiftDownPlan(S, q, 1)));
     return ["-",
+      { t: `Insérer une ${nw} au-dessus (décale la suite)`, off: !room(p), fn: () => shiftInsertNew(S, kind, p, false) },
+      { t: `Insérer une ${nw} en dessous (décale la suite)`, off: !room(p + 1), fn: () => shiftInsertNew(S, kind, p, true) },
       { t: "Insérer une ligne libre au-dessus", off: !ok(shiftDownPlan(S, p, 1)), fn: () => shiftApply(S, shiftDownPlan(S, p, 1)) },
       { t: "Insérer une ligne libre en dessous", off: !ok(shiftDownPlan(S, p + 1, 1)), fn: () => shiftApply(S, shiftDownPlan(S, p + 1, 1)) },
       { t: "Décaler de plusieurs lignes", sub: () => {
@@ -17058,7 +17080,8 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     else if ((g = t.closest("tr[data-id]"))) {
       const l = state.lignes.find((z) => z.id === g.dataset.id), o = !l && (state.sorties || []).find((z) => z.id === g.dataset.id);
       m = l ? ctxLine(l, x, y) : o ? ctxOut(o) : null;
-      if (m && g.closest("#rackOut")) m = ctxWithShift(m, shiftItemsRackRow(g));
+      // Dans Racks et I/O, « Insérer une source / sortie » prend aussi la case du rack (version qui décale la suite)
+      if (m && g.closest("#rackOut")) { const sh = shiftItemsRackRow(g); if (sh.length) m = ctxWithShift([m[0], m[1].filter((it) => !(it && it.t && /^Insérer une (source|sortie) (au-dessus|en dessous)$/.test(it.t)))], sh); }
     }
     else if ((g = t.closest("#journalList li")) && g.querySelector(".when")) m = ["Journal", [{ t: "Copier cette entrée", fn: () => copyText(g.innerText.replace(/\s*\n\s*/g, " ").trim(), "Entrée copiée.") }, { t: "Copier tout le journal", fn: () => copyText([...g.parentNode.children].map((li) => li.innerText.replace(/\s*\n\s*/g, " ").trim()).join("\n"), "Journal copié.") }]];
     // Titre de colonne, dans n'importe quel tableau de l'appli
