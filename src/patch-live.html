@@ -1541,6 +1541,16 @@ nav.tabs button[aria-selected="true"] .count { color: var(--muted); opacity: 1; 
 
 /* Bandeau d'information */
 #notice.notice { margin-top: 12px; border: 1px solid color-mix(in srgb, var(--tape-edge) 70%, var(--case)); border-left: 4px solid var(--case); border-radius: var(--r); background: var(--accent-soft); padding: 8px 12px; }
+/* Bulle temporaire (annuler / rétablir) : en bas de l'écran, visible où qu'on soit dans la page */
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 12px); z-index: 60; display: flex; align-items: center; gap: 10px; max-width: min(640px, calc(100vw - 32px)); padding: 10px 10px 10px 14px; border-radius: var(--r-md); background: var(--case); color: var(--case-ink); border-left: 4px solid var(--tape); box-shadow: 0 6px 24px rgb(0 0 0 / 0.35); font-size: var(--fs-md); line-height: 1.35; opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.toast .tmsg { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.toast .tmsg .hint { color: var(--case-muted); }
+.toast button { flex: none; font: inherit; border-radius: var(--r-sm); border: 1px solid var(--case-line); background: transparent; color: var(--case-ink); padding: 4px 10px; cursor: pointer; min-height: 32px; }
+.toast button.tact { background: var(--tape); color: var(--tape-ink); border-color: var(--tape-edge); font-weight: 600; }
+.toast button:hover { filter: brightness(1.1); }
+@media (max-width: 760px) { .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 #notice.notice.err { border-color: var(--danger); background: var(--danger-soft); }
 
 /* Boutons, champs, listes : coins de 4 px partout */
@@ -14756,7 +14766,20 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     ["#newBoxForm", "#rangeForm"].forEach((f) => { $(f).hidden = true; });
     render();
     let what = ""; try { what = histWhat(back ? was : state, back ? state : was); } catch (e) { /* description facultative */ }
-    notice(`<b>${back ? "Annulé" : "Rétabli"}</b> : ${what || "dernière modification"}. <button class="btn small" type="button" data-hist="${back ? "redo" : "undo"}">${back ? "Rétablir" : "Annuler"}</button>`);
+    toast(`<b>${back ? "Annulé" : "Rétabli"}</b> : ${what || "dernière modification"}.`, { t: back ? "Rétablir" : "Annuler", fn: back ? redo : undo });
+  }
+  // Bulle temporaire en bas de l'écran : reste 6 s (plus si la souris est dessus), une action possible
+  let toastT = null;
+  function toast(html, act) {
+    let el = document.getElementById("toast");
+    if (!el) {
+      el = document.createElement("div"); el.id = "toast"; el.className = "toast"; el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite"); document.body.appendChild(el);
+      el.addEventListener("mouseenter", () => clearTimeout(toastT)); el.addEventListener("mouseleave", () => { toastT = setTimeout(() => el.classList.remove("on"), 2500); });
+      el.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; el.classList.remove("on"); clearTimeout(toastT); if (b.dataset.t === "act" && el._act) el._act(); });
+    }
+    el._act = act && act.fn;
+    el.innerHTML = `<span class="tmsg">${html}</span>${act ? `<button type="button" class="tact" data-t="act">${esc(act.t)}</button>` : ""}<button type="button" data-t="x" aria-label="Fermer">×</button>`;
+    el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 6000);
   }
   // Ce qu'une étape de l'historique a changé, en une phrase : d'abord les lignes du journal qu'elle a ajoutées,
   // sinon les champs changés (source, sortie, boîtier, rack…)
@@ -14781,7 +14804,6 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     });
     return out.length ? few(out) : "";
   }
-  document.addEventListener("click", (e) => { const b = e.target.closest("[data-hist]"); if (b) (b.dataset.hist === "undo" ? undo : redo)(); });
   const undo = () => travel(undoStack, redoStack, true), redo = () => travel(redoStack, undoStack, false);
   // Réaffiche après le changement de case (Tab, clic) : la case qui a le curseur le garde, avec sa sélection
   function renderKeepFocus() {
@@ -16718,8 +16740,20 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const out = kind === "out", map = out ? occ.out : occ.rack;
     const cells = (out ? rackOutputs(r) : rackInputs(r)).filter((z) => !r.ports || z.c === c);
     const slots = cells.map(({ c: cc, i }) => { const a = { r: id, c: cc, i }; return { a, x: map.get(kRack(a)) || null, hs: false }; });
-    return { slots, where: rackTitle(r) + (r.ports ? ` · ${(r.ports[c - 1] || {}).nom || "Port " + c}` : ""), addr: rackAddr, set: out ? (x, from, to) => { x.out = { ...to }; } : (x, from, to) => { Object.keys(x.sr || {}).forEach((k) => { if (same(x.sr[k], from)) x.sr[k] = { ...to }; }); } };
+    return { kind, slots, where: rackTitle(r) + (r.ports ? ` · ${(r.ports[c - 1] || {}).nom || "Port " + c}` : ""), addr: rackAddr, set: out ? (x, from, to) => { x.out = { ...to }; } : (x, from, to) => { Object.keys(x.sr || {}).forEach((k) => { if (same(x.sr[k], from)) x.sr[k] = { ...to }; }); } };
   }
+  // Range le master (les N°) dans l'ordre des entrées de racks : d'abord la console du rack touché, puis les autres ; les sources sans entrée passent après
+  function linesInRackOrder(first) {
+    const racks = [...state.racks].sort(byRackId), cols = srCols(), rank = new Map(); let n = 0;
+    const order = first ? [...cols.filter((c) => c.k === first), ...cols.filter((c) => c.k !== first)] : cols;
+    order.forEach((c) => racks.forEach((r) => { if (racksFor(c.k).includes(r)) rackInputs(r).forEach((z) => { const k = `${c.k}|${r.id}:${z.c}:${z.i}`; if (!rank.has(k)) rank.set(k, n++); }); }));
+    const key = (l) => { for (const c of order) { const a = lineSr(l, c.k), v = a && rank.get(`${c.k}|${kRack(a)}`); if (v != null) return v; } return Infinity; };
+    const before = state.lignes.map((l) => l.id).join();
+    state.lignes = state.lignes.map((l, i) => [l, key(l), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]);
+    return before !== state.lignes.map((l) => l.id).join();
+  }
+  // Sans onglet Master patch, les N° suivent les racks : on les remet dans l'ordre après chaque décalage d'entrées
+  function shiftRenumber(S) { if (showMaster || !S.kind || S.kind !== "in") return; const r = rackById(S.slots[0] && S.slots[0].a.r), ks = consoleKeys(); linesInRackOrder(r && ks.length ? (r.console === "Partagé" ? ks[0] : r.console) : null); }
   // Libère les cases p … p+n-1 en poussant vers le bas ; renvoie les déplacements [x, de, vers] ou un message d'erreur
   function shiftDownPlan(S, p, n) {
     const L = S.slots, moves = []; let t = p + n;
@@ -16746,21 +16780,21 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   }
   // Applique tous les déplacements d'un coup (une seule étape à annuler, une seule modif à fusionner par ligne)
   function shiftApply(S, plan, quiet) {
-    if (typeof plan === "string") { notice(esc(plan), true); return false; }
-    if (!plan.length) { if (!quiet) notice("Rien à décaler ici."); return true; }
+    if (typeof plan === "string") { toast(esc(plan)); return false; }
+    if (!plan.length) { if (!quiet) toast("Rien à décaler ici."); return true; }
     // Vers le bas on part de la fin, vers le haut du début : une case n'est jamais prise avant d'avoir été vidée
     (plan[0][2] > plan[0][1] ? [...plan].reverse() : plan).forEach(([x, k, np]) => { S.set(x, S.slots[k].a, S.slots[np].a); log(`${label(x)} : ${S.addr(S.slots[k].a)} décalé vers ${S.addr(S.slots[np].a)}.`); });
     if (quiet) return true;
-    commit(true);
+    shiftRenumber(S); commit(true);
     const n = plan.length, f = plan[0], l = plan[n - 1];
-    notice(`${n} ligne${n > 1 ? "s" : ""} décalée${n > 1 ? "s" : ""} sur ${esc(S.where)} : ${esc(label(f[0]))} passe de ${esc(S.addr(S.slots[f[1]].a))} à ${esc(S.addr(S.slots[f[2]].a))}${n > 1 ? `, jusqu'à ${esc(label(l[0]))} en ${esc(S.addr(S.slots[l[2]].a))}` : ""}. Ctrl+Z pour annuler.`);
+    toast(`${n} ligne${n > 1 ? "s" : ""} décalée${n > 1 ? "s" : ""} sur ${esc(S.where)} : ${esc(label(f[0]))} passe de ${esc(S.addr(S.slots[f[1]].a))} à ${esc(S.addr(S.slots[f[2]].a))}${n > 1 ? `, jusqu'à ${esc(label(l[0]))} en ${esc(S.addr(S.slots[l[2]].a))}` : ""}. Ctrl+Z pour annuler.`);
     return true;
   }
   // Nouvelle source (ou sortie) juste au-dessus ou en dessous d'une ligne patchée : la suite est décalée, la nouvelle prend la case
   // et se range au même endroit dans le master (ou dans Sorties)
   function shiftInsertNew(S, kind, p, below) {
     const L = S.slots, x = L[p].x, q = p + (below ? 1 : 0); if (!x) return;
-    if (q >= L.length || L[q].hs) { notice(esc(q >= L.length ? `Plus de ligne après ${S.addr(L[p].a)} sur ${S.where}.` : `${S.addr(L[q].a)} est HS.`), true); return; }
+    if (q >= L.length || L[q].hs) { toast(esc(q >= L.length ? `Plus de ligne après ${S.addr(L[p].a)} sur ${S.where}.` : `${S.addr(L[q].a)} est HS.`)); return; }
     const plan = shiftDownPlan(S, q, 1); if (!shiftApply(S, plan, true)) return;
     const out = isOut(x), arr = out ? state.sorties : state.lignes, n = out ? newOut("NOUVELLE SORTIE") : newLine("NOUVELLE SOURCE"), a = L[q].a;
     arr.splice(arr.indexOf(x) + (below ? 1 : 0), 0, n);
@@ -16768,10 +16802,10 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     else if (kind === "out") n.out = { ...a };
     else { const r = rackById(a.r), ks = consoleKeys(); setSr(n, !ks.length ? "ALL" : r.console === "Partagé" ? ks[0] : r.console, kRack(a), occupancy()); }
     log(`${label(n)} : ajoutée sur ${S.addr(a)}${plan.length ? ` (${plan.length} ligne${plan.length > 1 ? "s" : ""} décalée${plan.length > 1 ? "s" : ""})` : ""}.`);
-    commit(true);
+    shiftRenumber(S); commit(true);
     if (kind === "box") { const i = document.querySelector(`#gridOut li[data-id="${n.id}"] input.bname`); if (i) { i.scrollIntoView({ block: "center" }); flash(i.closest("li")); i.focus(); i.select(); } }
     else focusRow(n.id, out ? "mix" : "source");
-    notice(`${out ? "Sortie" : "Source"} ajoutée sur ${esc(S.addr(a))}${plan.length ? `, ${plan.length} ligne${plan.length > 1 ? "s" : ""} décalée${plan.length > 1 ? "s" : ""} en dessous` : ""} : tape son nom. Ctrl+Z pour annuler.`);
+    toast(`${out ? "Sortie" : "Source"} ajoutée sur ${esc(S.addr(a))}${plan.length ? `, ${plan.length} ligne${plan.length > 1 ? "s" : ""} décalée${plan.length > 1 ? "s" : ""} en dessous` : ""} : tape son nom. Ctrl+Z pour annuler.`);
   }
   // Amener une source (ou sortie) déjà existante juste sous la ligne p : elle quitte sa case, ce qui est entre les deux glisse d'une ligne,
   // et elle se range aussi juste après dans le master (ou Sorties) pour que les N° suivent
@@ -16780,15 +16814,15 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     if (!here || x === here) return;
     let dest, plan;
     if (j >= 0) {
-      if (j === p + 1) { notice(`${esc(label(x))} est déjà juste en dessous.`); return; }
+      if (j === p + 1) { toast(`${esc(label(x))} est déjà juste en dessous.`); return; }
       if (j > p) { dest = p + 1; plan = shiftDownPlan({ ...S, slots: L.map((z, k) => (k === j ? { ...z, x: null } : z)) }, dest, 1); }
-      else { dest = p; plan = []; for (let k = j + 1; k <= p; k++) if (L[k].x) { if (L[k - 1].hs) { notice(esc(`${S.addr(L[k - 1].a)} est HS : impossible d'y remonter ${label(L[k].x)}.`), true); return; } plan.push([L[k].x, k, k - 1]); } }
+      else { dest = p; plan = []; for (let k = j + 1; k <= p; k++) if (L[k].x) { if (L[k - 1].hs) { toast(esc(`${S.addr(L[k - 1].a)} est HS : impossible d'y remonter ${label(L[k].x)}.`)); return; } plan.push([L[k].x, k, k - 1]); } }
     } else {
       dest = p + 1;
-      if (dest >= L.length || L[dest].hs) { notice(esc(dest >= L.length ? `Plus de ligne après ${S.addr(L[p].a)} sur ${S.where}.` : `${S.addr(L[dest].a)} est HS.`), true); return; }
+      if (dest >= L.length || L[dest].hs) { toast(esc(dest >= L.length ? `Plus de ligne après ${S.addr(L[p].a)} sur ${S.where}.` : `${S.addr(L[dest].a)} est HS.`)); return; }
       plan = shiftDownPlan(S, dest, 1);
     }
-    if (typeof plan === "string") { notice(esc(plan), true); return; }
+    if (typeof plan === "string") { toast(esc(plan)); return; }
     const before = j >= 0 ? S.addr(L[j].a) : "";
     shiftApply(S, plan, true);
     const a = L[dest].a;
@@ -16799,10 +16833,10 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const arr = isOut(x) ? state.sorties : state.lignes;
     if (isOut(x) === isOut(here)) { arr.splice(arr.indexOf(x), 1); arr.splice(arr.indexOf(here) + 1, 0, x); }
     log(`${label(x)} : ${before ? before + " déplacé vers " : "placé sur "}${S.addr(a)}, juste sous ${label(here)}${plan.length ? ` (${plan.length} ligne${plan.length > 1 ? "s" : ""} décalée${plan.length > 1 ? "s" : ""})` : ""}.`);
-    commit(true);
+    shiftRenumber(S); commit(true);
     if (kind === "box") { const li = document.querySelector(`#gridOut li[data-id="${x.id}"]`); if (li) { li.scrollIntoView({ block: "center" }); flash(li); } }
     else focusRow(x.id);
-    notice(`${esc(label(x))} est maintenant sur ${esc(S.addr(a))}, juste sous ${esc(label(here))}${plan.length ? ` ; ${plan.length} ligne${plan.length > 1 ? "s" : ""} décalée${plan.length > 1 ? "s" : ""}` : ""}. Ctrl+Z pour annuler.`);
+    toast(`${esc(label(x))} est maintenant sur ${esc(S.addr(a))}, juste sous ${esc(label(here))}${plan.length ? ` ; ${plan.length} ligne${plan.length > 1 ? "s" : ""} décalée${plan.length > 1 ? "s" : ""}` : ""}. Ctrl+Z pour annuler.`);
   }
   // Ce qu'on peut amener sous la ligne p : les autres lignes du même appareil, puis celles qui n'y sont pas encore
   function shiftBringList(S, kind, p) {
@@ -16869,6 +16903,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       { t: "Tout replier", fn: () => all.forEach((x) => { x.open = false; }) },
       { t: "Tout déplier", fn: () => all.forEach((x) => { x.open = true; }) },
       r && "-",
+      { t: "Ranger les N° dans l'ordre des racks", fn: () => { if (linesInRackOrder(r && r.console !== "Partagé" ? r.console : null)) { log("N° rangés dans l'ordre des entrées de racks."); commit(true); toast("N° rangés dans l'ordre des racks.", { t: "Annuler", fn: () => undo() }); } else toast("Les N° suivent déjà l'ordre des racks."); } },
       r && { t: "Réglages de l'appareil", fn: () => { setView("materiel"); showSetupRow(`button[data-delrack="${r.id}"]`); } },
       r && { t: "Voir dans le synoptique", fn: () => { synSel = r.id; setView("syn"); } },
       r && rpPutItem("rack", r.id)]];
