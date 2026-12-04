@@ -8224,10 +8224,11 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const lab = String(dupMus ? it.label || "" : planItemLabel(it) || "").trim(); if (!lab) return;
       if (it.kind === "riser" && !planState().riserNames) return; // noms des praticables masqués (case dans la barre du plan)
       const isMus = it.kind === "musicien" || (!!it.mus && !dupMus);
-      const size = it.kind === "riser" ? tf * 0.9 : isMus ? tf : tf * 0.84; // hiérarchie : musiciens en avant, matériel plus petit et gris
+      const onBox = it.kind === "boite" && planState().boxNames; // nom écrit sur le boîtier : un peu plus petit
+      const size = it.kind === "riser" ? tf * 0.9 : isMus ? tf : onBox ? tf * 0.72 : tf * 0.84; // hiérarchie : musiciens en avant, matériel plus petit et gris
       const weight = isMus ? 700 : it.kind === "riser" || it.kind === "texte" ? 500 : 600;
       const lh = size * 1.15, pad = size * 0.15, gap = size * 0.2, b = planBox(it), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-      const sp = planSplit(lab), variants = [[lab]]; if (sp && it.kind !== "texte" && it.kind !== "riser" && !(it.kind === "boite" && planState().boxNames)) variants.push(sp);
+      const sp = planSplit(lab), variants = onBox && sp && planTextW(lab, tf * 0.72, 600) > planBox(it).w * 1.3 ? [sp] : [[lab]]; if (sp && it.kind !== "texte" && it.kind !== "riser" && !onBox) variants.push(sp); // sur le boîtier : 2 lignes seulement si le nom dépasse trop
       let best = null;
       variants.forEach((ls, vi) => {
         const w = Math.max(...ls.map((t) => planTextW(t, size, weight))) + 2 * pad, h = ls.length * lh, c = [];
@@ -8265,7 +8266,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function planLabelMarkup(L, forExport) {
     const it = L.it, r = L.r, ox = it.x, oy = it.y, riser = it.kind === "riser";
     const fill = L.tape ? "#111827" : riser || L.minor ? "#4b5563" : "#1f2937", tx = riser ? r.x + L.size * 0.15 : r.x + r.w / 2;
-    const halo = `stroke="#fafaf9" stroke-width="${L.size * (L.tape ? 0.4 : 0.32)}" stroke-linejoin="round" paint-order="stroke"`;
+    const halo = `stroke="#fafaf9" stroke-width="${L.size * (L.tape ? 0.2 : 0.32)}" stroke-linejoin="round" paint-order="stroke"`;
     const tape = "";
     const lead = L.leader ? `<line x1="${L.leader[0] - ox}" y1="${L.leader[1] - oy}" x2="${L.leader[2] - ox}" y2="${L.leader[3] - oy}" stroke="#6b7280" stroke-width="${L.size * 0.08}" stroke-linecap="round"/><circle cx="${L.leader[2] - ox}" cy="${L.leader[3] - oy}" r="${L.size * 0.12}" fill="#6b7280"/>` : "";
     const txt = `<text text-anchor="${riser ? "start" : "middle"}" dominant-baseline="central" font-size="${L.size}" font-weight="${L.weight}" font-family='${PLAN_FONT}' fill="${fill}" ${halo}>${L.ls.map((t, k) => `<tspan x="${tx - ox}" y="${(L.tape ? r.y + r.h / 2 - (L.ls.length * L.lh) / 2 : r.y) - oy + L.lh * (k + 0.5)}">${esc(t)}</tspan>`).join("")}</text>`;
