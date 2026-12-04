@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "40d9642080";</script>
+<script>window.PL_VER = "5a620fadf4";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -2511,7 +2511,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     <button id="planAddBtn" class="btn small primary" type="button">+ Placer</button>
     <label class="inl" title="Afficher le nom de chaque praticable sur le plan (et à l'export)"><input id="planRiserNames" type="checkbox"> Noms des praticables</label>
     <label class="inl" title="Écrire aussi sur le plan le nom des musiciens qui ont une couleur (sinon la légende des couleurs, sous le plan, suffit)"><input id="planMusNames" type="checkbox"> Noms des musiciens</label>
-    <label class="inl" title="Écrire le nom de chaque boîtier de patch dessus : le boîtier est dessiné en plus grand (mêmes proportions) avec son nom sur un bout de gaffer"><input id="planBoxNames" type="checkbox"> Noms dans les boîtiers</label>
+    <label class="inl" title="Écrire le nom de chaque boîtier de patch sur un bout de gaffer collé dessus (le boîtier reste à l’échelle, le gaffer dépasse)"><input id="planBoxNames" type="checkbox"> Noms dans les boîtiers</label>
     <span class="zoom"><button id="planZoomOut" class="btn small" type="button" aria-label="Dézoomer">−</button><span id="planZoomVal" class="mono">100 %</span><button id="planZoomIn" class="btn small" type="button" aria-label="Zoomer">+</button></span>
   </div>
   <div class="plan-wrap">
@@ -8241,7 +8241,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const size = it.kind === "riser" ? tf * 0.9 : isMus ? tf : tf * 0.84; // hiérarchie : musiciens en avant, matériel plus petit et gris
       const weight = isMus ? 700 : it.kind === "riser" || it.kind === "texte" ? 500 : 600;
       const lh = size * 1.15, pad = size * 0.15, gap = size * 0.2, b = planBox(it), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-      const sp = planSplit(lab), variants = it.kind === "boite" && planState().boxNames ? (sp && planBoxAspect(boxById(it.ref)) > 0.3 ? [sp] : [[lab]]) : [[lab]]; if (sp && it.kind !== "texte" && it.kind !== "riser" && !(it.kind === "boite" && planState().boxNames)) variants.push(sp);
+      const sp = planSplit(lab), variants = [[lab]]; if (sp && it.kind !== "texte" && it.kind !== "riser" && !(it.kind === "boite" && planState().boxNames)) variants.push(sp);
       let best = null;
       variants.forEach((ls, vi) => {
         const w = Math.max(...ls.map((t) => planTextW(t, size, weight))) + 2 * pad, h = ls.length * lh, c = [];
@@ -8250,8 +8250,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         else if (it.kind === "riser") { add(b.x + gap, b.y + gap, 0); add(b.x + b.w - w - gap, b.y + gap, 0.5); add(b.x + gap, b.y + b.h - h - gap, 1); add(b.x + b.w - w - gap, b.y + b.h - h - gap, 1.5); add(b.x, b.y - h - gap, 6); add(b.x, b.y + b.h + gap, 7); }
         else {
           if (it.kind === "musicien") add(cx - w / 2, cy - h / 2, w <= b.w * 1.4 && h <= b.h * 1.2 ? 0 : 1.1); // sur le rond s'il tient dedans, sinon à côté pour qu'on voie le rond
-          // Boîtier : son vrai dessin agrandi (mêmes proportions, on le reconnaît), le nom sur un bout de gaffer blanc collé au milieu
-          if (it.kind === "boite" && planState().boxNames) { const A = planBoxAspect(boxById(it.ref)), k = Math.max((w + pad) / 0.82, h / (A < 0.3 ? 0.4 * A : 0.36 * A)); c.push({ x: cx - k / 2, y: cy - (k * A) / 2, k: 0, w: k, h: k * A, art: true }); }
+          // Boîtier : il reste à l'échelle, son nom est sur un bout de gaffer blanc collé sur le haut du boîtier, qui dépasse s'il le faut
+          if (it.kind === "boite" && planState().boxNames) c.push({ x: cx - w / 2, y: b.y + b.h * 0.3 - h, k: 0, art: true });
           for (let ring = 0; ring < 5; ring++) {
             const d = gap + ring * size * 1.1, k = 1 + ring * 3;
             add(cx - w / 2, b.y + b.h + d, k); add(cx - w / 2, b.y - h - d, k + 0.3); add(b.x + b.w + d, cy - h / 2, k + 0.6); add(b.x - w - d, cy - h / 2, k + 0.6);
@@ -8280,10 +8280,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const it = L.it, r = L.r, ox = it.x, oy = it.y, riser = it.kind === "riser";
     const fill = L.tape ? "#111827" : riser || L.minor ? "#4b5563" : "#1f2937", tx = riser ? r.x + L.size * 0.15 : r.x + r.w / 2;
     const halo = L.tape ? "" : `stroke="#fafaf9" stroke-width="${L.size * 0.32}" stroke-linejoin="round" paint-order="stroke"`;
-    // Boîtier : son vrai dessin agrandi, le nom sur un bout de gaffer blanc au milieu ; recopie en pointillé
-    const tape = L.tape ? (() => { const z = L.size, x = r.x - ox, y = r.y - oy, lk = planLinkN(it), tw = L.tw + z * 0.2, th = L.ls.length * L.lh + z * 0.1;
-      return `<g transform="translate(${x} ${y}) scale(${r.w})">${planBoxArt(boxById(it.ref))}</g>${lk ? `<rect x="${x - z * 0.15}" y="${y - z * 0.15}" width="${r.w + z * 0.3}" height="${r.h + z * 0.3}" rx="${z * 0.15}" fill="none" stroke="#92400e" stroke-width="${z * 0.1}" stroke-dasharray="${z * 0.3} ${z * 0.2}"/>` : ""}`
-        + `<rect x="${x + r.w / 2 - tw / 2}" y="${y + r.h / 2 - th / 2}" width="${tw}" height="${th}" rx="${z * 0.06}" fill="#fbfaf5" stroke="#9ca3af" stroke-width="${z * 0.04}"/>`; })() : "";
+    // Boîtier : nom sur un bout de gaffer blanc collé sur le boîtier (dessiné à l'échelle dessous)
+    const tape = L.tape ? `<rect x="${r.x - ox - L.size * 0.1}" y="${r.y - oy - L.size * 0.04}" width="${r.w + L.size * 0.2}" height="${r.h + L.size * 0.08}" rx="${L.size * 0.06}" fill="#fbfaf5" stroke="#6b7280" stroke-width="${L.size * 0.05}"${planLinkN(it) ? ` stroke-dasharray="${L.size * 0.25} ${L.size * 0.15}"` : ""}/>` : "";
     const lead = L.leader ? `<line x1="${L.leader[0] - ox}" y1="${L.leader[1] - oy}" x2="${L.leader[2] - ox}" y2="${L.leader[3] - oy}" stroke="#6b7280" stroke-width="${L.size * 0.08}" stroke-linecap="round"/><circle cx="${L.leader[2] - ox}" cy="${L.leader[3] - oy}" r="${L.size * 0.12}" fill="#6b7280"/>` : "";
     const txt = `<text text-anchor="${riser ? "start" : "middle"}" dominant-baseline="central" font-size="${L.size}" font-weight="${L.weight}" font-family='${PLAN_FONT}' fill="${fill}" ${halo}>${L.ls.map((t, k) => `<tspan x="${tx - ox}" y="${(L.tape ? r.y + r.h / 2 - (L.ls.length * L.lh) / 2 : r.y) - oy + L.lh * (k + 0.5)}">${esc(t)}</tspan>`).join("")}</text>`;
     return `<g class="lab${(planSel === it.id || planMulti.has(it.id)) && !forExport ? " on" : ""}" data-lid="${it.id}" transform="translate(${ox} ${oy})">${lead}${tape}${txt}</g>`;
