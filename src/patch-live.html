@@ -1998,6 +1998,23 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   .tdlinks { min-width: 0; }
   .tdbadge { height: 16px; }
 }
+/* Lisibilité (04/12) : textes d'aide, champs, menus et éléments discrets lisibles dans tous les thèmes (WCAG AA visé).
+   Jetons : --placeholder (texte d'aide des champs), --disabled-op (bouton ou menu désactivé : estompé mais lisible),
+   --quiet-op (petits boutons discrets avant survol), --strip-hover (bande N° survolée), --occ-out (numéros des cartes de sortie). */
+:root { --placeholder: var(--muted); --disabled-op: 0.65; --quiet-op: 0.85; --strip-hover: color-mix(in srgb, var(--strip) 55%, var(--tape)); --occ-out: #357185; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --strip-hover: color-mix(in srgb, var(--strip) 80%, var(--tape)); --occ-out: #5f9fb3; } }
+:root[data-theme="dark"], :root[data-theme="regie"] { --strip-hover: color-mix(in srgb, var(--strip) 80%, var(--tape)); --occ-out: #5f9fb3; }
+:root[data-theme="regie"] { --muted: #8f948d; }
+/* Un champ a son propre fond (--surface) : son texte suit l'encre du thème, même posé sur une barre graphite (sélection multiple) */
+:is(input, select, textarea) { color: var(--ink); }
+/* Texte d'aide : même gris que les étiquettes, sur tous les navigateurs (Safari et Firefox le tiraient de la couleur du texte) */
+::placeholder { color: var(--placeholder); opacity: 1; }
+.btn:disabled, .appmenu .tsrow .btn:disabled, .etq-nav button:disabled, .hfg td select:disabled, table.portt .pord button[disabled] { opacity: var(--disabled-op); }
+#ctxMenu button[disabled] { color: var(--ink); opacity: var(--disabled-op); }
+.box li .bact button, .hfg td.x button, .hdretb { opacity: var(--quiet-op); }
+table.master tbody tr:hover td.ch { background: var(--strip-hover); }
+.occ-card.out .lbl { color: var(--occ-out); }
+.clkhide .table-wrap { opacity: 0.95; }
 </style>
 
 <div id="cover" class="cover empty">
