@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "8ffe069c3e";</script>
+<script>window.PL_VER = "9a2f9e27ca";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -7992,7 +7992,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     wedge: { t: "Wedge", w: 0.7, h: 0.5, fill: "#d1fae5", stroke: "#047857", wedge: true },
     side: { t: "Side", w: 0.8, h: 0.8, fill: "#d1fae5", stroke: "#047857" },
     sub: { t: "Sub", w: 1, h: 0.7, fill: "#e5e7eb", stroke: "#374151" },
-    pied: { t: "Pied micro", w: 0.3, h: 0.3, fill: "#fff", stroke: "#111827", round: true },
+    pied: { t: "Pied micro", w: 0.45, h: 0.45, fill: "#fff", stroke: "#111827", round: true },
     texte: { t: "Texte", w: 1.6, h: 0.4, fill: "none", stroke: "none" },
     secteur: { t: "Point secteur", w: 0.35, h: 0.35, fill: "#fee2e2", stroke: "#b91c1c" }
   };
@@ -8011,6 +8011,22 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return s;
   }
   const piAmp = (w, h, head) => piR(0, 0, w, h, PI_.body) + (head ? piR(0.03, 0.02, w - 0.06, h * 0.62, PI_.dark, 0.015, 0.01) : "") + piR(w * 0.08, h * (head ? 0.18 : 0.1), w * 0.84, h * 0.14, "#1f2937", 0.01, 0.006) + Array.from({ length: 6 }, (_, i) => piC(w * 0.16 + i * w * 0.135, h * (head ? 0.25 : 0.17), Math.min(w, h) * 0.035, "#e5e7eb", 0.004)).join("") + `<rect x="${w * 0.35}" y="${h * (head ? 0.42 : 0.4)}" width="${w * 0.3}" height="${h * 0.08}" rx="0.02" fill="#111827"/>` + piR(0.01, h - 0.05, w - 0.02, 0.04, PI_.grille, 0.008, 0.006);
+  // Guitare acoustique (ou dobro, avec son résonateur) et basse électrique, posées à plat, manche vers cour
+  function piGtr(W, H, dobro) {
+    const y = H / 2, k = H / 0.38, body = `M0.03 ${y}C0.03 ${y - 0.17 * k} 0.2 ${y - 0.19 * k} 0.29 ${y - 0.12 * k}C0.34 ${y - 0.09 * k} 0.38 ${y - 0.09 * k} 0.43 ${y - 0.12 * k}C0.52 ${y - 0.17 * k} 0.62 ${y - 0.1 * k} 0.62 ${y}C0.62 ${y + 0.1 * k} 0.52 ${y + 0.17 * k} 0.43 ${y + 0.12 * k}C0.38 ${y + 0.09 * k} 0.34 ${y + 0.09 * k} 0.29 ${y + 0.12 * k}C0.2 ${y + 0.19 * k} 0.03 ${y + 0.17 * k} 0.03 ${y}Z`;
+    let s = `<path d="${body}" fill="${dobro ? "#8b6a45" : "#c99a5b"}" stroke="${PI_.ink}" stroke-width="0.012"/>` + piR(0.6, y - 0.025, W - 0.7, 0.05, "#5b3a1e", 0.005, 0.008) + piR(W - 0.11, y - 0.045, 0.1, 0.09, "#3f2a17", 0.02, 0.008);
+    for (let i = 1; i < 7; i++) s += `<line x1="${0.6 + i * 0.045}" y1="${y - 0.025}" x2="${0.6 + i * 0.045}" y2="${y + 0.025}" stroke="#d6d3d1" stroke-width="0.004"/>`;
+    if (dobro) s += piC(0.25, y, 0.11, "#d1d5db", 0.01) + piC(0.25, y, 0.07, "#9ca3af", 0.006) + [0, 60, 120, 180, 240, 300].map((d) => `<line x1="0.25" y1="${y}" x2="${0.25 + Math.cos((d * Math.PI) / 180) * 0.1}" y2="${y + Math.sin((d * Math.PI) / 180) * 0.1}" stroke="#6b7280" stroke-width="0.006"/>`).join("") + piC(0.48, y - 0.06, 0.02, "#111827", 0.004) + piC(0.48, y + 0.06, 0.02, "#111827", 0.004);
+    else s += piC(0.4, y, 0.05, "#1c1917", 0.008) + `<rect x="0.13" y="${y - 0.05}" width="0.025" height="0.1" fill="#3f2a17"/>`;
+    return s;
+  }
+  function piBass(W, H) {
+    const y = H / 2, body = `M0.03 ${y}C0.03 ${y - 0.15} 0.16 ${y - 0.17} 0.26 ${y - 0.11}C0.32 ${y - 0.08} 0.38 ${y - 0.12} 0.46 ${y - 0.17}C0.48 ${y - 0.1} 0.47 ${y - 0.06} 0.42 ${y - 0.05}L0.42 ${y + 0.06}C0.48 ${y + 0.08} 0.5 ${y + 0.12} 0.5 ${y + 0.15}C0.4 ${y + 0.13} 0.33 ${y + 0.09} 0.26 ${y + 0.11}C0.16 ${y + 0.17} 0.03 ${y + 0.15} 0.03 ${y}Z`;
+    let s = `<path d="${body}" fill="#7f1d1d" stroke="${PI_.ink}" stroke-width="0.012"/>` + piR(0.4, y - 0.023, W - 0.5, 0.046, "#5b3a1e", 0.005, 0.008) + piR(W - 0.12, y - 0.05, 0.11, 0.1, "#3f2a17", 0.02, 0.008);
+    s += piR(0.16, y - 0.06, 0.04, 0.12, "#111827", 0.01, 0.004) + piR(0.26, y - 0.055, 0.035, 0.11, "#111827", 0.01, 0.004) + piR(0.06, y - 0.045, 0.04, 0.09, "#d1d5db", 0.005, 0.004);
+    for (let i = 1; i < 8; i++) s += `<line x1="${0.4 + i * 0.075}" y1="${y - 0.023}" x2="${0.4 + i * 0.075}" y2="${y + 0.023}" stroke="#d6d3d1" stroke-width="0.004"/>`;
+    return s;
+  }
   const PLAN_INST = {
     batterie: { t: "Batterie", w: 1.8, h: 1.6, draw: () => piR(0.02, 0.02, 1.76, 1.56, "#e9e4d8", 0.06, 0.01, "#c4bba6")
       + piC(0.9, 0.24, 0.17, PI_.dark) + piR(0.72, 0.85, 0.36, 0.56, PI_.head) + `<line x1="0.72" y1="0.9" x2="1.08" y2="0.9" stroke="#9ca3af" stroke-width="0.01"/><line x1="0.72" y1="1.36" x2="1.08" y2="1.36" stroke="#9ca3af" stroke-width="0.01"/>`
@@ -8027,13 +8043,16 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     leslie: { t: "Leslie", w: 0.56, h: 0.56, draw: () => piR(0, 0, 0.56, 0.56, PI_.wood, 0.02) + piC(0.28, 0.28, 0.19, "#8b6a45", 0.01) + `<path d="M0.12 0.28H0.44" stroke="${PI_.ink}" stroke-width="0.03" stroke-linecap="round"/>` + piC(0.28, 0.28, 0.04, PI_.dark, 0.005) },
     pedalboard: { t: "Pedalboard", w: 0.8, h: 0.4, draw: () => piR(0, 0, 0.8, 0.4, PI_.dark, 0.03) + ["#ef4444", "#3b82f6", "#22c55e", "#f59e0b", "#a855f7", "#e5e7eb"].map((c, i) => piR(0.05 + i * 0.125, 0.06, 0.1, 0.16, c, 0.01, 0.006) + piC(0.1 + i * 0.125, 0.3, 0.028, "#d1d5db", 0.005)).join("") },
     percus: { lab: "Congas", t: "Percussions (congas)", w: 1.0, h: 0.8, draw: () => piC(0.5, 0.15, 0.14, PI_.dark) + piDrum(0.22, 0.48, 0.17) + piDrum(0.52, 0.56, 0.19) + piDrum(0.8, 0.46, 0.16) },
+    guitare: { lab: "Guitare", t: "Guitare", w: 1.0, h: 0.38, draw: () => piGtr(1.0, 0.38, false) },
+    basse4: { lab: "Basse", t: "Basse", w: 1.16, h: 0.36, draw: () => piBass(1.16, 0.36) },
+    dobro: { lab: "Dobro", t: "Dobro", w: 1.0, h: 0.4, draw: () => piGtr(1.0, 0.4, true) },
     standgtr: { lab: "", t: "Stand guitare", w: 0.4, h: 0.4, draw: () => `<path d="M0.2 0.06L0.05 0.36M0.2 0.06L0.35 0.36M0.2 0.06V0.2" stroke="#6b7280" stroke-width="0.015" stroke-linecap="round"/><path d="M0.08 0.3C0.08 0.2 0.14 0.17 0.2 0.2C0.26 0.17 0.32 0.2 0.32 0.3C0.32 0.37 0.26 0.39 0.2 0.37C0.14 0.39 0.08 0.37 0.08 0.3Z" fill="${PI_.wood}" stroke="${PI_.ink}" stroke-width="0.008"/>` + piC(0.2, 0.29, 0.03, PI_.dark, 0.004) },
     tabouret: { lab: "", t: "Tabouret / chaise", w: 0.45, h: 0.45, draw: () => piC(0.225, 0.225, 0.2, PI_.dark) + piC(0.225, 0.225, 0.13, "#4b5563", 0.006) },
     pupitre: { lab: "", t: "Pupitre", w: 0.5, h: 0.3, draw: () => piR(0, 0.04, 0.5, 0.14, "#4b5563", 0.01) + `<line x1="0.25" y1="0.18" x2="0.25" y2="0.26" stroke="#6b7280" stroke-width="0.015"/>` + piC(0.25, 0.26, 0.03, "#6b7280", 0.005) },
     dj: { lab: "DJ", t: "Table DJ", w: 1.4, h: 0.7, draw: () => piR(0, 0.05, 1.4, 0.6, PI_.wood, 0.02) + piR(0.06, 0.12, 0.44, 0.44, PI_.dark, 0.02) + piC(0.28, 0.34, 0.16, "#111827", 0.006, "#6b7280") + piR(0.9, 0.12, 0.44, 0.44, PI_.dark, 0.02) + piC(1.12, 0.34, 0.16, "#111827", 0.006, "#6b7280") + piR(0.56, 0.14, 0.28, 0.4, "#1f2937", 0.01) + Array.from({ length: 4 }, (_, i) => `<line x1="${0.6 + i * 0.065}" y1="0.4" x2="${0.6 + i * 0.065}" y2="0.5" stroke="#e5e7eb" stroke-width="0.01"/>`).join("") }
   };
   // Poste du porteur donné par l'instrument quand il n'en a pas encore (onglet Porteurs › Instrument / poste)
-  const PLAN_INST_POSTE = { batterie: "Batterie", combo: "Guitare", stack: "Guitare", standgtr: "Guitare", basse: "Basse", clavier: "Claviers", clavier61: "Claviers", orgue: "Claviers", leslie: "Claviers", queue: "Piano", droit: "Piano", percus: "Percussions", dj: "DJ" };
+  const PLAN_INST_POSTE = { batterie: "Batterie", combo: "Guitare", stack: "Guitare", standgtr: "Guitare", guitare: "Guitare", dobro: "Dobro", basse4: "Basse", basse: "Basse", clavier: "Claviers", clavier61: "Claviers", orgue: "Claviers", leslie: "Claviers", queue: "Piano", droit: "Piano", percus: "Percussions", dj: "DJ" };
   // Liste des porteurs pour la case Musicien : ceux cochés « Musicien » d'abord, puis les autres porteurs
   function planMusOptions(cur) {
     const names = personNames(), f = state.musIsMus || {}, ck = musKey(cur);
@@ -8100,12 +8119,19 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (state.boites.length) h += `<optgroup label="Boîtiers">${state.boites.map((b) => `<option value="boite|${b.id}">${esc(boxTitle(b))}${placed.has("boite:" + b.id) ? " · recopie (link)" : ""}</option>`).join("")}</optgroup>`;
     if (state.racks.length) h += `<optgroup label="Stage racks et I/O">${state.racks.map((r) => `<option value="rack|${r.id}"${placed.has("rack:" + r.id) ? " disabled" : ""}>${esc(rackTitle(r))}</option>`).join("")}</optgroup>`;
     h += `<optgroup label="Instruments">${Object.keys(PLAN_INST).map((k) => `<option value="${k}|">${PLAN_KINDS[k].t}</option>`).join("")}</optgroup>`;
-    h += `<optgroup label="Scène">${["riser", "wedge", "side", "sub", "pied", "secteur", "texte"].map((k) => `<option value="${k}|">${PLAN_KINDS[k].t}</option>`).join("")}</optgroup>`;
+    h += `<optgroup label="Scène">${["riser", "wedge", "side", "sub", "pied", "secteur", "texte"].map((k) => k === "pied" ? `<option value="pied|">Pied micro (trépied)</option><option value="pied|droit">Pied micro droit</option>` : `<option value="${k}|">${PLAN_KINDS[k].t}</option>`).join("")}</optgroup>`;
     return h;
   }
   function planShape(it) {
     const K = PLAN_KINDS[it.kind], w = it.w, h = it.h;
     if (K.inst) { const c = it.mus ? musColorOf(it.mus) : ""; return `<rect class="shape" x="-0.04" y="-0.04" width="${w + 0.08}" height="${h + 0.08}" rx="0.06" fill="transparent" stroke="${c || "none"}" stroke-width="0.05"/><g transform="scale(${w / K.w} ${h / K.h})" pointer-events="none">${K.draw()}</g>`; }
+    if (it.kind === "pied") { // pied de micro vu de dessus : trépied (3 pieds) ou pied droit (embase ronde)
+      const r = Math.min(w, h) / 2, c = `translate(${w / 2} ${h / 2})`, hit = `<rect class="shape" x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" rx="${r}" fill="transparent" stroke="none" stroke-width="0.03"/>`;
+      // Pied droit : embase lourde (fonte) foncée, tige au centre et micro au bout, pour qu'on reconnaisse un pied de micro
+      if (it.pstyle === "droit") return `<g transform="${c}">${hit}<circle r="${r * 0.8}" fill="#4b5563" stroke="#111827" stroke-width="${r * 0.06}"/><circle r="${r * 0.62}" fill="none" stroke="#6b7280" stroke-width="${r * 0.04}"/><circle r="${r * 0.2}" fill="#111827"/><line x1="0" y1="0" x2="0" y2="${r * 1.05}" stroke="#111827" stroke-width="${r * 0.1}" stroke-linecap="round"/><rect x="${-r * 0.13}" y="${r * 0.95}" width="${r * 0.26}" height="${r * 0.42}" rx="${r * 0.12}" fill="#111827"/></g>`;
+      const leg = (a) => { const x = Math.cos(a) * r * 0.92, y = Math.sin(a) * r * 0.92; return `<line x1="0" y1="0" x2="${x}" y2="${y}" stroke="#111827" stroke-width="${r * 0.13}" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="${r * 0.09}" fill="#4b5563"/>`; };
+      return `<g transform="${c}">${hit}${[-90, 30, 150].map((d) => leg((d * Math.PI) / 180)).join("")}<circle r="${r * 0.2}" fill="#111827"/><circle r="${r * 0.08}" fill="#9ca3af"/></g>`;
+    }
     if (it.kind === "secteur") { const r = Math.min(w, h); return `<rect class="shape" width="${w}" height="${h}" rx="${r * 0.18}" fill="${K.fill}" stroke="${K.stroke}" stroke-width="0.03"/><g transform="translate(${w / 2} ${h / 2}) scale(${r})" pointer-events="none"><circle r="0.32" fill="#fff" stroke="${K.stroke}" stroke-width="0.05"/><circle cx="-0.12" r="0.055" fill="${K.stroke}"/><circle cx="0.12" r="0.055" fill="${K.stroke}"/><path d="M0 -0.32V-0.2" stroke="${K.stroke}" stroke-width="0.06"/></g>`; }
     const mc = it.kind === "musicien" && musColorOf(it.label);
     if (K.round) return `<ellipse class="shape" cx="${w / 2}" cy="${h / 2}" rx="${w / 2 - (mc ? 0.04 : 0)}" ry="${h / 2 - (mc ? 0.04 : 0)}" fill="${K.fill}" stroke="${mc || K.stroke}" stroke-width="${mc ? 0.08 : 0.03}"/>`;
@@ -8124,17 +8150,26 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     let best = null; for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(" "), b = w.slice(i).join(" "), d = Math.abs(a.length - b.length); if (!best || d < best[0]) best = [d, [a, b]]; }
     return best[1];
   }
-  function planLabels(items, tf, stage) {
+  // Étiquettes discrètes : secteurs et pieds de micro sans nom propre ne s'écrivent pas (nom au survol, ou quand l'élément est sélectionné)
+  const PLAN_QUIET = new Set(["secteur", "pied", "tabouret", "pupitre", "standgtr"]);
+  function planQuietLabel(it) { const K = PLAN_KINDS[it.kind] || {}; return it.kind === "secteur" || (PLAN_QUIET.has(it.kind) && (!it.label || it.label === K.t || it.label === K.lab)); }
+  function planLabels(items, tf, stage, forExport) {
     const ov = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
     const shapes = items.filter((i) => i.kind !== "riser" && i.kind !== "texte").map((i) => ({ id: i.id, r: planBox(i) }));
     const prio = { texte: 0, musicien: 1, riser: 1.5, boite: 2, rack: 2, secteur: 2.5, wedge: 3, side: 3, sub: 3, pied: 3 }; // le nom du praticable passe avant les boîtiers posés dessus
     const placed = [], out = [];
     const pr = (i) => (i.mus ? 1 : prio[i.kind] ?? 3);
+    // Un seul nom par musicien : sur son plus grand instrument, les autres gardent juste le contour de sa couleur
+    const musLab = new Map();
+    items.forEach((i) => { if (!i.mus) return; const k = musKey(i.mus), o = musLab.get(k); if (!o || i.w * i.h > o.w * o.h) musLab.set(k, i); });
+    const sel = (i) => !forExport && (planSel === i.id || planMulti.has(i.id));
     [...items].sort((a, b) => pr(a) - pr(b)).forEach((it) => {
-      const lab = String(planItemLabel(it) || "").trim(); if (!lab) return;
+      if (planQuietLabel(it) && !sel(it)) return;
+      const dupMus = it.mus && musLab.get(musKey(it.mus)) !== it && !sel(it);
+      const lab = String(dupMus ? it.label || "" : planItemLabel(it) || "").trim(); if (!lab) return;
       if (it.kind === "riser" && !planState().riserNames) return; // noms des praticables masqués (case dans la barre du plan)
-      const isMus = it.kind === "musicien" || !!it.mus;
-      const size = it.kind === "riser" ? tf * 0.9 : isMus ? tf : tf * 0.92;
+      const isMus = it.kind === "musicien" || (!!it.mus && !dupMus);
+      const size = it.kind === "riser" ? tf * 0.9 : isMus ? tf : tf * 0.84; // hiérarchie : musiciens en avant, matériel plus petit et gris
       const weight = isMus ? 700 : it.kind === "riser" || it.kind === "texte" ? 500 : 600;
       const lh = size * 1.15, pad = size * 0.15, gap = size * 0.2, b = planBox(it), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
       const variants = [[lab]], sp = planSplit(lab); if (sp && it.kind !== "texte" && it.kind !== "riser") variants.push(sp);
@@ -8164,13 +8199,13 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const r = best.r, px = Math.max(r.x, Math.min(cx, r.x + r.w)), py = Math.max(r.y, Math.min(cy, r.y + r.h));
       const qx = Math.max(b.x, Math.min(px, b.x + b.w)), qy = Math.max(b.y, Math.min(py, b.y + b.h));
       best.leader = it.kind !== "riser" && Math.hypot(px - qx, py - qy) > gap * 2.5 ? [px, py, qx, qy] : null;
-      placed.push(r); out.push({ it, ...best });
+      placed.push(r); out.push({ it, ...best, minor: !isMus && it.kind !== "texte" });
     });
     return out;
   }
   function planLabelMarkup(L, forExport) {
     const it = L.it, r = L.r, ox = it.x, oy = it.y, riser = it.kind === "riser";
-    const fill = riser ? "#4b5563" : "#1f2937", tx = riser ? r.x + L.size * 0.15 : r.x + r.w / 2;
+    const fill = riser || L.minor ? "#4b5563" : "#1f2937", tx = riser ? r.x + L.size * 0.15 : r.x + r.w / 2;
     const halo = `stroke="#fafaf9" stroke-width="${L.size * 0.32}" stroke-linejoin="round" paint-order="stroke"`;
     const lead = L.leader ? `<line x1="${L.leader[0] - ox}" y1="${L.leader[1] - oy}" x2="${L.leader[2] - ox}" y2="${L.leader[3] - oy}" stroke="#6b7280" stroke-width="${L.size * 0.08}" stroke-linecap="round"/><circle cx="${L.leader[2] - ox}" cy="${L.leader[3] - oy}" r="${L.size * 0.12}" fill="#6b7280"/>` : "";
     const txt = `<text text-anchor="${riser ? "start" : "middle"}" dominant-baseline="central" font-size="${L.size}" font-weight="${L.weight}" font-family='${PLAN_FONT}' fill="${fill}" ${halo}>${L.ls.map((t, k) => `<tspan x="${tx - ox}" y="${r.y - oy + L.lh * (k + 0.5)}">${esc(t)}</tspan>`).join("")}</text>`;
@@ -8189,9 +8224,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const layer = (i) => (i.kind === "riser" ? 0 : PLAN_KINDS[i.kind] && PLAN_KINDS[i.kind].inst ? 1 : 2); // praticables, puis instruments, puis le reste (le musicien passe sur sa batterie)
     const shapes = [...P.items].sort((a, b) => layer(a) - layer(b)).map((it) => {
       const cx = it.w / 2, cy = it.h / 2;
-      return `<g class="it${(planSel === it.id || planMulti.has(it.id)) && !forExport ? " on" : ""}" data-pid="${it.id}" transform="translate(${it.x} ${it.y}) rotate(${it.rot || 0} ${cx} ${cy})">${planShape(it)}</g>`;
+      return `<g class="it${(planSel === it.id || planMulti.has(it.id)) && !forExport ? " on" : ""}" data-pid="${it.id}" transform="translate(${it.x} ${it.y}) rotate(${it.rot || 0} ${cx} ${cy})">${forExport ? "" : `<title>${esc(planItemLabel(it) || (PLAN_KINDS[it.kind] || {}).t || "")}</title>`}${planShape(it)}</g>`;
     }).join("");
-    const labels = planLabels(P.items, tf, { x: 0, y: 0, w: P.w, h: P.d }).map((L) => planLabelMarkup(L, forExport)).join("");
+    const labels = planLabels(P.items, tf, { x: 0, y: 0, w: P.w, h: P.d }, forExport).map((L) => planLabelMarkup(L, forExport)).join("");
     const ff = `font-family='${PLAN_FONT}'`, frame = `font-size="${fl}" font-weight="600" letter-spacing="${fl * 0.08}" text-anchor="middle" fill="#4b5563" ${ff}`;
     const title = forExport ? `<text x="${m}" y="${m * 0.42}" font-size="${fs * 1.2}" font-weight="700" ${ff} fill="#111827">${esc(state.dossier.nom)} · plan de scène</text>` : "";
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"${forExport ? ` width="${Math.round(W * 100)}" height="${Math.round(H * 100)}"` : ""}><rect width="${W}" height="${H}" fill="#ffffff"/>${title}
@@ -8243,6 +8278,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       extra = (ls.length ? `<p class="hint" style="margin:0">Sources (${ls.length}) :</p><ul>${ls.map((l) => `<li>${canal(l)} · ${esc(l.source)}${l.micro ? ` <span class="hint">${esc(l.micro)}</span>` : ""}</li>`).join("")}</ul>` : "");
     }
     const linked = it.kind === "boite" || it.kind === "rack";
+    if (it.kind === "pied") extra = `<label>Type<select data-pp="pstyle"><option value="">Trépied</option><option value="droit"${it.pstyle === "droit" ? " selected" : ""}>Pied droit (embase ronde)</option></select></label>` + extra;
     const musField = K.inst ? `<label>Musicien${planMusNew ? `<input type="text" data-pp="mus" value="" data-suggest="dlMus" autocomplete="off" placeholder="Nom du nouveau porteur">` : `<select data-pp="mus" aria-label="Musicien de l'instrument (un porteur)">${planMusOptions(it.mus)}</select>`}</label>${it.mus ? `<p class="hint" style="margin:-4px 0 8px"><a href="#" data-pport>Voir ${esc(it.mus)} dans Porteurs</a></p>` : ""}` : "";
     side.innerHTML = `<h3>${esc(K.t)}</h3>
       ${linked ? `<p style="margin:0 0 8px;font-weight:600">${esc(planItemLabel(it))}</p>` : `<label>Nom<input type="text" data-pp="label" value="${esc(it.label || "")}"${it.kind === "musicien" ? ' data-suggest="dlMus" autocomplete="off"' : ""}${K.inst && it.mus ? ' placeholder="Nom de l\'instrument (facultatif)"' : ""}></label>`}${musField}
@@ -8255,6 +8291,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function planDupItem(it, dx, dy) {
     const c = { ...it, id: nid(), x: it.x + dx, y: it.y + dy };
     if (c.kind === "boite") c.link = true;
+    if (c.kind === "secteur" && /^Secteur \d+$/.test(c.label || "")) { const used = new Set(planState().items.filter((i) => i.kind === "secteur").map((i) => i.label)); let n = 1; while (used.has("Secteur " + n)) n++; c.label = "Secteur " + n; }
     else if (c.kind === "rack") { c.kind = "texte"; c.label = planItemLabel(it); delete c.ref; }
     planState().items.push(c); return c;
   }
@@ -8331,6 +8368,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const it = { id: nid(), kind, x: snap(P.w / 2 - K.w / 2), y: snap(P.d / 2 - K.h / 2), w: K.w, h: K.h, rot: 0 };
       if (kind === "boite" || kind === "rack") it.ref = ref;
       else if (kind === "musicien") it.label = ref || "Musicien";
+      else if (kind === "pied") { it.label = ""; if (ref === "droit") it.pstyle = "droit"; } // pas d'étiquette : le dessin suffit
       else if (kind === "secteur") { const used = new Set(P.items.filter((i) => i.kind === "secteur").map((i) => i.label)); let n = 1; while (used.has("Secteur " + n)) n++; it.label = "Secteur " + n; }
       else it.label = kind === "texte" ? "Texte" : K.lab != null ? K.lab : K.t;
       if (kind === "boite") { const b = boxById(ref); if (b && b.cote === "Cour") it.x = snap(P.w - 1.5); if (b && b.cote === "Jardin") it.x = 0.75; it.y = snap(P.d - 1.5);
@@ -8350,6 +8388,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (f === "label") it.label = e.target.value.trim();
       else if (f === "mus") { const v = e.target.value; if (v === "\u0001") { planMusNew = true; renderPlanSide(); const i = $('#planSide [data-pp="mus"]'); if (i) i.focus(); return; } planMusNew = false; planSetMus(it, v.trim()); }
       else if (f === "rot") it.rot = Number(e.target.value) || 0;
+      else if (f === "pstyle") { if (e.target.value) it.pstyle = e.target.value; else delete it.pstyle; }
       else it[f] = Math.max(0.1, Math.min(20, Number(String(e.target.value).replace(",", ".")) || it[f]));
       commit(true);
     });
