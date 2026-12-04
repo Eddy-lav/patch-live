@@ -7978,7 +7978,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     rack: { t: "Stage rack / I/O", w: 0.8, h: 0.6, fill: "#e9d5ff", stroke: "#6b21a8" },
     wedge: { t: "Wedge", w: 0.7, h: 0.5, fill: "#d1fae5", stroke: "#047857", wedge: true },
     side: { t: "Side", w: 0.8, h: 0.8, fill: "#d1fae5", stroke: "#047857" },
-    sub: { t: "Sub", w: 1, h: 0.7, fill: "#e5e7eb", stroke: "#374151" },
+    sub: { t: "Sub", w: 0.7, h: 0.7, fill: "#2b2d31", stroke: "#111827" }, // sub 18" de drumfill (SB18, KS28…), vu de dessus
     pied: { t: "Pied micro", w: 0.45, h: 0.45, fill: "#fff", stroke: "#111827", round: true },
     texte: { t: "Texte", w: 1.6, h: 0.4, fill: "none", stroke: "none" },
     secteur: { t: "Point secteur", w: 0.35, h: 0.35, fill: "#fee2e2", stroke: "#b91c1c" }
@@ -8139,6 +8139,12 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (it.kind === "secteur") { const r = Math.min(w, h); return `<rect class="shape" width="${w}" height="${h}" rx="${r * 0.18}" fill="${K.fill}" stroke="${K.stroke}" stroke-width="0.03"/><g transform="translate(${w / 2} ${h / 2}) scale(${r})" pointer-events="none"><circle r="0.32" fill="#fff" stroke="${K.stroke}" stroke-width="0.05"/><circle cx="-0.12" r="0.055" fill="${K.stroke}"/><circle cx="0.12" r="0.055" fill="${K.stroke}"/><path d="M0 -0.32V-0.2" stroke="${K.stroke}" stroke-width="0.06"/></g>`; }
     const mc = it.kind === "musicien" && musColorOf(it.label);
     if (K.round) return `<ellipse class="shape" cx="${w / 2}" cy="${h / 2}" rx="${w / 2 - (mc ? 0.04 : 0)}" ry="${h / 2 - (mc ? 0.04 : 0)}" fill="${K.fill}" stroke="${mc || K.stroke}" stroke-width="${mc ? 0.08 : 0.03}"/>`;
+    if (it.kind === "sub") { // sub de drumfill vu de dessus : caisson noir, grille à l'avant (en haut, côté musicien comme le wedge), poignées sur les côtés, « SUB » écrit dessus
+      const r = Math.min(w, h), gh = Math.min(h * 0.2, r * 0.18), hw = r * 0.07, hh = Math.min(h * 0.3, r * 0.28);
+      return `<rect class="shape" width="${w}" height="${h}" rx="${r * 0.05}" fill="#2b2d31" stroke="#111827" stroke-width="0.03"/><g pointer-events="none"><rect x="${r * 0.04}" y="${r * 0.04}" width="${w - r * 0.08}" height="${gh}" rx="${r * 0.02}" fill="#4b5563"/><line x1="${r * 0.06}" y1="${r * 0.04 + gh / 2}" x2="${w - r * 0.06}" y2="${r * 0.04 + gh / 2}" stroke="#9ca3af" stroke-width="${gh * 0.5}" stroke-dasharray="${r * 0.012} ${r * 0.022}"/>`
+        + `<rect x="${r * 0.02}" y="${h * 0.55 - hh / 2}" width="${hw}" height="${hh}" rx="${hw / 2}" fill="#111827" stroke="#6b7280" stroke-width="${r * 0.01}"/><rect x="${w - r * 0.02 - hw}" y="${h * 0.55 - hh / 2}" width="${hw}" height="${hh}" rx="${hw / 2}" fill="#111827" stroke="#6b7280" stroke-width="${r * 0.01}"/>`
+        + `<text x="${w / 2}" y="${(r * 0.04 + gh + h) / 2}" text-anchor="middle" dominant-baseline="central" font-size="${r * 0.26}" font-weight="800" letter-spacing="${r * 0.02}" fill="#f3f4f6" font-family='${PLAN_FONT}'>SUB</text></g>`;
+    }
     if (K.wedge) return `<polygon class="shape" points="0,${h} ${w},${h} ${w * 0.85},0 ${w * 0.15},0" fill="${K.fill}" stroke="${K.stroke}" stroke-width="0.03"/>`;
     if (it.kind === "texte") return `<rect class="shape" width="${w}" height="${h}" fill="transparent" stroke="${planSel === it.id ? "#373737" : "none"}" stroke-width="0.03" stroke-dasharray="0.08"/>`;
     if (it.kind === "boite") { // boîtier de patch dessiné comme le vrai (façade noire, XLR femelles au-dessus des mâles, multipins sur les côtés) ; recopie (link) en pointillé avec une flèche
@@ -8193,7 +8199,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return best[1];
   }
   // Étiquettes discrètes : secteurs et pieds de micro sans nom propre ne s'écrivent pas (nom au survol, ou quand l'élément est sélectionné)
-  const PLAN_QUIET = new Set(["secteur", "pied", "tabouret", "pupitre", "standgtr"]);
+  const PLAN_QUIET = new Set(["secteur", "sub", "pied", "tabouret", "pupitre", "standgtr"]);
   function planQuietLabel(it) { const K = PLAN_KINDS[it.kind] || {}; return it.kind === "secteur" || (PLAN_QUIET.has(it.kind) && (!it.label || it.label === K.t || it.label === K.lab)); }
   function planLabels(items, tf, stage, forExport) {
     const ov = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
