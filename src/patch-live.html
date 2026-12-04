@@ -2497,7 +2497,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     <button id="planAddBtn" class="btn small primary" type="button">+ Placer</button>
     <label class="inl" title="Afficher le nom de chaque praticable sur le plan (et à l'export)"><input id="planRiserNames" type="checkbox"> Noms des praticables</label>
     <label class="inl" title="Écrire aussi sur le plan le nom des musiciens qui ont une couleur (sinon la légende des couleurs, sous le plan, suffit)"><input id="planMusNames" type="checkbox"> Noms des musiciens</label>
-    <label class="inl" title="Écrire le nom de chaque boîtier de patch sur un bout de gaffer collé dessus (le boîtier reste à l’échelle, le gaffer dépasse)"><input id="planBoxNames" type="checkbox"> Noms dans les boîtiers</label>
+    <label class="inl" title="Écrire le nom de chaque boîtier de patch dessus, avec un contour blanc autour des lettres (le boîtier reste à l’échelle, le nom peut dépasser)"><input id="planBoxNames" type="checkbox"> Noms dans les boîtiers</label>
     <span class="zoom"><button id="planZoomOut" class="btn small" type="button" aria-label="Dézoomer">−</button><span id="planZoomVal" class="mono">100 %</span><button id="planZoomIn" class="btn small" type="button" aria-label="Zoomer">+</button></span>
   </div>
   <div class="plan-wrap">
@@ -8236,7 +8236,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         else if (it.kind === "riser") { add(b.x + gap, b.y + gap, 0); add(b.x + b.w - w - gap, b.y + gap, 0.5); add(b.x + gap, b.y + b.h - h - gap, 1); add(b.x + b.w - w - gap, b.y + b.h - h - gap, 1.5); add(b.x, b.y - h - gap, 6); add(b.x, b.y + b.h + gap, 7); }
         else {
           if (it.kind === "musicien") add(cx - w / 2, cy - h / 2, w <= b.w * 1.4 && h <= b.h * 1.2 ? 0 : 1.1); // sur le rond s'il tient dedans, sinon à côté pour qu'on voie le rond
-          // Boîtier : il reste à l'échelle, son nom est sur un bout de gaffer blanc collé sur le haut du boîtier, qui dépasse s'il le faut
+          // Boîtier : il reste à l'échelle, son nom est écrit dessus (contour blanc autour des lettres), quitte à dépasser
           if (it.kind === "boite" && planState().boxNames) c.push({ x: cx - w / 2, y: b.y + b.h * 0.3 - h, k: 0, art: true });
           for (let ring = 0; ring < 5; ring++) {
             const d = gap + ring * size * 1.1, k = 1 + ring * 3;
@@ -8265,9 +8265,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function planLabelMarkup(L, forExport) {
     const it = L.it, r = L.r, ox = it.x, oy = it.y, riser = it.kind === "riser";
     const fill = L.tape ? "#111827" : riser || L.minor ? "#4b5563" : "#1f2937", tx = riser ? r.x + L.size * 0.15 : r.x + r.w / 2;
-    const halo = L.tape ? "" : `stroke="#fafaf9" stroke-width="${L.size * 0.32}" stroke-linejoin="round" paint-order="stroke"`;
-    // Boîtier : nom sur un bout de gaffer blanc collé sur le boîtier (dessiné à l'échelle dessous)
-    const tape = L.tape ? `<rect x="${r.x - ox - L.size * 0.1}" y="${r.y - oy - L.size * 0.04}" width="${r.w + L.size * 0.2}" height="${r.h + L.size * 0.08}" rx="${L.size * 0.06}" fill="#fbfaf5" stroke="#6b7280" stroke-width="${L.size * 0.05}"${planLinkN(it) ? ` stroke-dasharray="${L.size * 0.25} ${L.size * 0.15}"` : ""}/>` : "";
+    const halo = `stroke="#fafaf9" stroke-width="${L.size * (L.tape ? 0.4 : 0.32)}" stroke-linejoin="round" paint-order="stroke"`;
+    const tape = "";
     const lead = L.leader ? `<line x1="${L.leader[0] - ox}" y1="${L.leader[1] - oy}" x2="${L.leader[2] - ox}" y2="${L.leader[3] - oy}" stroke="#6b7280" stroke-width="${L.size * 0.08}" stroke-linecap="round"/><circle cx="${L.leader[2] - ox}" cy="${L.leader[3] - oy}" r="${L.size * 0.12}" fill="#6b7280"/>` : "";
     const txt = `<text text-anchor="${riser ? "start" : "middle"}" dominant-baseline="central" font-size="${L.size}" font-weight="${L.weight}" font-family='${PLAN_FONT}' fill="${fill}" ${halo}>${L.ls.map((t, k) => `<tspan x="${tx - ox}" y="${(L.tape ? r.y + r.h / 2 - (L.ls.length * L.lh) / 2 : r.y) - oy + L.lh * (k + 0.5)}">${esc(t)}</tspan>`).join("")}</text>`;
     return `<g class="lab${(planSel === it.id || planMulti.has(it.id)) && !forExport ? " on" : ""}" data-lid="${it.id}" transform="translate(${ox} ${oy})">${lead}${tape}${txt}</g>`;
