@@ -8042,7 +8042,12 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     queue: { lab: "Piano", t: "Piano à queue", w: 1.5, h: 2.2, draw: () => piR(0.45, 0, 0.6, 0.2, PI_.dark, 0.02) + `<path d="M0 0.3H1.5V2.0C1.5 2.15 1.32 2.2 1.17 2.15C0.92 2.06 0.82 1.7 0.57 1.4C0.37 1.15 0 1.05 0 0.7Z" fill="#18181b" stroke="${PI_.ink}" stroke-width="0.015"/>` + piKeys(0.05, 0.3, 1.4, 0.15, 52) + `<path d="M0.12 0.6H1.4V1.9" fill="none" stroke="#52525b" stroke-width="0.01"/>` },
     droit: { t: "Piano droit", w: 1.5, h: 0.75, draw: () => piR(0.45, 0, 0.6, 0.18, PI_.dark, 0.02) + piR(0.05, 0.22, 1.4, 0.18, "#27272a", 0.01) + piKeys(0.1, 0.24, 1.3, 0.14, 52) + piR(0, 0.38, 1.5, 0.35, "#18181b", 0.02) },
     orgue: { lab: "Orgue", t: "Orgue (type B3)", w: 1.25, h: 0.75, draw: () => piR(0.35, 0, 0.55, 0.18, PI_.dark, 0.02) + piR(0, 0.2, 1.25, 0.55, PI_.wood, 0.02) + piKeys(0.12, 0.24, 1.0, 0.1, 36) + piKeys(0.12, 0.36, 1.0, 0.1, 36) + piR(0.08, 0.5, 1.09, 0.2, "#8b6a45", 0.01, 0.006) },
-    leslie: { t: "Leslie", w: 0.56, h: 0.56, draw: () => piR(0, 0, 0.56, 0.56, PI_.wood, 0.02) + piC(0.28, 0.28, 0.19, "#8b6a45", 0.01) + `<path d="M0.12 0.28H0.44" stroke="${PI_.ink}" stroke-width="0.03" stroke-linecap="round"/>` + piC(0.28, 0.28, 0.04, PI_.dark, 0.005) },
+    // Leslie 122 vu de dessus : caisson bois 84 × 54 cm, ouïes à l'avant (en bas), rotor du pavillon (2 trompes) avec ses flèches de rotation, « LESLIE » écrit dessus
+    leslie: { t: "Leslie", w: 0.84, h: 0.54, draw: () => piR(0, 0, 0.84, 0.54, PI_.wood, 0.03, 0.02) + piR(0.03, 0.03, 0.78, 0.4, "#c29a6b", 0.02, 0.008)
+      + `<g fill="#3b2a1a">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<rect x="${0.08 + k * 0.069}" y="0.46" width="0.04" height="0.06" rx="0.01"/>`).join("")}</g>`
+      + `<g transform="translate(0.42 0.2)"><circle r="0.15" fill="none" stroke="${PI_.ink}" stroke-width="0.008" stroke-dasharray="0.02 0.015"/><path d="M-0.02 -0.025L-0.14 -0.06V0.06L-0.02 0.025ZM0.02 -0.025L0.14 -0.06V0.06L0.02 0.025Z" fill="${PI_.dark}"/><circle r="0.035" fill="${PI_.dark}" stroke="${PI_.grille}" stroke-width="0.008"/>`
+      + `<path d="M0.1 -0.16A0.18 0.18 0 0 1 0.17 -0.07M-0.1 0.16A0.18 0.18 0 0 1 -0.17 0.07" fill="none" stroke="${PI_.ink}" stroke-width="0.014" stroke-linecap="round"/><path d="M0.15 -0.095L0.175 -0.06L0.19 -0.1ZM-0.15 0.095L-0.175 0.06L-0.19 0.1Z" fill="${PI_.ink}"/></g>`
+      + `<text x="0.42" y="0.41" text-anchor="middle" font-size="0.085" font-weight="800" font-style="italic" letter-spacing="0.005" fill="#3b2a1a" font-family='Georgia, "Times New Roman", serif'>Leslie</text>` },
     pedalboard: { t: "Pedalboard", w: 0.8, h: 0.4, draw: () => piR(0, 0, 0.8, 0.4, PI_.dark, 0.03) + ["#ef4444", "#3b82f6", "#22c55e", "#f59e0b", "#a855f7", "#e5e7eb"].map((c, i) => piR(0.05 + i * 0.125, 0.06, 0.1, 0.16, c, 0.01, 0.006) + piC(0.1 + i * 0.125, 0.3, 0.028, "#d1d5db", 0.005)).join("") },
     percus: { lab: "Congas", t: "Percussions (congas)", w: 1.0, h: 0.8, draw: () => piC(0.5, 0.15, 0.14, PI_.dark) + piDrum(0.22, 0.48, 0.17) + piDrum(0.52, 0.56, 0.19) + piDrum(0.8, 0.46, 0.16) },
     guitare: { lab: "Guitare folk", t: "Guitare folk (acoustique)", w: 1.0, h: 0.38, draw: () => piGtr(1.0, 0.38, false) },
@@ -8199,7 +8204,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return best[1];
   }
   // Étiquettes discrètes : secteurs et pieds de micro sans nom propre ne s'écrivent pas (nom au survol, ou quand l'élément est sélectionné)
-  const PLAN_QUIET = new Set(["secteur", "sub", "pied", "tabouret", "pupitre", "standgtr"]);
+  const PLAN_QUIET = new Set(["secteur", "sub", "leslie", "pied", "tabouret", "pupitre", "standgtr"]);
   function planQuietLabel(it) { const K = PLAN_KINDS[it.kind] || {}; return it.kind === "secteur" || (PLAN_QUIET.has(it.kind) && (!it.label || it.label === K.t || it.label === K.lab)); }
   function planLabels(items, tf, stage, forExport) {
     const ov = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
