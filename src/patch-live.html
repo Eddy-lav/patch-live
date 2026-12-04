@@ -2497,6 +2497,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     <button id="planAddBtn" class="btn small primary" type="button">+ Placer</button>
     <label class="inl" title="Afficher le nom de chaque praticable sur le plan (et à l'export)"><input id="planRiserNames" type="checkbox"> Noms des praticables</label>
     <label class="inl" title="Écrire aussi sur le plan le nom des musiciens qui ont une couleur (sinon la légende des couleurs, sous le plan, suffit)"><input id="planMusNames" type="checkbox"> Noms des musiciens</label>
+    <label class="inl" title="Écrire le nom de chaque boîtier de patch dessus, avec un contour blanc autour des lettres (le boîtier reste à l’échelle, le nom peut dépasser)"><input id="planBoxNames" type="checkbox"> Noms dans les boîtiers</label>
     <span class="zoom"><button id="planZoomOut" class="btn small" type="button" aria-label="Dézoomer">−</button><span id="planZoomVal" class="mono">100 %</span><button id="planZoomIn" class="btn small" type="button" aria-label="Zoomer">+</button></span>
   </div>
   <div class="plan-wrap">
@@ -8042,7 +8043,12 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     queue: { lab: "Piano", t: "Piano à queue", w: 1.5, h: 2.2, draw: () => piR(0.45, 0, 0.6, 0.2, PI_.dark, 0.02) + `<path d="M0 0.3H1.5V2.0C1.5 2.15 1.32 2.2 1.17 2.15C0.92 2.06 0.82 1.7 0.57 1.4C0.37 1.15 0 1.05 0 0.7Z" fill="#18181b" stroke="${PI_.ink}" stroke-width="0.015"/>` + piKeys(0.05, 0.3, 1.4, 0.15, 52) + `<path d="M0.12 0.6H1.4V1.9" fill="none" stroke="#52525b" stroke-width="0.01"/>` },
     droit: { t: "Piano droit", w: 1.5, h: 0.75, draw: () => piR(0.45, 0, 0.6, 0.18, PI_.dark, 0.02) + piR(0.05, 0.22, 1.4, 0.18, "#27272a", 0.01) + piKeys(0.1, 0.24, 1.3, 0.14, 52) + piR(0, 0.38, 1.5, 0.35, "#18181b", 0.02) },
     orgue: { lab: "Orgue", t: "Orgue (type B3)", w: 1.25, h: 0.75, draw: () => piR(0.35, 0, 0.55, 0.18, PI_.dark, 0.02) + piR(0, 0.2, 1.25, 0.55, PI_.wood, 0.02) + piKeys(0.12, 0.24, 1.0, 0.1, 36) + piKeys(0.12, 0.36, 1.0, 0.1, 36) + piR(0.08, 0.5, 1.09, 0.2, "#8b6a45", 0.01, 0.006) },
-    leslie: { t: "Leslie", w: 0.56, h: 0.56, draw: () => piR(0, 0, 0.56, 0.56, PI_.wood, 0.02) + piC(0.28, 0.28, 0.19, "#8b6a45", 0.01) + `<path d="M0.12 0.28H0.44" stroke="${PI_.ink}" stroke-width="0.03" stroke-linecap="round"/>` + piC(0.28, 0.28, 0.04, PI_.dark, 0.005) },
+    // Leslie 122 vu de dessus : caisson bois 84 × 54 cm, ouïes à l'avant (en bas), rotor du pavillon (2 trompes) avec ses flèches de rotation, « LESLIE » écrit dessus
+    leslie: { t: "Leslie", w: 0.84, h: 0.54, draw: () => piR(0, 0, 0.84, 0.54, PI_.wood, 0.03, 0.02) + piR(0.03, 0.03, 0.78, 0.4, "#c29a6b", 0.02, 0.008)
+      + `<g fill="#3b2a1a">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<rect x="${0.08 + k * 0.069}" y="0.46" width="0.04" height="0.06" rx="0.01"/>`).join("")}</g>`
+      + `<g transform="translate(0.42 0.18) scale(0.85)"><circle r="0.15" fill="none" stroke="${PI_.ink}" stroke-width="0.008" stroke-dasharray="0.02 0.015"/><path d="M-0.02 -0.025L-0.14 -0.06V0.06L-0.02 0.025ZM0.02 -0.025L0.14 -0.06V0.06L0.02 0.025Z" fill="${PI_.dark}"/><circle r="0.035" fill="${PI_.dark}" stroke="${PI_.grille}" stroke-width="0.008"/>`
+      + `<path d="M0.1 -0.16A0.18 0.18 0 0 1 0.17 -0.07M-0.1 0.16A0.18 0.18 0 0 1 -0.17 0.07" fill="none" stroke="${PI_.ink}" stroke-width="0.014" stroke-linecap="round"/><path d="M0.15 -0.095L0.175 -0.06L0.19 -0.1ZM-0.15 0.095L-0.175 0.06L-0.19 0.1Z" fill="${PI_.ink}"/></g>`
+      + `<text x="0.42" y="0.41" text-anchor="middle" font-size="0.085" font-weight="800" font-style="italic" letter-spacing="0.005" fill="#3b2a1a" font-family='Georgia, "Times New Roman", serif'>Leslie</text>` },
     pedalboard: { t: "Pedalboard", w: 0.8, h: 0.4, draw: () => piR(0, 0, 0.8, 0.4, PI_.dark, 0.03) + ["#ef4444", "#3b82f6", "#22c55e", "#f59e0b", "#a855f7", "#e5e7eb"].map((c, i) => piR(0.05 + i * 0.125, 0.06, 0.1, 0.16, c, 0.01, 0.006) + piC(0.1 + i * 0.125, 0.3, 0.028, "#d1d5db", 0.005)).join("") },
     percus: { lab: "Congas", t: "Percussions (congas)", w: 1.0, h: 0.8, draw: () => piC(0.5, 0.15, 0.14, PI_.dark) + piDrum(0.22, 0.48, 0.17) + piDrum(0.52, 0.56, 0.19) + piDrum(0.8, 0.46, 0.16) },
     guitare: { lab: "Guitare folk", t: "Guitare folk (acoustique)", w: 1.0, h: 0.38, draw: () => piGtr(1.0, 0.38, false) },
@@ -8199,7 +8205,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return best[1];
   }
   // Étiquettes discrètes : secteurs et pieds de micro sans nom propre ne s'écrivent pas (nom au survol, ou quand l'élément est sélectionné)
-  const PLAN_QUIET = new Set(["secteur", "sub", "pied", "tabouret", "pupitre", "standgtr"]);
+  const PLAN_QUIET = new Set(["secteur", "sub", "leslie", "pied", "tabouret", "pupitre", "standgtr"]);
   function planQuietLabel(it) { const K = PLAN_KINDS[it.kind] || {}; return it.kind === "secteur" || (PLAN_QUIET.has(it.kind) && (!it.label || it.label === K.t || it.label === K.lab)); }
   function planLabels(items, tf, stage, forExport) {
     const ov = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
@@ -8218,10 +8224,11 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const lab = String(dupMus ? it.label || "" : planItemLabel(it) || "").trim(); if (!lab) return;
       if (it.kind === "riser" && !planState().riserNames) return; // noms des praticables masqués (case dans la barre du plan)
       const isMus = it.kind === "musicien" || (!!it.mus && !dupMus);
-      const size = it.kind === "riser" ? tf * 0.9 : isMus ? tf : tf * 0.84; // hiérarchie : musiciens en avant, matériel plus petit et gris
+      const onBox = it.kind === "boite" && planState().boxNames; // nom écrit sur le boîtier : un peu plus petit
+      const size = it.kind === "riser" ? tf * 0.9 : isMus ? tf : onBox ? tf * 0.72 : tf * 0.84; // hiérarchie : musiciens en avant, matériel plus petit et gris
       const weight = isMus ? 700 : it.kind === "riser" || it.kind === "texte" ? 500 : 600;
       const lh = size * 1.15, pad = size * 0.15, gap = size * 0.2, b = planBox(it), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-      const variants = [[lab]], sp = planSplit(lab); if (sp && it.kind !== "texte" && it.kind !== "riser") variants.push(sp);
+      const sp = planSplit(lab), variants = onBox && sp && planTextW(lab, tf * 0.72, 600) > planBox(it).w * 1.3 ? [sp] : [[lab]]; if (sp && it.kind !== "texte" && it.kind !== "riser" && !onBox) variants.push(sp); // sur le boîtier : 2 lignes seulement si le nom dépasse trop
       let best = null;
       variants.forEach((ls, vi) => {
         const w = Math.max(...ls.map((t) => planTextW(t, size, weight))) + 2 * pad, h = ls.length * lh, c = [];
@@ -8230,6 +8237,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         else if (it.kind === "riser") { add(b.x + gap, b.y + gap, 0); add(b.x + b.w - w - gap, b.y + gap, 0.5); add(b.x + gap, b.y + b.h - h - gap, 1); add(b.x + b.w - w - gap, b.y + b.h - h - gap, 1.5); add(b.x, b.y - h - gap, 6); add(b.x, b.y + b.h + gap, 7); }
         else {
           if (it.kind === "musicien") add(cx - w / 2, cy - h / 2, w <= b.w * 1.4 && h <= b.h * 1.2 ? 0 : 1.1); // sur le rond s'il tient dedans, sinon à côté pour qu'on voie le rond
+          // Boîtier : il reste à l'échelle, son nom est écrit dessus (contour blanc autour des lettres), quitte à dépasser
+          if (it.kind === "boite" && planState().boxNames) c.push({ x: cx - w / 2, y: b.y + b.h * 0.3 - h, k: 0, art: true });
           for (let ring = 0; ring < 5; ring++) {
             const d = gap + ring * size * 1.1, k = 1 + ring * 3;
             add(cx - w / 2, b.y + b.h + d, k); add(cx - w / 2, b.y - h - d, k + 0.3); add(b.x + b.w + d, cy - h / 2, k + 0.6); add(b.x - w - d, cy - h / 2, k + 0.6);
@@ -8237,28 +8246,31 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
           }
         }
         c.forEach((q) => {
-          const r = { x: q.x, y: q.y, w, h }, s2 = size * size; let cost = q.k + vi * 0.8;
+          const r = { x: q.x, y: q.y, w: q.w || w, h: q.h || h }, s2 = size * size; let cost = q.k + vi * 0.8;
           const ri = { x: r.x - pad, y: r.y - pad * 0.6, w: r.w + 2 * pad, h: r.h + 1.2 * pad }; placed.forEach((o) => { cost += (80 * ov(ri, o)) / s2; });
           shapes.forEach((o) => { if (o.id !== it.id) cost += ((it.kind === "riser" ? 4 : 20) * ov(r, o.r)) / s2; }); // le nom d'un praticable peut passer sur un boîtier posé dessus plutôt que de quitter son praticable
           cost += (12 * (Math.max(0, stage.x - r.x) + Math.max(0, r.x + r.w - stage.x - stage.w) + Math.max(0, stage.y - r.y) + Math.max(0, r.y + r.h - stage.y - stage.h))) / size;
-          if (!best || cost < best.cost) best = { cost, r, ls, size, weight, lh };
+          if (q.art) cost = -1e9; // le boîtier porte toujours son nom (quitte à chevaucher un voisin)
+          if (!best || cost < best.cost) best = { cost, r, ls, size, weight, lh, art: !!q.art, tw: w };
         });
       });
       // Trait de rappel quand l'étiquette ne touche plus son objet
       const r = best.r, px = Math.max(r.x, Math.min(cx, r.x + r.w)), py = Math.max(r.y, Math.min(cy, r.y + r.h));
       const qx = Math.max(b.x, Math.min(px, b.x + b.w)), qy = Math.max(b.y, Math.min(py, b.y + b.h));
       best.leader = it.kind !== "riser" && Math.hypot(px - qx, py - qy) > gap * 2.5 ? [px, py, qx, qy] : null;
-      placed.push(r); out.push({ it, ...best, minor: !isMus && it.kind !== "texte" });
+      const tape = best.art; if (tape) best.leader = null;
+      placed.push(r); out.push({ it, ...best, tape, minor: !isMus && it.kind !== "texte" && !tape });
     });
     return out;
   }
   function planLabelMarkup(L, forExport) {
     const it = L.it, r = L.r, ox = it.x, oy = it.y, riser = it.kind === "riser";
-    const fill = riser || L.minor ? "#4b5563" : "#1f2937", tx = riser ? r.x + L.size * 0.15 : r.x + r.w / 2;
-    const halo = `stroke="#fafaf9" stroke-width="${L.size * 0.32}" stroke-linejoin="round" paint-order="stroke"`;
+    const fill = L.tape ? "#111827" : riser || L.minor ? "#4b5563" : "#1f2937", tx = riser ? r.x + L.size * 0.15 : r.x + r.w / 2;
+    const halo = `stroke="#fafaf9" stroke-width="${L.size * (L.tape ? 0.2 : 0.32)}" stroke-linejoin="round" paint-order="stroke"`;
+    const tape = "";
     const lead = L.leader ? `<line x1="${L.leader[0] - ox}" y1="${L.leader[1] - oy}" x2="${L.leader[2] - ox}" y2="${L.leader[3] - oy}" stroke="#6b7280" stroke-width="${L.size * 0.08}" stroke-linecap="round"/><circle cx="${L.leader[2] - ox}" cy="${L.leader[3] - oy}" r="${L.size * 0.12}" fill="#6b7280"/>` : "";
-    const txt = `<text text-anchor="${riser ? "start" : "middle"}" dominant-baseline="central" font-size="${L.size}" font-weight="${L.weight}" font-family='${PLAN_FONT}' fill="${fill}" ${halo}>${L.ls.map((t, k) => `<tspan x="${tx - ox}" y="${r.y - oy + L.lh * (k + 0.5)}">${esc(t)}</tspan>`).join("")}</text>`;
-    return `<g class="lab${(planSel === it.id || planMulti.has(it.id)) && !forExport ? " on" : ""}" data-lid="${it.id}" transform="translate(${ox} ${oy})">${lead}${txt}</g>`;
+    const txt = `<text text-anchor="${riser ? "start" : "middle"}" dominant-baseline="central" font-size="${L.size}" font-weight="${L.weight}" font-family='${PLAN_FONT}' fill="${fill}" ${halo}>${L.ls.map((t, k) => `<tspan x="${tx - ox}" y="${(L.tape ? r.y + r.h / 2 - (L.ls.length * L.lh) / 2 : r.y) - oy + L.lh * (k + 0.5)}">${esc(t)}</tspan>`).join("")}</text>`;
+    return `<g class="lab${(planSel === it.id || planMulti.has(it.id)) && !forExport ? " on" : ""}" data-lid="${it.id}" transform="translate(${ox} ${oy})">${lead}${tape}${txt}</g>`;
   }
   function planSvgMarkup(forExport, pxW) {
     const P = planState(), fs = Math.max(0.26, Math.min(0.4, P.w / 34));
@@ -8280,7 +8292,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       while (R.length > k && lim < max) { lim = Math.min(max, lim + lfs * 0.5); R = fill(lim); }
       legRows.push(...R);
     }
-    const legY = forExport ? m * 0.8 : lfs * 0.5, legH = legRows.length ? legY + legRows.length * lfs * 1.7 - m * 0.1 : 0;
+    const legY = forExport ? m * 0.8 : lfs * 0.5, legH = legRows.length ? legY + legRows.length * lfs * 1.7 - m * 0.1 : forExport ? m * 0.6 : 0; // à l'export, place pour le titre du dossier au-dessus de « LOINTAIN »
     const W = P.w + 2 * m, H = P.d + 2 * m + legH, tf = Math.max(fs * 0.8, px(12)), fl = Math.max(fs, px(12));
     let g = "";
     for (let x = 1; x < P.w; x++) g += `<line x1="${x}" y1="0" x2="${x}" y2="${P.d}" stroke="#e5e7eb" stroke-width="0.01"/>`;
@@ -8298,14 +8310,14 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       <text x="${-m / 2}" y="${P.d / 2}" dominant-baseline="central" ${frame} transform="rotate(-90 ${-m / 2} ${P.d / 2})">JARDIN</text>
       <text x="${P.w + m / 2}" y="${P.d / 2}" dominant-baseline="central" ${frame} transform="rotate(90 ${P.w + m / 2} ${P.d / 2})">COUR</text>
       <text x="${P.w / 2}" y="${P.d + m / 2}" dominant-baseline="central" ${frame}>FACE · PUBLIC</text>
-      <text x="${P.w / 2}" y="${-m / 2}" dominant-baseline="central" ${frame} font-weight="500">LOINTAIN · ${P.w} × ${P.d} m</text>
+      <text x="${P.w / 2}" y="${-m / 2}" dominant-baseline="central" ${frame.replace('font-weight="600"', 'font-weight="500"')}>LOINTAIN · ${P.w} × ${P.d} m</text>
       ${shapes}<g class="labs">${labels}</g></g><g class="leg">${legRows.map((row, ri) => { const tot = row.reduce((a, q) => a + q.w, 0) + lgap * (row.length - 1), x0 = W / 2 - tot / 2, y = legY + lfs * 1.7 * ri;
         return row.map((q) => `<rect x="${x0 + q.x}" y="${y}" width="${lsw}" height="${lsw * 0.7}" rx="${lsw * 0.12}" fill="none" stroke="${q.c}" stroke-width="${lfs * 0.22}"/><text x="${x0 + q.x + lsw + lfs * 0.4}" y="${y + lsw * 0.35}" dominant-baseline="central" font-size="${lfs}" font-weight="600" ${ff} fill="#1f2937" textLength="${q.tw}" lengthAdjust="spacingAndGlyphs">${esc(q.n)}</text>`).join(""); }).join("")}</g></svg>`;
   }
   function renderPlan() {
     const P = planState();
     if (planMulti.size) { [...planMulti].forEach((id) => { if (!P.items.some((i) => i.id === id)) planMulti.delete(id); }); if (planMulti.size < 2) planSetSel([...planMulti]); }
-    $("#planW").value = P.w; $("#planD").value = P.d; $("#planRiserNames").checked = !!P.riserNames; $("#planMusNames").checked = !!P.musNames;
+    $("#planW").value = P.w; $("#planD").value = P.d; $("#planRiserNames").checked = !!P.riserNames; $("#planMusNames").checked = !!P.musNames; $("#planBoxNames").checked = !!P.boxNames;
     $("#planAdd").innerHTML = planAddOptions();
     const wrap = $("#planSvg").parentNode, pxW = Math.max(200, (wrap.clientWidth - 12) * planZoom);
     wrap.innerHTML = planSvgMarkup(false, pxW).replace("<svg ", `<svg id="planSvg" role="img" aria-label="Plan de scène" style="width:${planZoom * 100}%" `);
@@ -8448,6 +8460,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     $("#planW").addEventListener("change", (e) => { planState().w = Math.max(2, Math.min(60, Number(e.target.value) || 12)); commit(true); });
     $("#planRiserNames").addEventListener("change", (e) => { planState().riserNames = e.target.checked; commit(true); });
     $("#planMusNames").addEventListener("change", (e) => { planState().musNames = e.target.checked; commit(true); });
+    $("#planBoxNames").addEventListener("change", (e) => { planState().boxNames = e.target.checked; commit(true); });
     $("#planD").addEventListener("change", (e) => { planState().d = Math.max(2, Math.min(40, Number(e.target.value) || 8)); commit(true); });
     $("#planSide").addEventListener("change", (e) => {
       const it = planState().items.find((i) => i.id === planSel), f = e.target.dataset.pp; if (!it || !f) return;
