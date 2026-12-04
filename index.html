@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "655aadfbb3";</script>
+<script>window.PL_VER = "d33dd923da";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -2320,7 +2320,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   <div id="spxPatch"></div>
   <div id="rackTools"></div>
   <div id="rackOut"></div>
-  <p class="hint">Le patch vu depuis chaque stage rack ou équipement I/O, un trait sépare les cartes ou les ports. Chaque ligne se modifie comme dans le master (micro, pied, musicien, boîtier, entrée…). Tape un nom dans une case libre pour y mettre une source : elle est créée, ou reprise si elle n'a pas encore d'entrée ; Entrée passe à la case libre suivante. Les sources ajoutées avec « + Source » attendent dans « Sources sans entrée » en bas. Sélection : clic sur le N°, Maj+clic pour une plage, Cmd ou Ctrl+clic pour ajouter une ligne.</p>
+  <p class="hint">Le patch vu depuis chaque stage rack ou équipement I/O, un trait sépare les cartes ou les ports. Chaque ligne se modifie comme dans le master (micro, pied, musicien, boîtier, entrée…). Tape un nom dans une case libre pour y mettre une source : elle est créée, ou reprise si elle n'a pas encore d'entrée ; Entrée passe à la case libre suivante. Les sources ajoutées avec « + Source » attendent dans « Sources sans entrée » en bas. Sélection, pour les entrées comme pour les sorties : clic sur le N°, Maj+clic pour une plage, Cmd ou Ctrl+clic pour ajouter une ligne, Échap pour tout désélectionner. Les sorties sélectionnées se patchent dans l'ordre, se remplissent ou se dépatchent ensemble.</p>
 </section>
 
 <section id="v-m8" hidden>
@@ -3838,6 +3838,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const td = e.target.closest("td.ch"); if (!td) return false;
     const id = td.closest("tr").dataset.id;
     if (!state.lignes.some((l) => l.id === id)) return false;
+    if (outSel.size) { outSel.clear(); paintOutSel(); }
     // Maj+clic suit l'ordre affiché : celui du master, ou celui des entrées du rack
     const ids = [...td.closest("table").querySelectorAll("tr[data-id]")].map((tr) => tr.dataset.id);
     if (e.shiftKey && selAnchor && ids.includes(selAnchor)) {
@@ -4571,8 +4572,8 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const merged = !pre && partner && base != null && Math.abs(outs.indexOf(partner) - outs.indexOf(o)) === 1;
     const sp = merged ? (firstOf ? ' rowspan="2"' : "") : "", cl = (c) => (merged ? (firstOf ? `${c} rsp` : `${c} pspan`) : c).trim();
     const mixTd = merged && firstOf ? `<input type="text" data-f="mixpair" value="${esc(base)}" aria-label="Mix stéréo" title="Paire stéréo : ${esc(o.mix)} / ${esc(partner.mix)}">` : mixCell;
-    return `<tr data-id="${o.id}" class="${openRows.has(o.id) ? "open" : ""}${partner && base != null && !firstOf ? " pr2" : ""}${merged ? (firstOf ? " pm1" : " pm2") : ""}${extraCls ? " " + extraCls : ""}">
-        <td class="ch" data-l="N°">${idx + 1}${partner && !merged ? ` <span class="pair" title="Paire stéréo avec ${esc(partner.mix)}">st</span>` : ""}${moreBtn(o.id)}</td>${pre}
+    return `<tr data-id="${o.id}" class="${openRows.has(o.id) ? "open" : ""}${outSel.has(o.id) ? " sel" : ""}${partner && base != null && !firstOf ? " pr2" : ""}${merged ? (firstOf ? " pm1" : " pm2") : ""}${extraCls ? " " + extraCls : ""}">
+        <td class="ch" data-l="N°" title="Clic : sélectionner · Maj+clic : plage · ${navigator.platform.includes("Mac") ? "Cmd" : "Ctrl"}+clic : ajouter">${idx + 1}${partner && !merged ? ` <span class="pair" title="Paire stéréo avec ${esc(partner.mix)}">st</span>` : ""}${moreBtn(o.id)}</td>${pre}
         <td class="${cl("src")}"${sp} data-l="Mix">${mixTd}</td>
         ${inColOrder("out", {
       dest: `<td class="${cl(musColorOf(o.dest) ? "mc" : "")}"${sp}${mcAttr(o.dest)} data-l="Destinataire"><input type="text" data-f="dest" value="${esc(o.dest)}" aria-label="Destinataire" autocomplete="off" data-suggest="dlMus"></td>`,
@@ -4665,7 +4666,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
   function paintOutSel() {
     const S = state.sorties || [];
     for (const id of [...outSel]) if (!S.some((o) => o.id === id)) outSel.delete(id);
-    document.querySelectorAll("#outTbl tr[data-id]").forEach((tr) => tr.classList.toggle("sel", outSel.has(tr.dataset.id)));
+    document.querySelectorAll("#outTbl tr[data-id], table.outm tr[data-id]").forEach((tr) => tr.classList.toggle("sel", outSel.has(tr.dataset.id)));
     const n = outSel.size, ss = selectedOuts(), last = n ? afterPair(S, Math.max(...ss.map((o) => S.indexOf(o))) + 1) : 0;
     $("#outSelBar").hidden = !n; syncNavH();
     if (n) $("#outSelCount").textContent = `${n} sortie${n > 1 ? "s" : ""} sélectionnée${n > 1 ? "s" : ""} (N° ${compactNums(ss.map((o) => S.indexOf(o) + 1))})`;
@@ -4674,8 +4675,12 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     if (!n) $("#outRangeForm").hidden = true; else if (!$("#outRangeForm").hidden) fillOutStart();
   }
   function onOutSelect(e) {
-    const td = e.target.closest("#outTbl td.ch"); if (!td) return false;
-    const id = td.closest("tr").dataset.id, ids = [...$("#outTbl").querySelectorAll("tr[data-id]")].map((tr) => tr.dataset.id);
+    const td = e.target.closest("#outTbl td.ch, table.outm td.ch"); if (!td) return false;
+    const id = td.closest("tr").dataset.id; if (!(state.sorties || []).some((o) => o.id === id)) return false;
+    // Maj+clic suit l'ordre affiché : celui de l'onglet Sorties, ou celui des sorties du rack
+    const ids = [...td.closest("table").querySelectorAll("tr[data-id]")].map((tr) => tr.dataset.id);
+    // Dans Racks et I/O, une seule barre de sélection à la fois : choisir des sorties lâche les entrées
+    if (selection.size) { selection.clear(); paintSelection(); $("#rangeForm").hidden = true; }
     if (e.shiftKey && outAnchor && ids.includes(outAnchor)) {
       const a = ids.indexOf(outAnchor), z = ids.indexOf(id);
       if (!(e.metaKey || e.ctrlKey)) outSel.clear();
@@ -14961,6 +14966,11 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     const tools = $("#masterTools"), rg = $("#rangeForm");
     if (v === "racks") { $("#rackTools").append(tools, rg); }
     else if (tools.parentNode.id !== "v-master") { $("#v-master").prepend(tools); $("#v-master-2").prepend(rg); }
+    // … et celles des sorties, pour les tableaux de sorties des racks
+    const otb = $("#outSelBar"), orf = $("#outRangeForm");
+    if (v === "racks") $("#rackTools").append(otb, orf);
+    else if (otb.parentNode.id !== "v-sorties") $("#v-sorties .toolbar").after(otb, orf);
+    if (v !== "sorties" && v !== "racks" && outSel.size) { outSel.clear(); paintOutSel(); }
     if (v !== "master" && v !== "sorties") $("#newBoxForm").hidden = true;
     render();
   }
@@ -15686,7 +15696,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
     $("#outTbl").addEventListener("keydown", onMasterKey);
     $("#addOut").addEventListener("click", () => addOuts(false));
     $("#outSearch").addEventListener("input", (e) => { outQuery = e.target.value.trim(); renderOut(); });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && outSel.size && view === "sorties" && !sug.input) { outSel.clear(); paintOutSel(); } });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && outSel.size && (view === "sorties" || view === "racks") && !sug.input) { outSel.clear(); paintOutSel(); } });
     $("#outSelPatch").addEventListener("click", openOutRange);
     $("#outRangeForm").addEventListener("submit", applyOutRange);
     $("#orCancel").addEventListener("click", () => { $("#outRangeForm").hidden = true; });
@@ -16730,11 +16740,12 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       "-", { t: "Supprimer la ligne…", danger: true, fn: () => delLines([l]) }]];
   }
   function ctxOut(o) {
-    if (view === "sorties" && outSel.has(o.id) && outSel.size > 1) {
+    if ((view === "sorties" || view === "racks") && outSel.has(o.id) && outSel.size > 1) {
       const ss = selectedOuts();
-      return [`${ss.length} sorties`, [
+      return [`${ss.length} sorties sélectionnées`, [
         { t: "Patcher dans l'ordre…", fn: openOutRange },
-        { t: "Insérer une sortie après", fn: () => addOuts(false) },
+        { t: "Remplir une colonne…", fn: () => { const f = $("#outSelVal"); f.scrollIntoView({ block: "nearest" }); f.focus(); } },
+        view === "sorties" && { t: "Insérer une sortie après", fn: () => addOuts(false) },
         { t: "Dépatcher", fn: outSelUnpatch },
         { t: "Désélectionner", fn: () => { outSel.clear(); paintOutSel(); } },
         "-", { t: `Supprimer les ${ss.length} sorties…`, danger: true, fn: () => { outSel.clear(); delOuts(ss); } }]];
@@ -16754,6 +16765,7 @@ tr.flash > td { animation: flash 1.6s ease-out; }
       o.box && { t: `Dépatcher de ${boxAddr(o.box)}`, fn: () => { unboxItems([o]); commit(true); } },
       o.to && { t: "Retirer l'arrivée directe", fn: () => { o.to = null; commit(true); } },
       "-",
+      { t: outSel.has(o.id) ? "Retirer de la sélection" : "Ajouter à la sélection", fn: () => { if (outSel.has(o.id)) outSel.delete(o.id); else { if (selection.size) { selection.clear(); paintSelection(); $("#rangeForm").hidden = true; } outSel.add(o.id); } outAnchor = o.id; paintOutSel(); } },
       view !== "sorties" && { t: "Voir dans Sorties", fn: () => gotoRow("sorties", o.id) },
       view !== "racks" && o.out && { t: "Voir dans Racks et I/O", fn: () => gotoRow("racks", o.id) },
       o.box && { t: "Voir dans Boîtiers", fn: () => showInGrid(o) },
