@@ -2497,6 +2497,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     <button id="planAddBtn" class="btn small primary" type="button">+ Placer</button>
     <label class="inl" title="Afficher le nom de chaque praticable sur le plan (et à l'export)"><input id="planRiserNames" type="checkbox"> Noms des praticables</label>
     <label class="inl" title="Écrire aussi sur le plan le nom des musiciens qui ont une couleur (sinon la légende des couleurs, sous le plan, suffit)"><input id="planMusNames" type="checkbox"> Noms des musiciens</label>
+    <label class="inl" title="Écrire le nom de chaque boîtier de patch dessus : le boîtier est dessiné en plus grand (mêmes proportions) avec son nom sur un bout de gaffer"><input id="planBoxNames" type="checkbox"> Noms dans les boîtiers</label>
     <span class="zoom"><button id="planZoomOut" class="btn small" type="button" aria-label="Dézoomer">−</button><span id="planZoomVal" class="mono">100 %</span><button id="planZoomIn" class="btn small" type="button" aria-label="Zoomer">+</button></span>
   </div>
   <div class="plan-wrap">
@@ -8226,7 +8227,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const size = it.kind === "riser" ? tf * 0.9 : isMus ? tf : tf * 0.84; // hiérarchie : musiciens en avant, matériel plus petit et gris
       const weight = isMus ? 700 : it.kind === "riser" || it.kind === "texte" ? 500 : 600;
       const lh = size * 1.15, pad = size * 0.15, gap = size * 0.2, b = planBox(it), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-      const sp = planSplit(lab), variants = it.kind === "boite" && sp ? [sp, [lab]] : [[lab]]; if (sp && it.kind !== "texte" && it.kind !== "riser" && it.kind !== "boite") variants.push(sp);
+      const sp = planSplit(lab), variants = it.kind === "boite" && planState().boxNames ? (sp && planBoxAspect(boxById(it.ref)) > 0.3 ? [sp] : [[lab]]) : [[lab]]; if (sp && it.kind !== "texte" && it.kind !== "riser" && !(it.kind === "boite" && planState().boxNames)) variants.push(sp);
       let best = null;
       variants.forEach((ls, vi) => {
         const w = Math.max(...ls.map((t) => planTextW(t, size, weight))) + 2 * pad, h = ls.length * lh, c = [];
@@ -8234,8 +8235,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         if (it.kind === "texte") add(cx - w / 2, cy - h / 2, 0);
         else if (it.kind === "riser") { add(b.x + gap, b.y + gap, 0); add(b.x + b.w - w - gap, b.y + gap, 0.5); add(b.x + gap, b.y + b.h - h - gap, 1); add(b.x + b.w - w - gap, b.y + b.h - h - gap, 1.5); add(b.x, b.y - h - gap, 6); add(b.x, b.y + b.h + gap, 7); }
         else {
-          if (it.kind === "musicien") add(cx - w / 2, cy - h / 2, w <= b.w * 1.4 && h <= b.h * 1.2 ? 0 : 1.1);
-          if (it.kind === "boite") add(cx - w / 2, cy - h / 2, 0); // nom du boîtier écrit dessus, sur un bout de gaffer blanc // sur le rond s'il tient dedans, sinon à côté pour qu'on voie le rond
+          if (it.kind === "musicien") add(cx - w / 2, cy - h / 2, w <= b.w * 1.4 && h <= b.h * 1.2 ? 0 : 1.1); // sur le rond s'il tient dedans, sinon à côté pour qu'on voie le rond
+          // Boîtier : son vrai dessin agrandi (mêmes proportions, on le reconnaît), le nom sur un bout de gaffer blanc collé au milieu
+          if (it.kind === "boite" && planState().boxNames) { const A = planBoxAspect(boxById(it.ref)), k = Math.max((w + pad) / 0.82, h / (A < 0.3 ? 0.4 * A : 0.36 * A)); c.push({ x: cx - k / 2, y: cy - (k * A) / 2, k: 0, w: k, h: k * A, art: true }); }
           for (let ring = 0; ring < 5; ring++) {
             const d = gap + ring * size * 1.1, k = 1 + ring * 3;
             add(cx - w / 2, b.y + b.h + d, k); add(cx - w / 2, b.y - h - d, k + 0.3); add(b.x + b.w + d, cy - h / 2, k + 0.6); add(b.x - w - d, cy - h / 2, k + 0.6);
@@ -8243,32 +8245,33 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
           }
         }
         c.forEach((q) => {
-          const r = { x: q.x, y: q.y, w, h }, s2 = size * size; let cost = q.k + vi * 0.8;
+          const r = { x: q.x, y: q.y, w: q.w || w, h: q.h || h }, s2 = size * size; let cost = q.k + vi * 0.8;
           const ri = { x: r.x - pad, y: r.y - pad * 0.6, w: r.w + 2 * pad, h: r.h + 1.2 * pad }; placed.forEach((o) => { cost += (80 * ov(ri, o)) / s2; });
           shapes.forEach((o) => { if (o.id !== it.id) cost += ((it.kind === "riser" ? 4 : 20) * ov(r, o.r)) / s2; }); // le nom d'un praticable peut passer sur un boîtier posé dessus plutôt que de quitter son praticable
           cost += (12 * (Math.max(0, stage.x - r.x) + Math.max(0, r.x + r.w - stage.x - stage.w) + Math.max(0, stage.y - r.y) + Math.max(0, r.y + r.h - stage.y - stage.h))) / size;
-          if (!best || cost < best.cost) best = { cost, r, ls, size, weight, lh };
+          if (q.art) cost = -1e9; // le boîtier porte toujours son nom (quitte à chevaucher un voisin)
+          if (!best || cost < best.cost) best = { cost, r, ls, size, weight, lh, art: !!q.art, tw: w };
         });
       });
       // Trait de rappel quand l'étiquette ne touche plus son objet
       const r = best.r, px = Math.max(r.x, Math.min(cx, r.x + r.w)), py = Math.max(r.y, Math.min(cy, r.y + r.h));
       const qx = Math.max(b.x, Math.min(px, b.x + b.w)), qy = Math.max(b.y, Math.min(py, b.y + b.h));
       best.leader = it.kind !== "riser" && Math.hypot(px - qx, py - qy) > gap * 2.5 ? [px, py, qx, qy] : null;
-      const tape = it.kind === "boite" && Math.abs(r.x + r.w / 2 - cx) < 1e-6 && Math.abs(r.y + r.h / 2 - cy) < 1e-6; if (tape) best.leader = null;
+      const tape = best.art; if (tape) best.leader = null;
       placed.push(r); out.push({ it, ...best, tape, minor: !isMus && it.kind !== "texte" && !tape });
     });
     return out;
   }
   function planLabelMarkup(L, forExport) {
     const it = L.it, r = L.r, ox = it.x, oy = it.y, riser = it.kind === "riser";
-    const fill = L.tape ? "#f9fafb" : riser || L.minor ? "#4b5563" : "#1f2937", tx = riser ? r.x + L.size * 0.15 : r.x + r.w / 2;
+    const fill = L.tape ? "#111827" : riser || L.minor ? "#4b5563" : "#1f2937", tx = riser ? r.x + L.size * 0.15 : r.x + r.w / 2;
     const halo = L.tape ? "" : `stroke="#fafaf9" stroke-width="${L.size * 0.32}" stroke-linejoin="round" paint-order="stroke"`;
-    // Boîtier : son nom écrit dans le boîtier (façade noire, une rangée de prises au-dessus et en dessous du nom), il remplace le petit dessin à l'échelle
-    const tape = L.tape ? (() => { const z = L.size, x = r.x - ox - z * 0.25, y = r.y - oy - z * 0.42, w = r.w + z * 0.5, h = r.h + z * 0.84, n = Math.max(4, Math.min(20, Math.round(w / (z * 0.42)))), dx = (w - z * 0.4) / n;
-      const row = (cy) => Array.from({ length: n }, (_, k) => `<circle cx="${x + z * 0.2 + dx * (k + 0.5)}" cy="${cy}" r="${Math.min(dx * 0.32, z * 0.11)}" fill="#111827" stroke="#9ca3af" stroke-width="${z * 0.03}"/>`).join("");
-      return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${z * 0.12}" fill="#2b2d31" stroke="${planLinkN(it) ? "#92400e" : "#111827"}" stroke-width="${z * (planLinkN(it) ? 0.12 : 0.06)}"${planLinkN(it) ? ` stroke-dasharray="${z * 0.3} ${z * 0.2}"` : ""}/>${row(y + z * 0.2)}${row(y + h - z * 0.2)}`; })() : "";
+    // Boîtier : son vrai dessin agrandi, le nom sur un bout de gaffer blanc au milieu ; recopie en pointillé
+    const tape = L.tape ? (() => { const z = L.size, x = r.x - ox, y = r.y - oy, lk = planLinkN(it), tw = L.tw + z * 0.2, th = L.ls.length * L.lh + z * 0.1;
+      return `<g transform="translate(${x} ${y}) scale(${r.w})">${planBoxArt(boxById(it.ref))}</g>${lk ? `<rect x="${x - z * 0.15}" y="${y - z * 0.15}" width="${r.w + z * 0.3}" height="${r.h + z * 0.3}" rx="${z * 0.15}" fill="none" stroke="#92400e" stroke-width="${z * 0.1}" stroke-dasharray="${z * 0.3} ${z * 0.2}"/>` : ""}`
+        + `<rect x="${x + r.w / 2 - tw / 2}" y="${y + r.h / 2 - th / 2}" width="${tw}" height="${th}" rx="${z * 0.06}" fill="#fbfaf5" stroke="#9ca3af" stroke-width="${z * 0.04}"/>`; })() : "";
     const lead = L.leader ? `<line x1="${L.leader[0] - ox}" y1="${L.leader[1] - oy}" x2="${L.leader[2] - ox}" y2="${L.leader[3] - oy}" stroke="#6b7280" stroke-width="${L.size * 0.08}" stroke-linecap="round"/><circle cx="${L.leader[2] - ox}" cy="${L.leader[3] - oy}" r="${L.size * 0.12}" fill="#6b7280"/>` : "";
-    const txt = `<text text-anchor="${riser ? "start" : "middle"}" dominant-baseline="central" font-size="${L.size}" font-weight="${L.weight}" font-family='${PLAN_FONT}' fill="${fill}" ${halo}>${L.ls.map((t, k) => `<tspan x="${tx - ox}" y="${r.y - oy + L.lh * (k + 0.5)}">${esc(t)}</tspan>`).join("")}</text>`;
+    const txt = `<text text-anchor="${riser ? "start" : "middle"}" dominant-baseline="central" font-size="${L.size}" font-weight="${L.weight}" font-family='${PLAN_FONT}' fill="${fill}" ${halo}>${L.ls.map((t, k) => `<tspan x="${tx - ox}" y="${(L.tape ? r.y + r.h / 2 - (L.ls.length * L.lh) / 2 : r.y) - oy + L.lh * (k + 0.5)}">${esc(t)}</tspan>`).join("")}</text>`;
     return `<g class="lab${(planSel === it.id || planMulti.has(it.id)) && !forExport ? " on" : ""}" data-lid="${it.id}" transform="translate(${ox} ${oy})">${lead}${tape}${txt}</g>`;
   }
   function planSvgMarkup(forExport, pxW) {
@@ -8316,7 +8319,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function renderPlan() {
     const P = planState();
     if (planMulti.size) { [...planMulti].forEach((id) => { if (!P.items.some((i) => i.id === id)) planMulti.delete(id); }); if (planMulti.size < 2) planSetSel([...planMulti]); }
-    $("#planW").value = P.w; $("#planD").value = P.d; $("#planRiserNames").checked = !!P.riserNames; $("#planMusNames").checked = !!P.musNames;
+    $("#planW").value = P.w; $("#planD").value = P.d; $("#planRiserNames").checked = !!P.riserNames; $("#planMusNames").checked = !!P.musNames; $("#planBoxNames").checked = !!P.boxNames;
     $("#planAdd").innerHTML = planAddOptions();
     const wrap = $("#planSvg").parentNode, pxW = Math.max(200, (wrap.clientWidth - 12) * planZoom);
     wrap.innerHTML = planSvgMarkup(false, pxW).replace("<svg ", `<svg id="planSvg" role="img" aria-label="Plan de scène" style="width:${planZoom * 100}%" `);
@@ -8459,6 +8462,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     $("#planW").addEventListener("change", (e) => { planState().w = Math.max(2, Math.min(60, Number(e.target.value) || 12)); commit(true); });
     $("#planRiserNames").addEventListener("change", (e) => { planState().riserNames = e.target.checked; commit(true); });
     $("#planMusNames").addEventListener("change", (e) => { planState().musNames = e.target.checked; commit(true); });
+    $("#planBoxNames").addEventListener("change", (e) => { planState().boxNames = e.target.checked; commit(true); });
     $("#planD").addEventListener("change", (e) => { planState().d = Math.max(2, Math.min(40, Number(e.target.value) || 8)); commit(true); });
     $("#planSide").addEventListener("change", (e) => {
       const it = planState().items.find((i) => i.id === planSel), f = e.target.dataset.pp; if (!it || !f) return;
