@@ -4394,7 +4394,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const hf = []; (state.hf || []).forEach((g) => { const f = hfPersF(g); g.rows.forEach((r) => { if (musKey(r[f]) === k) hf.push({ g, r, f }); }); });
     const plan = ((state.plan && state.plan.items) || []).filter((i) => i.kind === "musicien" && musKey(i.label) === k);
     const inst = ((state.plan && state.plan.items) || []).filter((i) => i.mus && musKey(i.mus) === k);
-    return { src, outs, hf, plan, inst, n: src.length + outs.length + hf.length };
+    return { src, outs, hf, plan, inst, n: src.length + outs.length + hf.length + inst.length };
   }
   // Renommer une personne partout (master, sorties, HF, plan de scène, couleur). Un nom déjà pris fusionne les deux.
   function renamePerson(oldName, newName) {
@@ -8014,6 +8014,15 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     pupitre: { lab: "", t: "Pupitre", w: 0.5, h: 0.3, draw: () => piR(0, 0.04, 0.5, 0.14, "#4b5563", 0.01) + `<line x1="0.25" y1="0.18" x2="0.25" y2="0.26" stroke="#6b7280" stroke-width="0.015"/>` + piC(0.25, 0.26, 0.03, "#6b7280", 0.005) },
     dj: { lab: "DJ", t: "Table DJ", w: 1.4, h: 0.7, draw: () => piR(0, 0.05, 1.4, 0.6, PI_.wood, 0.02) + piR(0.06, 0.12, 0.44, 0.44, PI_.dark, 0.02) + piC(0.28, 0.34, 0.16, "#111827", 0.006, "#6b7280") + piR(0.9, 0.12, 0.44, 0.44, PI_.dark, 0.02) + piC(1.12, 0.34, 0.16, "#111827", 0.006, "#6b7280") + piR(0.56, 0.14, 0.28, 0.4, "#1f2937", 0.01) + Array.from({ length: 4 }, (_, i) => `<line x1="${0.6 + i * 0.065}" y1="0.4" x2="${0.6 + i * 0.065}" y2="0.5" stroke="#e5e7eb" stroke-width="0.01"/>`).join("") }
   };
+  // Poste du porteur donné par l'instrument quand il n'en a pas encore (onglet Porteurs › Instrument / poste)
+  const PLAN_INST_POSTE = { batterie: "Batterie", combo: "Guitare", stack: "Guitare", standgtr: "Guitare", basse: "Basse", clavier: "Claviers", clavier61: "Claviers", orgue: "Claviers", leslie: "Claviers", queue: "Piano", droit: "Piano", percus: "Percussions", dj: "DJ" };
+  // Attribue un instrument du plan à un porteur (même liste que l'onglet Porteurs) ; vide = aucun
+  function planSetMus(it, v) {
+    const K = PLAN_KINDS[it.kind] || {};
+    if (!v) { delete it.mus; return; }
+    it.mus = addMusician(v); if (it.label === K.lab || it.label === K.t) it.label = ""; // le nom de l'instrument par défaut s'efface : le nom du musicien suffit
+    const k = musKey(it.mus), mp = musPostes(); if (!mp[k] && PLAN_INST_POSTE[it.kind]) mp[k] = PLAN_INST_POSTE[it.kind];
+  }
   Object.entries(PLAN_INST).forEach(([k, v]) => { PLAN_KINDS[k] = { ...v, inst: true, fill: "none", stroke: "none" }; });
   // Sélection au lasso (plan de scène, synoptique) : glisser sur le fond à la souris ; Maj ou Cmd (Ctrl sur PC) + clic ajoute ou retire un élément
   const isMod = (e) => e.shiftKey || e.metaKey || (e.ctrlKey && !/Mac/i.test(navigator.platform || ""));
@@ -8203,7 +8212,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       extra = (ls.length ? `<p class="hint" style="margin:0">Sources (${ls.length}) :</p><ul>${ls.map((l) => `<li>${canal(l)} · ${esc(l.source)}${l.micro ? ` <span class="hint">${esc(l.micro)}</span>` : ""}</li>`).join("")}</ul>` : "");
     }
     const linked = it.kind === "boite" || it.kind === "rack";
-    const musField = K.inst ? `<label>Musicien<input type="text" data-pp="mus" value="${esc(it.mus || "")}" data-suggest="dlMus" autocomplete="off" placeholder="Son nom remplace le rond"></label>` : "";
+    const musField = K.inst ? `<label>Musicien<input type="text" data-pp="mus" value="${esc(it.mus || "")}" data-suggest="dlMus" autocomplete="off" placeholder="Un porteur (son nom remplace le rond)"></label>${it.mus ? `<p class="hint" style="margin:-4px 0 8px"><a href="#" data-pport>Voir ${esc(it.mus)} dans Porteurs</a></p>` : ""}` : "";
     side.innerHTML = `<h3>${esc(K.t)}</h3>
       ${linked ? `<p style="margin:0 0 8px;font-weight:600">${esc(planItemLabel(it))}</p>` : `<label>Nom<input type="text" data-pp="label" value="${esc(it.label || "")}"${it.kind === "musicien" ? ' data-suggest="dlMus" autocomplete="off"' : ""}${K.inst && it.mus ? ' placeholder="Nom de l\'instrument (facultatif)"' : ""}></label>`}${musField}
       <div class="row2"><label>Largeur (m)<input type="number" min="0.1" step="0.1" data-pp="w" value="${it.w}"></label><label>Profondeur (m)<input type="number" min="0.1" step="0.1" data-pp="h" value="${it.h}"></label></div>
@@ -8308,7 +8317,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     $("#planSide").addEventListener("change", (e) => {
       const it = planState().items.find((i) => i.id === planSel), f = e.target.dataset.pp; if (!it || !f) return;
       if (f === "label") it.label = e.target.value.trim();
-      else if (f === "mus") { const v = e.target.value.trim(), K = PLAN_KINDS[it.kind] || {}; if (v) { it.mus = addMusician(v); if (it.label === K.lab || it.label === K.t) it.label = ""; } else delete it.mus; } // le nom de l'instrument par défaut s'efface : le nom du musicien suffit
+      else if (f === "mus") planSetMus(it, e.target.value.trim());
       else if (f === "rot") it.rot = Number(e.target.value) || 0;
       else it[f] = Math.max(0.1, Math.min(20, Number(String(e.target.value).replace(",", ".")) || it[f]));
       commit(true);
@@ -8324,6 +8333,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const P = planState(), it = P.items.find((i) => i.id === planSel); if (!it) return;
       if (e.target.closest("[data-pdel]")) { P.items = P.items.filter((i) => i !== it); planSel = null; commit(true); }
       if (e.target.closest("[data-pdup]")) { const c = planDupItem(it, 0.5, 0.5); planSel = c.id; commit(true); }
+      if (e.target.closest("[data-pport]")) { e.preventDefault(); setView("porteurs"); showSetupRow(`#portOut tr[data-pk="${CSS.escape(musKey(it.mus))}"] input`); }
       if (e.target.closest("[data-porig]")) { const o = planOrig(it.ref); if (o) { planSel = o.id; renderPlan(); } }
       if (e.target.closest("[data-pmkorig]")) { planBoxPoses(it.ref).forEach((i) => { if (i === it) delete i.link; else i.link = true; }); commit(true); }
     });
@@ -13650,9 +13660,10 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         <td data-l="Sources">${u.src.map((l) => chip(`data-pgo="${l.id}"`, `${canal(l)} ${l.source}`, `Voir ${l.source} dans le master`)).join("") || '<span class="hint">—</span>'}</td>
         <td data-l="Mix (sorties)">${u.outs.map((o) => chip(`data-pgo="${o.id}"`, o.mix || "sans nom", `Voir ${o.mix} dans Sorties`)).join("") || '<span class="hint">—</span>'}</td>
         <td data-l="HF">${[...u.hf.map(({ g, r, f }) => chip(`data-phf="${g.id}:${r.id}"`, `${g.model || HF_KINDS[g.kind].t}${r.mix ? " · " + r.mix : f === "por" && r.nom ? " · " + r.nom : ""}`, "Voir dans Distribution HF")), ...hfMic.map(({ g, r }) => chip(`data-phf="${g.id}:${r.id}"`, `${g.model || HF_KINDS[g.kind].t} · ${r.nom}`, "Voir dans Distribution HF"))].join("") || '<span class="hint">—</span>'}</td>
+        <td data-l="Plan de scène">${[...u.inst, ...u.plan].map((i) => chip(`data-pplan="${i.id}"`, i.kind === "musicien" ? "Rond" : (PLAN_KINDS[i.kind] || {}).t || "Instrument", "Voir sur le plan de scène")).join("") || '<span class="hint">—</span>'}</td>
         <td class="x" data-l=""><button class="btn small danger xdel${portArmed === k ? " armed" : ""}" type="button" data-pdel title="${u.n ? `Retirer ${n} : le nom est effacé de ${u.n} case${u.n > 1 ? "s" : ""}` : `Retirer ${n} de la liste`}" aria-label="Retirer ${esc(n)}">${portArmed === k ? "Confirmer" : "×"}</button></td></tr>`;
     }).join("");
-    host.innerHTML = bar + `<div class="table-wrap"><table class="master portt"><thead><tr><th aria-label="Ordre"></th><th>Couleur</th><th class="col-src"><span>Nom</span></th><th>Instrument / poste</th><th>Sources</th><th>Mix (sorties)</th><th>HF</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    host.innerHTML = bar + `<div class="table-wrap"><table class="master portt"><thead><tr><th aria-label="Ordre"></th><th>Couleur</th><th class="col-src"><span>Nom</span></th><th>Instrument / poste</th><th>Sources</th><th>Mix (sorties)</th><th>HF</th><th>Plan de scène</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   // Ordre des porteurs : il est gardé dans la liste des musiciens du dossier
   function portSetOrder(names) { state.musiciens = names; commit(true); }
@@ -13697,6 +13708,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (t.closest("#portClean")) { const del = personNames().filter((n) => !personUses(n).n); del.forEach(removePerson); commit(true); notice(`${del.length} nom${del.length > 1 ? "s" : ""} retiré${del.length > 1 ? "s" : ""} : ${esc(del.join(", "))}.`); return; }
       const go = t.closest("[data-pgo]");
       if (go) { const x = findAny(go.dataset.pgo); if (!x) return; setView(isOut(x) ? "sorties" : homeView()); focusRow(x.id); return; }
+      const pp = t.closest("[data-pplan]");
+      if (pp) { planMulti.clear(); planSel = pp.dataset.pplan; setView("plan"); return; }
       const hf = t.closest("[data-phf]");
       if (hf) { const [gid, rid] = hf.dataset.phf.split(":"); setView("hf"); if (closedHf.has(gid)) hfFold([gid], true); const tr = document.querySelector(`[data-hg="${gid}"] tr[data-hr="${rid}"]`); if (tr) { tr.scrollIntoView({ block: "center" }); flash(tr); } return; }
       const d = t.closest("[data-pdel]");
@@ -15283,18 +15296,18 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (pNames.length) {
       const ps = wb.addWorksheet("Porteurs", { views: [{ state: "frozen", ySplit: 2 }] });
       ps.addRow([`Porteurs · ${titre}`]).font = { bold: true, size: 14 };
-      styleHead(ps.addRow(["Couleur", "Nom", "Instrument / poste", "Sources", "Mix (sorties)", "HF"]));
+      styleHead(ps.addRow(["Couleur", "Nom", "Instrument / poste", "Sources", "Mix (sorties)", "HF", "Plan de scène"]));
       const mc = state.musCol || {}, mp = state.musPoste || {};
       pNames.forEach((n) => {
         const u = personUses(n), k = musKey(n), col = RES_BY.get(mc[k]);
         const hfMic = hfMicOf(u);
         const hfTxt = [...u.hf, ...hfMic].map(({ g, r }) => `${g.model || (HF_KINDS[g.kind] || {}).t || "HF"}${r.mix ? " · " + r.mix : r.nom ? " · " + r.nom : ""}`).join(", ");
-        const row = ps.addRow([col ? col[1] : "", n, mp[k] || "", u.src.map((l) => `${canal(l)} ${l.source}`).join(", "), u.outs.map((o) => o.mix || "sans nom").join(", "), hfTxt]);
+        const row = ps.addRow([col ? col[1] : "", n, mp[k] || "", u.src.map((l) => `${canal(l)} ${l.source}`).join(", "), u.outs.map((o) => o.mix || "sans nom").join(", "), hfTxt, u.inst.map((i) => (PLAN_KINDS[i.kind] || {}).t || "Instrument").join(", ")]);
         row.eachCell({ includeEmpty: true }, (c) => { c.border = BORDER; c.alignment = { vertical: "top", wrapText: true }; });
         row.getCell(2).font = { bold: true };
         if (col) xlMusColor(row.getCell(1), n);
       });
-      [14, 22, 20, 46, 30, 34].forEach((w, j) => { ps.getColumn(j + 1).width = w; });
+      [14, 22, 20, 46, 30, 34, 26].forEach((w, j) => { ps.getColumn(j + 1).width = w; });
       page(ps, true);
     }
     const png = await planPng();
@@ -17133,7 +17146,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         it.kind === "boite" && planLinkN(it) && { t: "Voir l'original", fn: () => { const o = planOrig(it.ref); if (o) { planSel = o.id; renderPlan(); } } },
         it.kind === "boite" && planLinkN(it) && { t: "En faire l'original", fn: () => { planBoxPoses(it.ref).forEach((i) => { if (i === it) delete i.link; else i.link = true; }); commit(true); } },
         PLAN_KINDS[it.kind] && PLAN_KINDS[it.kind].inst && { t: "Attribuer à un musicien", sub: () => optItems(personNames().sort((a, b) => a.localeCompare(b, "fr")).map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("") + (it.mus ? `<option value="\u0000">Aucun musicien</option>` : ""), (v) => {
-          const K = PLAN_KINDS[it.kind]; if (v !== "\u0000") { it.mus = v; if (it.label === K.lab || it.label === K.t) it.label = ""; } else delete it.mus; commit(true); }) },
+          planSetMus(it, v === "\u0000" ? "" : v); commit(true); }) },
         { t: "Passer au premier plan", fn: () => { P.items = P.items.filter((i) => i !== it).concat(it); commit(true); } },
         { t: "Passer à l'arrière-plan", fn: () => { P.items = [it, ...P.items.filter((i) => i !== it)]; commit(true); } },
         it.kind === "rack" && rpPutItem("rack", it.ref),
