@@ -4382,6 +4382,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     state.lignes.forEach((l) => add(l.musicien));
     (state.sorties || []).forEach((o) => add(o.dest));
     (state.hf || []).forEach((g) => { const f = hfPersF(g); g.rows.forEach((r) => add(r[f])); });
+    ((state.plan && state.plan.items) || []).forEach((i) => { if (i.mus) add(i.mus); }); // musicien attribué à un instrument du plan
     return [...seen.values()];
   }
   function addMusician(v) { const c = canonMus(v); if (!c) return ""; state.musiciens = state.musiciens || []; if (!state.musiciens.some((m) => musKey(m) === musKey(c))) state.musiciens.push(c); return c; }
@@ -4392,13 +4393,14 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const outs = (state.sorties || []).filter((o) => musKey(o.dest) === k);
     const hf = []; (state.hf || []).forEach((g) => { const f = hfPersF(g); g.rows.forEach((r) => { if (musKey(r[f]) === k) hf.push({ g, r, f }); }); });
     const plan = ((state.plan && state.plan.items) || []).filter((i) => i.kind === "musicien" && musKey(i.label) === k);
-    return { src, outs, hf, plan, n: src.length + outs.length + hf.length };
+    const inst = ((state.plan && state.plan.items) || []).filter((i) => i.mus && musKey(i.mus) === k);
+    return { src, outs, hf, plan, inst, n: src.length + outs.length + hf.length };
   }
   // Renommer une personne partout (master, sorties, HF, plan de scène, couleur). Un nom déjà pris fusionne les deux.
   function renamePerson(oldName, newName) {
     const ok = musKey(oldName), nv = musClean(newName); if (!ok || !nv) return 0;
     const u = personUses(oldName);
-    u.src.forEach((l) => { l.musicien = nv; }); u.outs.forEach((o) => { o.dest = nv; }); u.hf.forEach(({ r, f }) => { r[f] = nv; }); u.plan.forEach((i) => { i.label = nv; });
+    u.src.forEach((l) => { l.musicien = nv; }); u.outs.forEach((o) => { o.dest = nv; }); u.hf.forEach(({ r, f }) => { r[f] = nv; }); u.plan.forEach((i) => { i.label = nv; }); u.inst.forEach((i) => { i.mus = nv; });
     // Le nom garde sa place dans la liste des porteurs
     const order = personNames(), nk = musKey(nv), at = order.findIndex((m) => musKey(m) === ok);
     state.musiciens = order.filter((m) => musKey(m) !== nk || nk === ok).map((m) => (musKey(m) === ok ? nv : m)); if (at < 0) state.musiciens.push(nv);
@@ -4409,7 +4411,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // Retirer une personne : son nom est effacé partout où il est écrit
   function removePerson(name) {
     const k = musKey(name), u = personUses(name);
-    u.src.forEach((l) => { l.musicien = ""; }); u.outs.forEach((o) => { o.dest = ""; }); u.hf.forEach(({ r, f }) => { r[f] = ""; });
+    u.src.forEach((l) => { l.musicien = ""; }); u.outs.forEach((o) => { o.dest = ""; }); u.hf.forEach(({ r, f }) => { r[f] = ""; }); u.inst.forEach((i) => { delete i.mus; });
     state.musiciens = (state.musiciens || []).filter((m) => musKey(m) !== k); delete musColors()[k]; delete musPostes()[k];
     return u.n;
   }
@@ -4423,6 +4425,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       (s.lignes || []).forEach((l) => { if (l.musicien) l.musicien = pick(l.musicien); });
       (s.sorties || []).forEach((o) => { if (o.dest) o.dest = pick(o.dest); });
       (s.hf || []).forEach((g) => { const f = hfPersF(g); (g.rows || []).forEach((r) => { if (r[f]) r[f] = pick(r[f]); }); });
+      ((s.plan && s.plan.items) || []).forEach((i) => { if (i.mus) i.mus = pick(i.mus); });
       if (Array.isArray(s.musiciens)) s.musiciens = uniqCi(s.musiciens.map(pick));
       hfMixFix();
       // Renvois plateau faits avant la règle « rien au master » : la voie quitte le master (noté au journal)
@@ -8046,7 +8049,10 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function planItemLabel(it) {
     if (it.kind === "boite") { const b = boxById(it.ref), t = b ? boxTitle(b) : it.label || "Boîtier", n = planLinkN(it); if (!n) return t; return `${t} (link${planBoxPoses(it.ref).length > 2 ? " " + n : ""})`; }
     if (it.kind === "rack") { const r = rackById(it.ref); return r ? rackTitle(r) : it.label || "I/O"; }
-    if ((PLAN_KINDS[it.kind] || {}).inst) return it.label == null ? PLAN_KINDS[it.kind].t : it.label; // un instrument peut rester sans nom
+    if ((PLAN_KINDS[it.kind] || {}).inst) { // un instrument peut rester sans nom ; attribué à un musicien, il porte son nom (plus besoin du rond)
+      const t = it.label == null ? PLAN_KINDS[it.kind].t : it.label;
+      return it.mus ? (t ? `${it.mus} · ${t}` : it.mus) : t;
+    }
     return it.label || (PLAN_KINDS[it.kind] || PLAN_KINDS.texte).t;
   }
   function planAddOptions() {
@@ -8061,7 +8067,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   function planShape(it) {
     const K = PLAN_KINDS[it.kind], w = it.w, h = it.h;
-    if (K.inst) return `<rect class="shape" width="${w}" height="${h}" fill="transparent" stroke="none" stroke-width="0.03" stroke-dasharray="0.08 0.05"/><g transform="scale(${w / K.w} ${h / K.h})" pointer-events="none">${K.draw()}</g>`;
+    if (K.inst) { const c = it.mus ? musColorOf(it.mus) : ""; return `<rect class="shape" x="-0.04" y="-0.04" width="${w + 0.08}" height="${h + 0.08}" rx="0.06" fill="transparent" stroke="${c || "none"}" stroke-width="0.05"/><g transform="scale(${w / K.w} ${h / K.h})" pointer-events="none">${K.draw()}</g>`; }
     if (it.kind === "secteur") { const r = Math.min(w, h); return `<rect class="shape" width="${w}" height="${h}" rx="${r * 0.18}" fill="${K.fill}" stroke="${K.stroke}" stroke-width="0.03"/><g transform="translate(${w / 2} ${h / 2}) scale(${r})" pointer-events="none"><circle r="0.32" fill="#fff" stroke="${K.stroke}" stroke-width="0.05"/><circle cx="-0.12" r="0.055" fill="${K.stroke}"/><circle cx="0.12" r="0.055" fill="${K.stroke}"/><path d="M0 -0.32V-0.2" stroke="${K.stroke}" stroke-width="0.06"/></g>`; }
     const mc = it.kind === "musicien" && musColorOf(it.label);
     if (K.round) return `<ellipse class="shape" cx="${w / 2}" cy="${h / 2}" rx="${w / 2 - (mc ? 0.04 : 0)}" ry="${h / 2 - (mc ? 0.04 : 0)}" fill="${K.fill}" stroke="${mc || K.stroke}" stroke-width="${mc ? 0.08 : 0.03}"/>`;
@@ -8085,11 +8091,13 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const shapes = items.filter((i) => i.kind !== "riser" && i.kind !== "texte").map((i) => ({ id: i.id, r: planBox(i) }));
     const prio = { texte: 0, musicien: 1, riser: 1.5, boite: 2, rack: 2, secteur: 2.5, wedge: 3, side: 3, sub: 3, pied: 3 }; // le nom du praticable passe avant les boîtiers posés dessus
     const placed = [], out = [];
-    [...items].sort((a, b) => (prio[a.kind] ?? 3) - (prio[b.kind] ?? 3)).forEach((it) => {
+    const pr = (i) => (i.mus ? 1 : prio[i.kind] ?? 3);
+    [...items].sort((a, b) => pr(a) - pr(b)).forEach((it) => {
       const lab = String(planItemLabel(it) || "").trim(); if (!lab) return;
       if (it.kind === "riser" && !planState().riserNames) return; // noms des praticables masqués (case dans la barre du plan)
-      const size = it.kind === "riser" ? tf * 0.9 : it.kind === "musicien" ? tf : tf * 0.92;
-      const weight = it.kind === "musicien" ? 700 : it.kind === "riser" || it.kind === "texte" ? 500 : 600;
+      const isMus = it.kind === "musicien" || !!it.mus;
+      const size = it.kind === "riser" ? tf * 0.9 : isMus ? tf : tf * 0.92;
+      const weight = isMus ? 700 : it.kind === "riser" || it.kind === "texte" ? 500 : 600;
       const lh = size * 1.15, pad = size * 0.15, gap = size * 0.2, b = planBox(it), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
       const variants = [[lab]], sp = planSplit(lab); if (sp && it.kind !== "texte" && it.kind !== "riser") variants.push(sp);
       let best = null;
@@ -8190,10 +8198,14 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         : nb > 1 ? `<p class="hint plink">${nb - 1} recopie${nb > 2 ? "s" : ""} (link) sur le plan, en pointillé.</p>` : "") + extra;
     } else if (it.kind === "rack") {
       const r = rackById(it.ref); if (r) extra = `<p class="hint">${esc(r.console)} · ${rackInputs(r).length} in / ${rackOutputs(r).length} out</p>`;
+    } else if (K.inst) {
+      const ls = it.mus ? state.lignes.filter((l) => l.musicien && musKey(l.musicien) === musKey(it.mus)) : [];
+      extra = (ls.length ? `<p class="hint" style="margin:0">Sources (${ls.length}) :</p><ul>${ls.map((l) => `<li>${canal(l)} · ${esc(l.source)}${l.micro ? ` <span class="hint">${esc(l.micro)}</span>` : ""}</li>`).join("")}</ul>` : "");
     }
     const linked = it.kind === "boite" || it.kind === "rack";
+    const musField = K.inst ? `<label>Musicien<input type="text" data-pp="mus" value="${esc(it.mus || "")}" data-suggest="dlMus" autocomplete="off" placeholder="Son nom remplace le rond"></label>` : "";
     side.innerHTML = `<h3>${esc(K.t)}</h3>
-      ${linked ? `<p style="margin:0 0 8px;font-weight:600">${esc(planItemLabel(it))}</p>` : `<label>Nom<input type="text" data-pp="label" value="${esc(it.label || "")}"${it.kind === "musicien" ? ' data-suggest="dlMus" autocomplete="off"' : ""}></label>`}
+      ${linked ? `<p style="margin:0 0 8px;font-weight:600">${esc(planItemLabel(it))}</p>` : `<label>Nom<input type="text" data-pp="label" value="${esc(it.label || "")}"${it.kind === "musicien" ? ' data-suggest="dlMus" autocomplete="off"' : ""}${K.inst && it.mus ? ' placeholder="Nom de l\'instrument (facultatif)"' : ""}></label>`}${musField}
       <div class="row2"><label>Largeur (m)<input type="number" min="0.1" step="0.1" data-pp="w" value="${it.w}"></label><label>Profondeur (m)<input type="number" min="0.1" step="0.1" data-pp="h" value="${it.h}"></label></div>
       <label>Rotation<select data-pp="rot">${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<option value="${a}"${(it.rot || 0) === a ? " selected" : ""}>${a}°</option>`).join("")}</select></label>
       ${extra}
@@ -8296,6 +8308,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     $("#planSide").addEventListener("change", (e) => {
       const it = planState().items.find((i) => i.id === planSel), f = e.target.dataset.pp; if (!it || !f) return;
       if (f === "label") it.label = e.target.value.trim();
+      else if (f === "mus") { const v = e.target.value.trim(), K = PLAN_KINDS[it.kind] || {}; if (v) { it.mus = addMusician(v); if (it.label === K.lab || it.label === K.t) it.label = ""; } else delete it.mus; } // le nom de l'instrument par défaut s'efface : le nom du musicien suffit
       else if (f === "rot") it.rot = Number(e.target.value) || 0;
       else it[f] = Math.max(0.1, Math.min(20, Number(String(e.target.value).replace(",", ".")) || it[f]));
       commit(true);
@@ -17119,6 +17132,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         { t: it.kind === "boite" ? "Ajouter une recopie (link)" : "Dupliquer", fn: () => { const b = $("#planSide [data-pdup]"); if (b) b.click(); } },
         it.kind === "boite" && planLinkN(it) && { t: "Voir l'original", fn: () => { const o = planOrig(it.ref); if (o) { planSel = o.id; renderPlan(); } } },
         it.kind === "boite" && planLinkN(it) && { t: "En faire l'original", fn: () => { planBoxPoses(it.ref).forEach((i) => { if (i === it) delete i.link; else i.link = true; }); commit(true); } },
+        PLAN_KINDS[it.kind] && PLAN_KINDS[it.kind].inst && { t: "Attribuer à un musicien", sub: () => optItems(personNames().sort((a, b) => a.localeCompare(b, "fr")).map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("") + (it.mus ? `<option value="\u0000">Aucun musicien</option>` : ""), (v) => {
+          const K = PLAN_KINDS[it.kind]; if (v !== "\u0000") { it.mus = v; if (it.label === K.lab || it.label === K.t) it.label = ""; } else delete it.mus; commit(true); }) },
         { t: "Passer au premier plan", fn: () => { P.items = P.items.filter((i) => i !== it).concat(it); commit(true); } },
         { t: "Passer à l'arrière-plan", fn: () => { P.items = [it, ...P.items.filter((i) => i !== it)]; commit(true); } },
         it.kind === "rack" && rpPutItem("rack", it.ref),
