@@ -8226,7 +8226,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const size = it.kind === "riser" ? tf * 0.9 : isMus ? tf : tf * 0.84; // hiérarchie : musiciens en avant, matériel plus petit et gris
       const weight = isMus ? 700 : it.kind === "riser" || it.kind === "texte" ? 500 : 600;
       const lh = size * 1.15, pad = size * 0.15, gap = size * 0.2, b = planBox(it), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-      const variants = [[lab]], sp = planSplit(lab); if (sp && it.kind !== "texte" && it.kind !== "riser") variants.push(sp);
+      const sp = planSplit(lab), variants = it.kind === "boite" && sp ? [sp, [lab]] : [[lab]]; if (sp && it.kind !== "texte" && it.kind !== "riser" && it.kind !== "boite") variants.push(sp);
       let best = null;
       variants.forEach((ls, vi) => {
         const w = Math.max(...ls.map((t) => planTextW(t, size, weight))) + 2 * pad, h = ls.length * lh, c = [];
@@ -8234,7 +8234,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         if (it.kind === "texte") add(cx - w / 2, cy - h / 2, 0);
         else if (it.kind === "riser") { add(b.x + gap, b.y + gap, 0); add(b.x + b.w - w - gap, b.y + gap, 0.5); add(b.x + gap, b.y + b.h - h - gap, 1); add(b.x + b.w - w - gap, b.y + b.h - h - gap, 1.5); add(b.x, b.y - h - gap, 6); add(b.x, b.y + b.h + gap, 7); }
         else {
-          if (it.kind === "musicien") add(cx - w / 2, cy - h / 2, w <= b.w * 1.4 && h <= b.h * 1.2 ? 0 : 1.1); // sur le rond s'il tient dedans, sinon à côté pour qu'on voie le rond
+          if (it.kind === "musicien") add(cx - w / 2, cy - h / 2, w <= b.w * 1.4 && h <= b.h * 1.2 ? 0 : 1.1);
+          if (it.kind === "boite") add(cx - w / 2, cy - h / 2, 0); // nom du boîtier écrit dessus, sur un bout de gaffer blanc // sur le rond s'il tient dedans, sinon à côté pour qu'on voie le rond
           for (let ring = 0; ring < 5; ring++) {
             const d = gap + ring * size * 1.1, k = 1 + ring * 3;
             add(cx - w / 2, b.y + b.h + d, k); add(cx - w / 2, b.y - h - d, k + 0.3); add(b.x + b.w + d, cy - h / 2, k + 0.6); add(b.x - w - d, cy - h / 2, k + 0.6);
@@ -8253,17 +8254,22 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const r = best.r, px = Math.max(r.x, Math.min(cx, r.x + r.w)), py = Math.max(r.y, Math.min(cy, r.y + r.h));
       const qx = Math.max(b.x, Math.min(px, b.x + b.w)), qy = Math.max(b.y, Math.min(py, b.y + b.h));
       best.leader = it.kind !== "riser" && Math.hypot(px - qx, py - qy) > gap * 2.5 ? [px, py, qx, qy] : null;
-      placed.push(r); out.push({ it, ...best, minor: !isMus && it.kind !== "texte" });
+      const tape = it.kind === "boite" && Math.abs(r.x + r.w / 2 - cx) < 1e-6 && Math.abs(r.y + r.h / 2 - cy) < 1e-6; if (tape) best.leader = null;
+      placed.push(r); out.push({ it, ...best, tape, minor: !isMus && it.kind !== "texte" && !tape });
     });
     return out;
   }
   function planLabelMarkup(L, forExport) {
     const it = L.it, r = L.r, ox = it.x, oy = it.y, riser = it.kind === "riser";
-    const fill = riser || L.minor ? "#4b5563" : "#1f2937", tx = riser ? r.x + L.size * 0.15 : r.x + r.w / 2;
-    const halo = `stroke="#fafaf9" stroke-width="${L.size * 0.32}" stroke-linejoin="round" paint-order="stroke"`;
+    const fill = L.tape ? "#f9fafb" : riser || L.minor ? "#4b5563" : "#1f2937", tx = riser ? r.x + L.size * 0.15 : r.x + r.w / 2;
+    const halo = L.tape ? "" : `stroke="#fafaf9" stroke-width="${L.size * 0.32}" stroke-linejoin="round" paint-order="stroke"`;
+    // Boîtier : son nom écrit dans le boîtier (façade noire, une rangée de prises au-dessus et en dessous du nom), il remplace le petit dessin à l'échelle
+    const tape = L.tape ? (() => { const z = L.size, x = r.x - ox - z * 0.25, y = r.y - oy - z * 0.42, w = r.w + z * 0.5, h = r.h + z * 0.84, n = Math.max(4, Math.min(20, Math.round(w / (z * 0.42)))), dx = (w - z * 0.4) / n;
+      const row = (cy) => Array.from({ length: n }, (_, k) => `<circle cx="${x + z * 0.2 + dx * (k + 0.5)}" cy="${cy}" r="${Math.min(dx * 0.32, z * 0.11)}" fill="#111827" stroke="#9ca3af" stroke-width="${z * 0.03}"/>`).join("");
+      return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${z * 0.12}" fill="#2b2d31" stroke="${planLinkN(it) ? "#92400e" : "#111827"}" stroke-width="${z * (planLinkN(it) ? 0.12 : 0.06)}"${planLinkN(it) ? ` stroke-dasharray="${z * 0.3} ${z * 0.2}"` : ""}/>${row(y + z * 0.2)}${row(y + h - z * 0.2)}`; })() : "";
     const lead = L.leader ? `<line x1="${L.leader[0] - ox}" y1="${L.leader[1] - oy}" x2="${L.leader[2] - ox}" y2="${L.leader[3] - oy}" stroke="#6b7280" stroke-width="${L.size * 0.08}" stroke-linecap="round"/><circle cx="${L.leader[2] - ox}" cy="${L.leader[3] - oy}" r="${L.size * 0.12}" fill="#6b7280"/>` : "";
     const txt = `<text text-anchor="${riser ? "start" : "middle"}" dominant-baseline="central" font-size="${L.size}" font-weight="${L.weight}" font-family='${PLAN_FONT}' fill="${fill}" ${halo}>${L.ls.map((t, k) => `<tspan x="${tx - ox}" y="${r.y - oy + L.lh * (k + 0.5)}">${esc(t)}</tspan>`).join("")}</text>`;
-    return `<g class="lab${(planSel === it.id || planMulti.has(it.id)) && !forExport ? " on" : ""}" data-lid="${it.id}" transform="translate(${ox} ${oy})">${lead}${txt}</g>`;
+    return `<g class="lab${(planSel === it.id || planMulti.has(it.id)) && !forExport ? " on" : ""}" data-lid="${it.id}" transform="translate(${ox} ${oy})">${lead}${tape}${txt}</g>`;
   }
   function planSvgMarkup(forExport, pxW) {
     const P = planState(), fs = Math.max(0.26, Math.min(0.4, P.w / 34));
@@ -8285,7 +8291,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       while (R.length > k && lim < max) { lim = Math.min(max, lim + lfs * 0.5); R = fill(lim); }
       legRows.push(...R);
     }
-    const legY = forExport ? m * 0.8 : lfs * 0.5, legH = legRows.length ? legY + legRows.length * lfs * 1.7 - m * 0.1 : 0;
+    const legY = forExport ? m * 0.8 : lfs * 0.5, legH = legRows.length ? legY + legRows.length * lfs * 1.7 - m * 0.1 : forExport ? m * 0.6 : 0; // à l'export, place pour le titre du dossier au-dessus de « LOINTAIN »
     const W = P.w + 2 * m, H = P.d + 2 * m + legH, tf = Math.max(fs * 0.8, px(12)), fl = Math.max(fs, px(12));
     let g = "";
     for (let x = 1; x < P.w; x++) g += `<line x1="${x}" y1="0" x2="${x}" y2="${P.d}" stroke="#e5e7eb" stroke-width="0.01"/>`;
@@ -8303,7 +8309,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       <text x="${-m / 2}" y="${P.d / 2}" dominant-baseline="central" ${frame} transform="rotate(-90 ${-m / 2} ${P.d / 2})">JARDIN</text>
       <text x="${P.w + m / 2}" y="${P.d / 2}" dominant-baseline="central" ${frame} transform="rotate(90 ${P.w + m / 2} ${P.d / 2})">COUR</text>
       <text x="${P.w / 2}" y="${P.d + m / 2}" dominant-baseline="central" ${frame}>FACE · PUBLIC</text>
-      <text x="${P.w / 2}" y="${-m / 2}" dominant-baseline="central" ${frame} font-weight="500">LOINTAIN · ${P.w} × ${P.d} m</text>
+      <text x="${P.w / 2}" y="${-m / 2}" dominant-baseline="central" ${frame.replace('font-weight="600"', 'font-weight="500"')}>LOINTAIN · ${P.w} × ${P.d} m</text>
       ${shapes}<g class="labs">${labels}</g></g><g class="leg">${legRows.map((row, ri) => { const tot = row.reduce((a, q) => a + q.w, 0) + lgap * (row.length - 1), x0 = W / 2 - tot / 2, y = legY + lfs * 1.7 * ri;
         return row.map((q) => `<rect x="${x0 + q.x}" y="${y}" width="${lsw}" height="${lsw * 0.7}" rx="${lsw * 0.12}" fill="none" stroke="${q.c}" stroke-width="${lfs * 0.22}"/><text x="${x0 + q.x + lsw + lfs * 0.4}" y="${y + lsw * 0.35}" dominant-baseline="central" font-size="${lfs}" font-weight="600" ${ff} fill="#1f2937" textLength="${q.tw}" lengthAdjust="spacingAndGlyphs">${esc(q.n)}</text>`).join(""); }).join("")}</g></svg>`;
   }
