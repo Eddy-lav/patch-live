@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "124366bfc3";</script>
+<script>window.PL_VER = "55b0f69408";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -7986,8 +7986,46 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     side: { t: "Side", w: 0.8, h: 0.8, fill: "#d1fae5", stroke: "#047857" },
     sub: { t: "Sub", w: 1, h: 0.7, fill: "#e5e7eb", stroke: "#374151" },
     pied: { t: "Pied micro", w: 0.3, h: 0.3, fill: "#fff", stroke: "#111827", round: true },
-    texte: { t: "Texte", w: 1.6, h: 0.4, fill: "none", stroke: "none" }
+    texte: { t: "Texte", w: 1.6, h: 0.4, fill: "none", stroke: "none" },
+    secteur: { t: "Point secteur", w: 0.35, h: 0.35, fill: "#fee2e2", stroke: "#b91c1c" }
   };
+  // Instruments dessinés vus de dessus, aux vraies dimensions (m), face public en bas, musicien en haut.
+  // Chaque dessin est fait pour sa taille d'origine (w × h) puis étiré si on change la taille de l'élément.
+  const PI_ = { ink: "#374151", wood: "#b08455", dark: "#2b2d31", body: "#3f4147", brass: "#e8c468", head: "#fafaf9", grille: "#a8a29e" };
+  const piC = (x, y, r, f, sw = 0.015, st = PI_.ink) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" stroke="${st}" stroke-width="${sw}"/>`;
+  const piR = (x, y, w, h, f, rx = 0.02, sw = 0.015, st = PI_.ink) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" stroke="${st}" stroke-width="${sw}"/>`;
+  const piDrum = (x, y, r) => piC(x, y, r, PI_.head) + piC(x, y, r * 0.82, "none", 0.007, "#9ca3af");
+  const piCym = (x, y, r) => `<g opacity="0.88">${piC(x, y, r, PI_.brass, 0.01, "#a16207")}${piC(x, y, r * 0.55, "none", 0.005, "#a16207")}${piC(x, y, r * 0.12, "#a16207", 0)}</g>`;
+  // Clavier : touches blanches et noires sur toute la largeur (n touches blanches)
+  function piKeys(x, y, w, h, n) {
+    const k = w / n; let s = piR(x, y, w, h, "#fff", 0.005, 0.01);
+    for (let i = 1; i < n; i++) s += `<line x1="${x + i * k}" y1="${y}" x2="${x + i * k}" y2="${y + h}" stroke="#9ca3af" stroke-width="0.003"/>`;
+    for (let i = 0; i < n - 1; i++) if ([1, 1, 0, 1, 1, 1, 0][(i + 5) % 7]) s += `<rect x="${x + (i + 1) * k - k * 0.3}" y="${y}" width="${k * 0.6}" height="${h * 0.6}" fill="#111827"/>`;
+    return s;
+  }
+  const piAmp = (w, h, head) => piR(0, 0, w, h, PI_.body) + (head ? piR(0.03, 0.02, w - 0.06, h * 0.62, PI_.dark, 0.015, 0.01) : "") + piR(w * 0.08, h * (head ? 0.18 : 0.1), w * 0.84, h * 0.14, "#1f2937", 0.01, 0.006) + Array.from({ length: 6 }, (_, i) => piC(w * 0.16 + i * w * 0.135, h * (head ? 0.25 : 0.17), Math.min(w, h) * 0.035, "#e5e7eb", 0.004)).join("") + `<rect x="${w * 0.35}" y="${h * (head ? 0.42 : 0.4)}" width="${w * 0.3}" height="${h * 0.08}" rx="0.02" fill="#111827"/>` + piR(0.01, h - 0.05, w - 0.02, 0.04, PI_.grille, 0.008, 0.006);
+  const PLAN_INST = {
+    batterie: { t: "Batterie", w: 1.8, h: 1.6, draw: () => piR(0.02, 0.02, 1.76, 1.56, "#e9e4d8", 0.06, 0.01, "#c4bba6")
+      + piC(0.9, 0.24, 0.17, PI_.dark) + piR(0.72, 0.85, 0.36, 0.56, PI_.head) + `<line x1="0.72" y1="0.9" x2="1.08" y2="0.9" stroke="#9ca3af" stroke-width="0.01"/><line x1="0.72" y1="1.36" x2="1.08" y2="1.36" stroke="#9ca3af" stroke-width="0.01"/>`
+      + piDrum(0.6, 0.62, 0.18) + piDrum(0.77, 0.86, 0.14) + piDrum(1.05, 0.84, 0.15) + piDrum(1.3, 0.55, 0.22)
+      + piCym(0.32, 0.56, 0.19) + piCym(0.45, 1.08, 0.24) + piCym(1.42, 1.0, 0.27) + piCym(1.12, 1.38, 0.2) },
+    combo: { lab: "Ampli guitare", t: "Ampli guitare (combo)", w: 0.65, h: 0.3, draw: () => piAmp(0.65, 0.3, false) },
+    stack: { lab: "Ampli guitare", t: "Tête + baffle guitare", w: 0.76, h: 0.36, draw: () => piAmp(0.76, 0.36, true) },
+    basse: { lab: "Ampli basse", t: "Ampli basse", w: 0.62, h: 0.46, draw: () => piAmp(0.62, 0.46, true) },
+    clavier: { lab: "Clavier", t: "Clavier 88 touches", w: 1.35, h: 0.4, draw: () => `<path d="M0.15 0.03L1.2 0.37M0.15 0.37L1.2 0.03" stroke="#9ca3af" stroke-width="0.02"/>` + piR(0, 0.06, 1.35, 0.3, PI_.dark, 0.03) + piKeys(0.06, 0.08, 1.23, 0.13, 52) + piR(0.1, 0.25, 0.25, 0.06, "#1f2937", 0.01, 0.005) },
+    clavier61: { lab: "Clavier", t: "Clavier 61 touches", w: 1.0, h: 0.36, draw: () => piR(0, 0.04, 1.0, 0.3, PI_.dark, 0.03) + piKeys(0.06, 0.06, 0.88, 0.13, 36) + Array.from({ length: 8 }, (_, i) => piC(0.12 + i * 0.1, 0.27, 0.018, "#e5e7eb", 0.004)).join("") },
+    queue: { lab: "Piano", t: "Piano à queue", w: 1.5, h: 2.2, draw: () => piR(0.45, 0, 0.6, 0.2, PI_.dark, 0.02) + `<path d="M0 0.3H1.5V2.0C1.5 2.15 1.32 2.2 1.17 2.15C0.92 2.06 0.82 1.7 0.57 1.4C0.37 1.15 0 1.05 0 0.7Z" fill="#18181b" stroke="${PI_.ink}" stroke-width="0.015"/>` + piKeys(0.05, 0.3, 1.4, 0.15, 52) + `<path d="M0.12 0.6H1.4V1.9" fill="none" stroke="#52525b" stroke-width="0.01"/>` },
+    droit: { t: "Piano droit", w: 1.5, h: 0.75, draw: () => piR(0.45, 0, 0.6, 0.18, PI_.dark, 0.02) + piR(0.05, 0.22, 1.4, 0.18, "#27272a", 0.01) + piKeys(0.1, 0.24, 1.3, 0.14, 52) + piR(0, 0.38, 1.5, 0.35, "#18181b", 0.02) },
+    orgue: { lab: "Orgue", t: "Orgue (type B3)", w: 1.25, h: 0.75, draw: () => piR(0.35, 0, 0.55, 0.18, PI_.dark, 0.02) + piR(0, 0.2, 1.25, 0.55, PI_.wood, 0.02) + piKeys(0.12, 0.24, 1.0, 0.1, 36) + piKeys(0.12, 0.36, 1.0, 0.1, 36) + piR(0.08, 0.5, 1.09, 0.2, "#8b6a45", 0.01, 0.006) },
+    leslie: { t: "Leslie", w: 0.56, h: 0.56, draw: () => piR(0, 0, 0.56, 0.56, PI_.wood, 0.02) + piC(0.28, 0.28, 0.19, "#8b6a45", 0.01) + `<path d="M0.12 0.28H0.44" stroke="${PI_.ink}" stroke-width="0.03" stroke-linecap="round"/>` + piC(0.28, 0.28, 0.04, PI_.dark, 0.005) },
+    pedalboard: { t: "Pedalboard", w: 0.8, h: 0.4, draw: () => piR(0, 0, 0.8, 0.4, PI_.dark, 0.03) + ["#ef4444", "#3b82f6", "#22c55e", "#f59e0b", "#a855f7", "#e5e7eb"].map((c, i) => piR(0.05 + i * 0.125, 0.06, 0.1, 0.16, c, 0.01, 0.006) + piC(0.1 + i * 0.125, 0.3, 0.028, "#d1d5db", 0.005)).join("") },
+    percus: { lab: "Congas", t: "Percussions (congas)", w: 1.0, h: 0.8, draw: () => piC(0.5, 0.15, 0.14, PI_.dark) + piDrum(0.22, 0.48, 0.17) + piDrum(0.52, 0.56, 0.19) + piDrum(0.8, 0.46, 0.16) },
+    standgtr: { lab: "", t: "Stand guitare", w: 0.4, h: 0.4, draw: () => `<path d="M0.2 0.06L0.05 0.36M0.2 0.06L0.35 0.36M0.2 0.06V0.2" stroke="#6b7280" stroke-width="0.015" stroke-linecap="round"/><path d="M0.08 0.3C0.08 0.2 0.14 0.17 0.2 0.2C0.26 0.17 0.32 0.2 0.32 0.3C0.32 0.37 0.26 0.39 0.2 0.37C0.14 0.39 0.08 0.37 0.08 0.3Z" fill="${PI_.wood}" stroke="${PI_.ink}" stroke-width="0.008"/>` + piC(0.2, 0.29, 0.03, PI_.dark, 0.004) },
+    tabouret: { lab: "", t: "Tabouret / chaise", w: 0.45, h: 0.45, draw: () => piC(0.225, 0.225, 0.2, PI_.dark) + piC(0.225, 0.225, 0.13, "#4b5563", 0.006) },
+    pupitre: { lab: "", t: "Pupitre", w: 0.5, h: 0.3, draw: () => piR(0, 0.04, 0.5, 0.14, "#4b5563", 0.01) + `<line x1="0.25" y1="0.18" x2="0.25" y2="0.26" stroke="#6b7280" stroke-width="0.015"/>` + piC(0.25, 0.26, 0.03, "#6b7280", 0.005) },
+    dj: { lab: "DJ", t: "Table DJ", w: 1.4, h: 0.7, draw: () => piR(0, 0.05, 1.4, 0.6, PI_.wood, 0.02) + piR(0.06, 0.12, 0.44, 0.44, PI_.dark, 0.02) + piC(0.28, 0.34, 0.16, "#111827", 0.006, "#6b7280") + piR(0.9, 0.12, 0.44, 0.44, PI_.dark, 0.02) + piC(1.12, 0.34, 0.16, "#111827", 0.006, "#6b7280") + piR(0.56, 0.14, 0.28, 0.4, "#1f2937", 0.01) + Array.from({ length: 4 }, (_, i) => `<line x1="${0.6 + i * 0.065}" y1="0.4" x2="${0.6 + i * 0.065}" y2="0.5" stroke="#e5e7eb" stroke-width="0.01"/>`).join("") }
+  };
+  Object.entries(PLAN_INST).forEach(([k, v]) => { PLAN_KINDS[k] = { ...v, inst: true, fill: "none", stroke: "none" }; });
   // Sélection au lasso (plan de scène, synoptique) : glisser sur le fond à la souris ; Maj ou Cmd (Ctrl sur PC) + clic ajoute ou retire un élément
   const isMod = (e) => e.shiftKey || e.metaKey || (e.ctrlKey && !/Mac/i.test(navigator.platform || ""));
   const boxHit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -8010,26 +8048,40 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   const ZOOMS = [1, 1.5, 2, 3];
   let planZoom = matchMedia("(max-width: 760px)").matches ? 2 : 1;
   function planState() { if (!state.plan) state.plan = { w: 12, d: 8, items: [] }; return state.plan; }
+  // Recopies (links) d'un boîtier : le même boîtier posé plusieurs fois sur le plan (prises recopiées en parallèle ailleurs sur la scène).
+  // La pose sans « link » est l'original ; s'il a été retiré, la première recopie restante en tient lieu.
+  function planBoxPoses(ref) { return planState().items.filter((i) => i.kind === "boite" && i.ref === ref); }
+  function planOrig(ref) { const L = planBoxPoses(ref); return L.find((i) => !i.link) || L[0] || null; }
+  function planLinkN(it) { // 0 = original ; 1, 2… = numéro de la recopie
+    if (it.kind !== "boite") return 0;
+    const o = planOrig(it.ref); if (!o || o === it) return 0;
+    return planBoxPoses(it.ref).filter((i) => i !== o).indexOf(it) + 1;
+  }
   function planItemLabel(it) {
-    if (it.kind === "boite") { const b = boxById(it.ref); return b ? boxTitle(b) : it.label || "Boîtier"; }
+    if (it.kind === "boite") { const b = boxById(it.ref), t = b ? boxTitle(b) : it.label || "Boîtier", n = planLinkN(it); if (!n) return t; return `${t} (link${planBoxPoses(it.ref).length > 2 ? " " + n : ""})`; }
     if (it.kind === "rack") { const r = rackById(it.ref); return r ? rackTitle(r) : it.label || "I/O"; }
-    return it.label || PLAN_KINDS[it.kind].t;
+    if ((PLAN_KINDS[it.kind] || {}).inst) return it.label == null ? PLAN_KINDS[it.kind].t : it.label; // un instrument peut rester sans nom
+    return it.label || (PLAN_KINDS[it.kind] || PLAN_KINDS.texte).t;
   }
   function planAddOptions() {
     const placed = new Set(planState().items.map((i) => i.kind + ":" + (i.ref || i.label)));
     const mus = [...new Set([...(state.musiciens || []), ...state.lignes.map((l) => l.musicien).filter(Boolean)])].sort((a, b) => a.localeCompare(b, "fr"));
     let h = `<optgroup label="Musiciens">${mus.map((m) => `<option value="musicien|${esc(m)}"${placed.has("musicien:" + m) ? " disabled" : ""}>${esc(m)}</option>`).join("")}<option value="musicien|">Autre musicien…</option></optgroup>`;
-    if (state.boites.length) h += `<optgroup label="Boîtiers">${state.boites.map((b) => `<option value="boite|${b.id}"${placed.has("boite:" + b.id) ? " disabled" : ""}>${esc(boxTitle(b))}</option>`).join("")}</optgroup>`;
+    if (state.boites.length) h += `<optgroup label="Boîtiers">${state.boites.map((b) => `<option value="boite|${b.id}">${esc(boxTitle(b))}${placed.has("boite:" + b.id) ? " · recopie (link)" : ""}</option>`).join("")}</optgroup>`;
     if (state.racks.length) h += `<optgroup label="Stage racks et I/O">${state.racks.map((r) => `<option value="rack|${r.id}"${placed.has("rack:" + r.id) ? " disabled" : ""}>${esc(rackTitle(r))}</option>`).join("")}</optgroup>`;
-    h += `<optgroup label="Scène">${["riser", "wedge", "side", "sub", "pied", "texte"].map((k) => `<option value="${k}|">${PLAN_KINDS[k].t}</option>`).join("")}</optgroup>`;
+    h += `<optgroup label="Instruments">${Object.keys(PLAN_INST).map((k) => `<option value="${k}|">${PLAN_KINDS[k].t}</option>`).join("")}</optgroup>`;
+    h += `<optgroup label="Scène">${["riser", "wedge", "side", "sub", "pied", "secteur", "texte"].map((k) => `<option value="${k}|">${PLAN_KINDS[k].t}</option>`).join("")}</optgroup>`;
     return h;
   }
   function planShape(it) {
     const K = PLAN_KINDS[it.kind], w = it.w, h = it.h;
+    if (K.inst) return `<rect class="shape" width="${w}" height="${h}" fill="transparent" stroke="none" stroke-width="0.03" stroke-dasharray="0.08 0.05"/><g transform="scale(${w / K.w} ${h / K.h})" pointer-events="none">${K.draw()}</g>`;
+    if (it.kind === "secteur") { const r = Math.min(w, h); return `<rect class="shape" width="${w}" height="${h}" rx="${r * 0.18}" fill="${K.fill}" stroke="${K.stroke}" stroke-width="0.03"/><g transform="translate(${w / 2} ${h / 2}) scale(${r})" pointer-events="none"><circle r="0.32" fill="#fff" stroke="${K.stroke}" stroke-width="0.05"/><circle cx="-0.12" r="0.055" fill="${K.stroke}"/><circle cx="0.12" r="0.055" fill="${K.stroke}"/><path d="M0 -0.32V-0.2" stroke="${K.stroke}" stroke-width="0.06"/></g>`; }
     const mc = it.kind === "musicien" && musColorOf(it.label);
     if (K.round) return `<ellipse class="shape" cx="${w / 2}" cy="${h / 2}" rx="${w / 2 - (mc ? 0.04 : 0)}" ry="${h / 2 - (mc ? 0.04 : 0)}" fill="${K.fill}" stroke="${mc || K.stroke}" stroke-width="${mc ? 0.08 : 0.03}"/>`;
     if (K.wedge) return `<polygon class="shape" points="0,${h} ${w},${h} ${w * 0.85},0 ${w * 0.15},0" fill="${K.fill}" stroke="${K.stroke}" stroke-width="0.03"/>`;
     if (it.kind === "texte") return `<rect class="shape" width="${w}" height="${h}" fill="transparent" stroke="${planSel === it.id ? "#373737" : "none"}" stroke-width="0.03" stroke-dasharray="0.08"/>`;
+    if (it.kind === "boite" && planLinkN(it)) return `<rect class="shape" width="${w}" height="${h}" rx="0.04" fill="${K.fill}" stroke="${K.stroke}" stroke-width="0.04" stroke-dasharray="0.09 0.06"/><path d="M${w * 0.22} ${h / 2}h${w * 0.56}M${w * 0.62} ${h * 0.3}l${w * 0.16} ${h * 0.2}l${-w * 0.16} ${h * 0.2}" fill="none" stroke="${K.stroke}" stroke-width="0.035" stroke-linecap="round" stroke-linejoin="round"/>`;
     return `<rect class="shape" width="${w}" height="${h}" rx="0.04" fill="${K.fill}" stroke="${K.stroke}" stroke-width="0.03">${it.kind === "riser" && it.label ? `<title>${esc(it.label)}</title>` : ""}</rect>`;
   }
   // Étiquettes du plan : mesurées, puis posées dans un espace libre (pas de chevauchement), avec un trait de rappel si elles s'éloignent
@@ -8045,7 +8097,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function planLabels(items, tf, stage) {
     const ov = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
     const shapes = items.filter((i) => i.kind !== "riser" && i.kind !== "texte").map((i) => ({ id: i.id, r: planBox(i) }));
-    const prio = { texte: 0, musicien: 1, riser: 1.5, boite: 2, rack: 2, wedge: 3, side: 3, sub: 3, pied: 3 }; // le nom du praticable passe avant les boîtiers posés dessus
+    const prio = { texte: 0, musicien: 1, riser: 1.5, boite: 2, rack: 2, secteur: 2.5, wedge: 3, side: 3, sub: 3, pied: 3 }; // le nom du praticable passe avant les boîtiers posés dessus
     const placed = [], out = [];
     [...items].sort((a, b) => (prio[a.kind] ?? 3) - (prio[b.kind] ?? 3)).forEach((it) => {
       const lab = String(planItemLabel(it) || "").trim(); if (!lab) return;
@@ -8102,7 +8154,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     let g = "";
     for (let x = 1; x < P.w; x++) g += `<line x1="${x}" y1="0" x2="${x}" y2="${P.d}" stroke="#e5e7eb" stroke-width="0.01"/>`;
     for (let y = 1; y < P.d; y++) g += `<line x1="0" y1="${y}" x2="${P.w}" y2="${y}" stroke="#e5e7eb" stroke-width="0.01"/>`;
-    const shapes = [...P.items].sort((a, b) => (a.kind === "riser" ? -1 : 0) - (b.kind === "riser" ? -1 : 0)).map((it) => {
+    const layer = (i) => (i.kind === "riser" ? 0 : PLAN_KINDS[i.kind] && PLAN_KINDS[i.kind].inst ? 1 : 2); // praticables, puis instruments, puis le reste (le musicien passe sur sa batterie)
+    const shapes = [...P.items].sort((a, b) => layer(a) - layer(b)).map((it) => {
       const cx = it.w / 2, cy = it.h / 2;
       return `<g class="it${(planSel === it.id || planMulti.has(it.id)) && !forExport ? " on" : ""}" data-pid="${it.id}" transform="translate(${it.x} ${it.y}) rotate(${it.rot || 0} ${cx} ${cy})">${planShape(it)}</g>`;
     }).join("");
@@ -8136,7 +8189,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     }
     if (!it) {
       const n = planState().items.length;
-      side.innerHTML = `<h3>${n} élément${n > 1 ? "s" : ""}</h3><p class="hint">Choisis un élément dans la liste du haut puis « + Placer ». Touche un élément du plan pour le régler. À la souris, cliquer-glisser sur le fond sélectionne plusieurs éléments.</p>`;
+      side.innerHTML = `<h3>${n} élément${n > 1 ? "s" : ""}</h3><p class="hint">Choisis un élément dans la liste du haut puis « + Placer ». Touche un élément du plan pour le régler. À la souris, cliquer-glisser sur le fond sélectionne plusieurs éléments. Un boîtier qui a des links se pose plusieurs fois : la recopie (en pointillé) garde les mêmes liaisons.</p>`;
       return;
     }
     const K = PLAN_KINDS[it.kind];
@@ -8146,6 +8199,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       extra = ls.length ? `<p class="hint" style="margin:0">Sources (${ls.length}) :</p><ul>${ls.map((l) => `<li>${canal(l)} · ${esc(l.source)}${l.micro ? ` <span class="hint">${esc(l.micro)}</span>` : ""}</li>`).join("")}</ul>` : `<p class="hint">Aucune source à ce nom dans le master.</p>`;
     } else if (it.kind === "boite") {
       const b = boxById(it.ref); if (b) { const occ = occupancy(); const used = Array.from({ length: boxSize(b) }, (_, k) => occ.box.get(`${b.id}:${k + 1}`)).filter(Boolean); extra = `<p class="hint" style="margin:0">${used.length}/${boxSize(b)} liaisons utilisées${b.cote ? " · côté " + esc(b.cote) : ""}</p><ul>${used.map((x) => `<li>${esc(label(x))}</li>`).join("")}</ul>`; }
+      const n = planLinkN(it), nb = planBoxPoses(it.ref).length;
+      extra = (n ? `<p class="hint plink">Recopie (link) : mêmes liaisons que le boîtier, recopiées à un autre endroit de la scène. Elle ne compte qu'une fois dans le patch et les listes. <button class="btn small" type="button" data-porig>Voir l'original</button> <button class="btn small" type="button" data-pmkorig>En faire l'original</button></p>`
+        : nb > 1 ? `<p class="hint plink">${nb - 1} recopie${nb > 2 ? "s" : ""} (link) sur le plan, en pointillé.</p>` : "") + extra;
     } else if (it.kind === "rack") {
       const r = rackById(it.ref); if (r) extra = `<p class="hint">${esc(r.console)} · ${rackInputs(r).length} in / ${rackOutputs(r).length} out</p>`;
     }
@@ -8155,7 +8211,14 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       <div class="row2"><label>Largeur (m)<input type="number" min="0.1" step="0.1" data-pp="w" value="${it.w}"></label><label>Profondeur (m)<input type="number" min="0.1" step="0.1" data-pp="h" value="${it.h}"></label></div>
       <label>Rotation<select data-pp="rot">${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<option value="${a}"${(it.rot || 0) === a ? " selected" : ""}>${a}°</option>`).join("")}</select></label>
       ${extra}
-      <div class="actions" style="margin-top:10px"><button class="btn small" type="button" data-pdup>Dupliquer</button> <button class="btn small danger" type="button" data-pdel>Retirer du plan</button></div>`;
+      <div class="actions" style="margin-top:10px"><button class="btn small" type="button" data-pdup title="${it.kind === "boite" ? "Pose une recopie (link) du même boîtier. " : ""}Ou maintiens Alt et fais glisser l'élément">${it.kind === "boite" ? "Ajouter une recopie (link)" : "Dupliquer"}</button> <button class="btn small danger" type="button" data-pdel>Retirer du plan</button></div>`;
+  }
+  // Copie d'un élément du plan : un boîtier donne une recopie (link) du même boîtier ; un stage rack reste un texte à son nom
+  function planDupItem(it, dx, dy) {
+    const c = { ...it, id: nid(), x: it.x + dx, y: it.y + dy };
+    if (c.kind === "boite") c.link = true;
+    else if (c.kind === "rack") { c.kind = "texte"; c.label = planItemLabel(it); delete c.ref; }
+    planState().items.push(c); return c;
   }
   function planPoint(e) {
     const svg = $("#planSvg"), pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
@@ -8177,6 +8240,12 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       }
       const it = P.items.find((i) => i.id === g.dataset.pid); if (!it) return;
       if (isMod(e)) { const ids = planIds(), k = ids.indexOf(it.id); if (k < 0) ids.push(it.id); else ids.splice(k, 1); planSetSel(ids); renderPlan(); e.preventDefault(); return; }
+      if (e.altKey && !planMulti.has(it.id)) { // Alt + glisser : pose une copie (recopie link pour un boîtier) et la déplace, comme au plan de rack
+        const c = planDupItem(it, 0, 0); planMulti.clear(); planSel = c.id; renderPlan();
+        const gc = document.querySelector(`#planSvg g.it[data-pid="${c.id}"]`); if (!gc) return;
+        planDrag = { it: c, dx: p.x - c.x, dy: p.y - c.y, moved: false, g: gc, dup: true };
+        gc.setPointerCapture && gc.setPointerCapture(e.pointerId); e.preventDefault(); return;
+      }
       if (planMulti.has(it.id)) {
         planDrag = { grp: P.items.filter((i) => planMulti.has(i.id)).map((i) => ({ i, x: i.x, y: i.y, g: document.querySelector(`#planSvg g.it[data-pid="${i.id}"]`) })), x0: p.x, y0: p.y, moved: false };
       } else {
@@ -8214,6 +8283,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         const hits = planState().items.filter((i) => boxHit(d.r, planBox(i))).map((i) => i.id);
         planSetSel(d.add ? [...new Set([...d.base, ...hits])] : hits); renderPlan(); return;
       }
+      if (d.dup) { if (!d.moved) { d.it.x += 0.5; d.it.y += 0.5; } commit(true); return; }
       if (d.moved) commit(false); // le rendu suivant replace les étiquettes
     };
     host.addEventListener("pointerup", end); host.addEventListener("pointercancel", end);
@@ -8223,8 +8293,10 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const it = { id: nid(), kind, x: snap(P.w / 2 - K.w / 2), y: snap(P.d / 2 - K.h / 2), w: K.w, h: K.h, rot: 0 };
       if (kind === "boite" || kind === "rack") it.ref = ref;
       else if (kind === "musicien") it.label = ref || "Musicien";
-      else it.label = kind === "texte" ? "Texte" : K.t;
-      if (kind === "boite") { const b = boxById(ref); if (b && b.cote === "Cour") it.x = snap(P.w - 1.5); if (b && b.cote === "Jardin") it.x = 0.75; it.y = snap(P.d - 1.5); }
+      else if (kind === "secteur") { const used = new Set(P.items.filter((i) => i.kind === "secteur").map((i) => i.label)); let n = 1; while (used.has("Secteur " + n)) n++; it.label = "Secteur " + n; }
+      else it.label = kind === "texte" ? "Texte" : K.lab != null ? K.lab : K.t;
+      if (kind === "boite") { const b = boxById(ref); if (b && b.cote === "Cour") it.x = snap(P.w - 1.5); if (b && b.cote === "Jardin") it.x = 0.75; it.y = snap(P.d - 1.5);
+        const o = planOrig(ref); if (o) { it.link = true; it.w = o.w; it.h = o.h; it.rot = o.rot || 0; it.x = Math.max(-1, Math.min(P.w + 1 - it.w, snap(o.x + 0.75))); it.y = Math.max(-1, Math.min(P.d + 1 - it.h, snap(o.y + 0.5))); } }
       P.items.push(it); planSel = it.id; commit(true);
     });
     $("#planZoomIn").addEventListener("click", () => { planZoom = ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(planZoom) + 1)]; renderPlan(); });
@@ -8252,7 +8324,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       }
       const P = planState(), it = P.items.find((i) => i.id === planSel); if (!it) return;
       if (e.target.closest("[data-pdel]")) { P.items = P.items.filter((i) => i !== it); planSel = null; commit(true); }
-      if (e.target.closest("[data-pdup]")) { const c = { ...it, id: nid(), x: it.x + 0.5, y: it.y + 0.5 }; if (c.kind === "boite" || c.kind === "rack") { c.kind = "texte"; c.label = planItemLabel(it); delete c.ref; } P.items.push(c); planSel = c.id; commit(true); }
+      if (e.target.closest("[data-pdup]")) { const c = planDupItem(it, 0.5, 0.5); planSel = c.id; commit(true); }
+      if (e.target.closest("[data-porig]")) { const o = planOrig(it.ref); if (o) { planSel = o.id; renderPlan(); } }
+      if (e.target.closest("[data-pmkorig]")) { planBoxPoses(it.ref).forEach((i) => { if (i === it) delete i.link; else i.link = true; }); commit(true); }
     });
     document.addEventListener("keydown", (e) => {
       if (view !== "plan") return;
@@ -17056,7 +17130,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       return [planItemLabel(it), [
         prev.length && !prev.includes(it.id) && { t: "Ajouter à la sélection", fn: () => { planSetSel([...prev, it.id]); renderPlan(); } },
         { t: "Pivoter de 90°", fn: () => { it.rot = ((it.rot || 0) + 90) % 360; commit(true); } },
-        { t: "Dupliquer", fn: () => { const b = $("#planSide [data-pdup]"); if (b) b.click(); } },
+        { t: it.kind === "boite" ? "Ajouter une recopie (link)" : "Dupliquer", fn: () => { const b = $("#planSide [data-pdup]"); if (b) b.click(); } },
+        it.kind === "boite" && planLinkN(it) && { t: "Voir l'original", fn: () => { const o = planOrig(it.ref); if (o) { planSel = o.id; renderPlan(); } } },
+        it.kind === "boite" && planLinkN(it) && { t: "En faire l'original", fn: () => { planBoxPoses(it.ref).forEach((i) => { if (i === it) delete i.link; else i.link = true; }); commit(true); } },
         { t: "Passer au premier plan", fn: () => { P.items = P.items.filter((i) => i !== it).concat(it); commit(true); } },
         { t: "Passer à l'arrière-plan", fn: () => { P.items = [it, ...P.items.filter((i) => i !== it)]; commit(true); } },
         it.kind === "rack" && rpPutItem("rack", it.ref),
