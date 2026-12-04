@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "d8df6ccf38";</script>
+<script>window.PL_VER = "8ffe069c3e";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -13692,7 +13692,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         <td data-l="Sources">${u.src.map((l) => chip(`data-pgo="${l.id}"`, `${canal(l)} ${l.source}`, `Voir ${l.source} dans le master`)).join("") || '<span class="hint">—</span>'}</td>
         <td data-l="Mix (sorties)">${u.outs.map((o) => chip(`data-pgo="${o.id}"`, o.mix || "sans nom", `Voir ${o.mix} dans Sorties`)).join("") || '<span class="hint">—</span>'}</td>
         <td data-l="HF">${[...u.hf.map(({ g, r, f }) => chip(`data-phf="${g.id}:${r.id}"`, `${g.model || HF_KINDS[g.kind].t}${r.mix ? " · " + r.mix : f === "por" && r.nom ? " · " + r.nom : ""}`, "Voir dans Distribution HF")), ...hfMic.map(({ g, r }) => chip(`data-phf="${g.id}:${r.id}"`, `${g.model || HF_KINDS[g.kind].t} · ${r.nom}`, "Voir dans Distribution HF"))].join("") || '<span class="hint">—</span>'}</td>
-        <td data-l="Plan de scène">${[...u.inst, ...u.plan].map((i) => chip(`data-pplan="${i.id}"`, i.kind === "musicien" ? "Rond du musicien" : (PLAN_KINDS[i.kind] || {}).t || "Instrument", "Voir sur le plan de scène")).join("") || '<span class="hint">—</span>'}</td>
+        <td data-l="Plan de scène">${u.inst.map((i) => chip(`data-pplan="${i.id}"`, (PLAN_KINDS[i.kind] || {}).t || "Instrument", "Voir sur le plan de scène")).join("") || '<span class="hint">—</span>'}</td>
         <td class="x" data-l=""><button class="btn small danger xdel${portArmed === k ? " armed" : ""}" type="button" data-pdel title="${u.n ? `Retirer ${n} : le nom est effacé de ${u.n} case${u.n > 1 ? "s" : ""}` : `Retirer ${n} de la liste`}" aria-label="Retirer ${esc(n)}">${portArmed === k ? "Confirmer" : "×"}</button></td></tr>`;
     }).join("");
     host.innerHTML = bar + `<div class="table-wrap"><table class="master portt"><thead><tr><th aria-label="Ordre"></th><th>Couleur</th><th class="col-src"><span>Nom</span></th><th title="Proposé dans la case Musicien des instruments du plan de scène">Musicien</th><th>Instrument / poste</th><th>Sources</th><th>Mix (sorties)</th><th>HF</th><th>Plan de scène</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
