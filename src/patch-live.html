@@ -387,6 +387,11 @@ table.master tr.flash td { animation: flash 1.6s ease-out; }
   table.cards tr.ports td { grid-column: 1 / -1; }
   table.cards td.tot { text-align: left; }
   .panel table.cards .port { flex-wrap: wrap; }
+  /* Visuel : l'image tient dans sa colonne (sinon une façade large comme le SD-Mini Rack passait sous l'ID) */
+  table.cards td.devcell { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  table.cards td.devcell[data-l]::before { flex-basis: 100%; }
+  table.cards .devcell .devpick { min-width: 0; max-width: calc(100% - 30px); }
+  table.cards .devcell .devpick .devimg { max-width: 100%; height: auto; }
 }
 @media (max-width: 760px) {
   body:not(.rows) table.master thead { display: none; }

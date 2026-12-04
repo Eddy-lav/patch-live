@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "68a255c96b";</script>
+<script>window.PL_VER = "655aadfbb3";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -401,6 +401,11 @@ table.master tr.flash td { animation: flash 1.6s ease-out; }
   table.cards tr.ports td { grid-column: 1 / -1; }
   table.cards td.tot { text-align: left; }
   .panel table.cards .port { flex-wrap: wrap; }
+  /* Visuel : l'image tient dans sa colonne (sinon une façade large comme le SD-Mini Rack passait sous l'ID) */
+  table.cards td.devcell { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  table.cards td.devcell[data-l]::before { flex-basis: 100%; }
+  table.cards .devcell .devpick { min-width: 0; max-width: calc(100% - 30px); }
+  table.cards .devcell .devpick .devimg { max-width: 100%; height: auto; }
 }
 @media (max-width: 760px) {
   body:not(.rows) table.master thead { display: none; }
