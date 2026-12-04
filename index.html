@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "edf855d33d";</script>
+<script>window.PL_VER = "50238bbcab";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -8280,7 +8280,14 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const legK = new Set(), leg = [];
     personNames().forEach((n) => { const c = musColorOf(n), k = musKey(n); if (c && !legK.has(k) && P.items.some((i) => i.mus && musKey(i.mus) === k)) { legK.add(k); leg.push([n, c]); } });
     const lfs = Math.max(fs * 0.8, px(12)), lsw = lfs * 1.1, lgap = lfs * 1.4, legRows = [];
-    { let row = [], x = 0; leg.forEach(([n, c]) => { const w = lsw + lfs * 0.4 + planTextW(n, lfs, 600); if (row.length && x + w > P.w + 2 * 0.6) { legRows.push(row); row = []; x = 0; } row.push({ n, c, x, w }); x += w + lgap; }); if (row.length) legRows.push(row); }
+    { // Lignes équilibrées : on garde le nombre de lignes minimal, puis on répartit les noms pour que les lignes aient à peu près la même longueur
+      const L = leg.map(([n, c]) => ({ n, c, tw: planTextW(n, lfs, 600) })); L.forEach((q) => { q.w = lsw + lfs * 0.4 + q.tw; });
+      const fill = (lim) => { const R = []; let row = [], x = 0; L.forEach((q) => { if (row.length && x + q.w > lim) { R.push(row); row = []; x = 0; } row.push({ ...q, x }); x += q.w + lgap; }); if (row.length) R.push(row); return R; };
+      const max = P.w + 2 * 0.6, k = fill(max).length, tot = L.reduce((a, q) => a + q.w + lgap, 0);
+      let lim = Math.max(...L.map((q) => q.w), tot / k - lgap), R = fill(lim);
+      while (R.length > k && lim < max) { lim = Math.min(max, lim + lfs * 0.5); R = fill(lim); }
+      legRows.push(...R);
+    }
     const legY = forExport ? m * 0.8 : lfs * 0.5, legH = legRows.length ? legY + legRows.length * lfs * 1.7 - m * 0.1 : 0;
     const W = P.w + 2 * m, H = P.d + 2 * m + legH, tf = Math.max(fs * 0.8, px(12)), fl = Math.max(fs, px(12));
     let g = "";
@@ -8301,7 +8308,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       <text x="${P.w / 2}" y="${P.d + m / 2}" dominant-baseline="central" ${frame}>FACE · PUBLIC</text>
       <text x="${P.w / 2}" y="${-m / 2}" dominant-baseline="central" ${frame} font-weight="500">LOINTAIN · ${P.w} × ${P.d} m</text>
       ${shapes}<g class="labs">${labels}</g></g><g class="leg">${legRows.map((row, ri) => { const tot = row.reduce((a, q) => a + q.w, 0) + lgap * (row.length - 1), x0 = W / 2 - tot / 2, y = legY + lfs * 1.7 * ri;
-        return row.map((q) => `<rect x="${x0 + q.x}" y="${y}" width="${lsw}" height="${lsw * 0.7}" rx="${lsw * 0.12}" fill="none" stroke="${q.c}" stroke-width="${lfs * 0.22}"/><text x="${x0 + q.x + lsw + lfs * 0.4}" y="${y + lsw * 0.35}" dominant-baseline="central" font-size="${lfs}" font-weight="600" ${ff} fill="#1f2937">${esc(q.n)}</text>`).join(""); }).join("")}</g></svg>`;
+        return row.map((q) => `<rect x="${x0 + q.x}" y="${y}" width="${lsw}" height="${lsw * 0.7}" rx="${lsw * 0.12}" fill="none" stroke="${q.c}" stroke-width="${lfs * 0.22}"/><text x="${x0 + q.x + lsw + lfs * 0.4}" y="${y + lsw * 0.35}" dominant-baseline="central" font-size="${lfs}" font-weight="600" ${ff} fill="#1f2937" textLength="${q.tw}" lengthAdjust="spacingAndGlyphs">${esc(q.n)}</text>`).join(""); }).join("")}</g></svg>`;
   }
   function renderPlan() {
     const P = planState();
