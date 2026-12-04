@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "08bae3ccba";</script>
+<script>window.PL_VER = "f1ac371c5b";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -2510,6 +2510,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     <select id="planAdd" aria-label="Élément à ajouter" data-search></select>
     <button id="planAddBtn" class="btn small primary" type="button">+ Placer</button>
     <label class="inl" title="Afficher le nom de chaque praticable sur le plan (et à l'export)"><input id="planRiserNames" type="checkbox"> Noms des praticables</label>
+    <label class="inl" title="Écrire aussi sur le plan le nom des musiciens qui ont une couleur (sinon la légende des couleurs, sous le plan, suffit)"><input id="planMusNames" type="checkbox"> Noms des musiciens</label>
     <span class="zoom"><button id="planZoomOut" class="btn small" type="button" aria-label="Dézoomer">−</button><span id="planZoomVal" class="mono">100 %</span><button id="planZoomIn" class="btn small" type="button" aria-label="Zoomer">+</button></span>
   </div>
   <div class="plan-wrap">
@@ -8182,7 +8183,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const sel = (i) => !forExport && (planSel === i.id || planMulti.has(i.id));
     [...items].sort((a, b) => pr(a) - pr(b)).forEach((it) => {
       if (planQuietLabel(it) && !sel(it)) return;
-      const dupMus = it.mus && musLab.get(musKey(it.mus)) !== it && !sel(it);
+      // Musicien qui a une couleur : la légende sous le plan le nomme, l'instrument garde juste le contour (case « Noms des musiciens » pour l'écrire quand même)
+      const dupMus = it.mus && !sel(it) && (musLab.get(musKey(it.mus)) !== it || (!planState().musNames && musColorOf(it.mus)));
       const lab = String(dupMus ? it.label || "" : planItemLabel(it) || "").trim(); if (!lab) return;
       if (it.kind === "riser" && !planState().riserNames) return; // noms des praticables masqués (case dans la barre du plan)
       const isMus = it.kind === "musicien" || (!!it.mus && !dupMus);
@@ -8234,7 +8236,13 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     let m = 1.2, ppm = pxW ? pxW / (P.w + 2 * m) : 0;
     const px = (n) => (ppm ? n / ppm : 0);
     const fl0 = Math.max(fs, px(12)); m = Math.max(1.2, fl0 * 2.2); if (pxW) ppm = pxW / (P.w + 2 * m);
-    const W = P.w + 2 * m, H = P.d + 2 * m, tf = Math.max(fs * 0.8, px(12)), fl = Math.max(fs, px(12));
+    // Légende des couleurs des musiciens (instruments attribués), en lignes en haut du plan
+    const legK = new Set(), leg = [];
+    personNames().forEach((n) => { const c = musColorOf(n), k = musKey(n); if (c && !legK.has(k) && P.items.some((i) => i.mus && musKey(i.mus) === k)) { legK.add(k); leg.push([n, c]); } });
+    const lfs = Math.max(fs * 0.8, px(12)), lsw = lfs * 1.1, lgap = lfs * 1.4, legRows = [];
+    { let row = [], x = 0; leg.forEach(([n, c]) => { const w = lsw + lfs * 0.4 + planTextW(n, lfs, 600); if (row.length && x + w > P.w + 2 * 0.6) { legRows.push(row); row = []; x = 0; } row.push({ n, c, x, w }); x += w + lgap; }); if (row.length) legRows.push(row); }
+    const legY = forExport ? m * 0.8 : lfs * 0.5, legH = legRows.length ? legY + legRows.length * lfs * 1.7 - m * 0.1 : 0;
+    const W = P.w + 2 * m, H = P.d + 2 * m + legH, tf = Math.max(fs * 0.8, px(12)), fl = Math.max(fs, px(12));
     let g = "";
     for (let x = 1; x < P.w; x++) g += `<line x1="${x}" y1="0" x2="${x}" y2="${P.d}" stroke="#e5e7eb" stroke-width="0.01"/>`;
     for (let y = 1; y < P.d; y++) g += `<line x1="0" y1="${y}" x2="${P.w}" y2="${y}" stroke="#e5e7eb" stroke-width="0.01"/>`;
@@ -8247,17 +8255,18 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const ff = `font-family='${PLAN_FONT}'`, frame = `font-size="${fl}" font-weight="600" letter-spacing="${fl * 0.08}" text-anchor="middle" fill="#4b5563" ${ff}`;
     const title = forExport ? `<text x="${m}" y="${m * 0.42}" font-size="${fs * 1.2}" font-weight="700" ${ff} fill="#111827">${esc(state.dossier.nom)} · plan de scène</text>` : "";
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"${forExport ? ` width="${Math.round(W * 100)}" height="${Math.round(H * 100)}"` : ""}><rect width="${W}" height="${H}" fill="#ffffff"/>${title}
-      <g transform="translate(${m} ${m})"><rect width="${P.w}" height="${P.d}" fill="#fafaf9" stroke="#111827" stroke-width="0.05"/>${g}
+      <g transform="translate(${m} ${m + legH})"><rect width="${P.w}" height="${P.d}" fill="#fafaf9" stroke="#111827" stroke-width="0.05"/>${g}
       <text x="${-m / 2}" y="${P.d / 2}" dominant-baseline="central" ${frame} transform="rotate(-90 ${-m / 2} ${P.d / 2})">JARDIN</text>
       <text x="${P.w + m / 2}" y="${P.d / 2}" dominant-baseline="central" ${frame} transform="rotate(90 ${P.w + m / 2} ${P.d / 2})">COUR</text>
       <text x="${P.w / 2}" y="${P.d + m / 2}" dominant-baseline="central" ${frame}>FACE · PUBLIC</text>
       <text x="${P.w / 2}" y="${-m / 2}" dominant-baseline="central" ${frame} font-weight="500">LOINTAIN · ${P.w} × ${P.d} m</text>
-      ${shapes}<g class="labs">${labels}</g></g></svg>`;
+      ${shapes}<g class="labs">${labels}</g></g><g class="leg">${legRows.map((row, ri) => { const tot = row.reduce((a, q) => a + q.w, 0) + lgap * (row.length - 1), x0 = W / 2 - tot / 2, y = legY + lfs * 1.7 * ri;
+        return row.map((q) => `<rect x="${x0 + q.x}" y="${y}" width="${lsw}" height="${lsw * 0.7}" rx="${lsw * 0.12}" fill="none" stroke="${q.c}" stroke-width="${lfs * 0.22}"/><text x="${x0 + q.x + lsw + lfs * 0.4}" y="${y + lsw * 0.35}" dominant-baseline="central" font-size="${lfs}" font-weight="600" ${ff} fill="#1f2937">${esc(q.n)}</text>`).join(""); }).join("")}</g></svg>`;
   }
   function renderPlan() {
     const P = planState();
     if (planMulti.size) { [...planMulti].forEach((id) => { if (!P.items.some((i) => i.id === id)) planMulti.delete(id); }); if (planMulti.size < 2) planSetSel([...planMulti]); }
-    $("#planW").value = P.w; $("#planD").value = P.d; $("#planRiserNames").checked = !!P.riserNames;
+    $("#planW").value = P.w; $("#planD").value = P.d; $("#planRiserNames").checked = !!P.riserNames; $("#planMusNames").checked = !!P.musNames;
     $("#planAdd").innerHTML = planAddOptions();
     const wrap = $("#planSvg").parentNode, pxW = Math.max(200, (wrap.clientWidth - 12) * planZoom);
     wrap.innerHTML = planSvgMarkup(false, pxW).replace("<svg ", `<svg id="planSvg" role="img" aria-label="Plan de scène" style="width:${planZoom * 100}%" `);
@@ -8314,7 +8323,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   function planPoint(e) {
     const svg = $("#planSvg"), pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
-    const q = pt.matrixTransform(svg.getScreenCTM().inverse()); return { x: q.x - 1.2, y: q.y - 1.2 };
+    const g = svg.querySelector(":scope > g"), q = pt.matrixTransform((g || svg).getScreenCTM().inverse()); return g ? { x: q.x, y: q.y } : { x: q.x - 1.2, y: q.y - 1.2 }; // repère de la scène (la légende peut décaler le plan vers le bas)
   }
   const snap = (v) => Math.round(v * 4) / 4;
   // Pendant un glisser, l'étiquette suit son objet (elle est replacée au rendu suivant)
@@ -8399,6 +8408,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     host.addEventListener("touchstart", (e) => { if (e.target.closest && e.target.closest("#planSvg g.it, #planSvg g.lab")) e.preventDefault(); }, { passive: false });
     $("#planW").addEventListener("change", (e) => { planState().w = Math.max(2, Math.min(60, Number(e.target.value) || 12)); commit(true); });
     $("#planRiserNames").addEventListener("change", (e) => { planState().riserNames = e.target.checked; commit(true); });
+    $("#planMusNames").addEventListener("change", (e) => { planState().musNames = e.target.checked; commit(true); });
     $("#planD").addEventListener("change", (e) => { planState().d = Math.max(2, Math.min(40, Number(e.target.value) || 8)); commit(true); });
     $("#planSide").addEventListener("change", (e) => {
       const it = planState().items.find((i) => i.id === planSel), f = e.target.dataset.pp; if (!it || !f) return;
