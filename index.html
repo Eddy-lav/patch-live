@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "8865967969";</script>
+<script>window.PL_VER = "08bae3ccba";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -8017,7 +8017,22 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     let s = `<path d="${body}" fill="${dobro ? "#8b6a45" : "#c99a5b"}" stroke="${PI_.ink}" stroke-width="0.012"/>` + piR(0.6, y - 0.025, W - 0.7, 0.05, "#5b3a1e", 0.005, 0.008) + piR(W - 0.11, y - 0.045, 0.1, 0.09, "#3f2a17", 0.02, 0.008);
     for (let i = 1; i < 7; i++) s += `<line x1="${0.6 + i * 0.045}" y1="${y - 0.025}" x2="${0.6 + i * 0.045}" y2="${y + 0.025}" stroke="#d6d3d1" stroke-width="0.004"/>`;
     if (dobro) s += piC(0.25, y, 0.11, "#d1d5db", 0.01) + piC(0.25, y, 0.07, "#9ca3af", 0.006) + [0, 60, 120, 180, 240, 300].map((d) => `<line x1="0.25" y1="${y}" x2="${0.25 + Math.cos((d * Math.PI) / 180) * 0.1}" y2="${y + Math.sin((d * Math.PI) / 180) * 0.1}" stroke="#6b7280" stroke-width="0.006"/>`).join("") + piC(0.48, y - 0.06, 0.02, "#111827", 0.004) + piC(0.48, y + 0.06, 0.02, "#111827", 0.004);
-    else s += piC(0.4, y, 0.05, "#1c1917", 0.008) + `<rect x="0.13" y="${y - 0.05}" width="0.025" height="0.1" fill="#3f2a17"/>`;
+    else s += `<path d="M0.36 ${y + 0.035}C0.3 ${y + 0.05} 0.3 ${y + 0.11} 0.36 ${y + 0.11}C0.42 ${y + 0.11} 0.45 ${y + 0.08} 0.45 ${y + 0.05}Z" fill="#1c1917" opacity="0.75"/>` + piC(0.4, y, 0.05, "#1c1917", 0.008) + `<rect x="0.12" y="${y - 0.06}" width="0.04" height="0.12" rx="0.01" fill="#3f2a17"/>` + [-0.04, -0.016, 0.008, 0.032].map((d) => piC(0.15, y + d, 0.005, "#e7e5e4", 0)).join(""); // folk : plaque de protection noire, chevalet à chevilles
+    return s;
+  }
+  // Classique (nylon) : caisse plus petite et claire, rosace, manche large sans repères, tête ajourée
+  function piNylon(W, H) {
+    const y = H / 2, k = 0.9, body = `M0.04 ${y}C0.04 ${y - 0.16 * k} 0.19 ${y - 0.18 * k} 0.28 ${y - 0.11 * k}C0.33 ${y - 0.085 * k} 0.37 ${y - 0.085 * k} 0.41 ${y - 0.11 * k}C0.5 ${y - 0.16 * k} 0.58 ${y - 0.09 * k} 0.58 ${y}C0.58 ${y + 0.09 * k} 0.5 ${y + 0.16 * k} 0.41 ${y + 0.11 * k}C0.37 ${y + 0.085 * k} 0.33 ${y + 0.085 * k} 0.28 ${y + 0.11 * k}C0.19 ${y + 0.18 * k} 0.04 ${y + 0.16 * k} 0.04 ${y}Z`;
+    return `<path d="${body}" fill="#e9c98e" stroke="${PI_.ink}" stroke-width="0.012"/>` + piC(0.38, y, 0.055, "none", 0.012, "#7c5a2e") + piC(0.38, y, 0.042, "#1c1917", 0) + piR(0.11, y - 0.07, 0.035, 0.14, "#5b3a1e", 0.008, 0.006)
+      + piR(0.56, y - 0.032, W - 0.66, 0.064, "#3f2a17", 0.005, 0.008) + piR(W - 0.11, y - 0.05, 0.1, 0.1, "#5b3a1e", 0.01, 0.008) + `<rect x="${W - 0.095}" y="${y - 0.035}" width="0.07" height="0.02" fill="#1c1917"/><rect x="${W - 0.095}" y="${y + 0.015}" width="0.07" height="0.02" fill="#1c1917"/>`;
+  }
+  // Électrique (type double pan coupé) : corps plein coloré, plaque blanche, 3 micros, tête à 6 mécaniques d'un côté
+  function piElec(W, H) {
+    const y = H / 2, body = `M0.04 ${y}C0.04 ${y - 0.15} 0.16 ${y - 0.16} 0.24 ${y - 0.11}C0.3 ${y - 0.08} 0.36 ${y - 0.12} 0.43 ${y - 0.16}C0.46 ${y - 0.1} 0.45 ${y - 0.06} 0.4 ${y - 0.05}L0.4 ${y + 0.05}C0.45 ${y + 0.06} 0.47 ${y + 0.1} 0.46 ${y + 0.14}C0.38 ${y + 0.12} 0.31 ${y + 0.09} 0.24 ${y + 0.11}C0.16 ${y + 0.16} 0.04 ${y + 0.15} 0.04 ${y}Z`;
+    let s = `<path d="${body}" fill="#1d4ed8" stroke="${PI_.ink}" stroke-width="0.012"/><path d="M0.1 ${y + 0.06}C0.14 ${y - 0.1} 0.3 ${y - 0.1} 0.38 ${y - 0.045}L0.38 ${y + 0.045}C0.3 ${y + 0.09} 0.16 ${y + 0.12} 0.1 ${y + 0.06}Z" fill="#f5f5f4" stroke="#a8a29e" stroke-width="0.004"/>`;
+    s += [0.17, 0.24, 0.31].map((x) => piR(x, y - 0.035, 0.025, 0.07, "#e7e5e4", 0.008, 0.004, "#78716c")).join("") + piR(0.11, y - 0.04, 0.03, 0.08, "#d6d3d1", 0.004, 0.004) + piC(0.16, y + 0.085, 0.012, "#e7e5e4", 0.004) + piC(0.21, y + 0.095, 0.012, "#e7e5e4", 0.004);
+    s += piR(0.39, y - 0.024, W - 0.5, 0.048, "#d9a066", 0.005, 0.008) + `<path d="M${W - 0.12} ${y - 0.03}L${W - 0.01} ${y - 0.06}L${W - 0.01} ${y + 0.005}L${W - 0.12} ${y + 0.024}Z" fill="#d9a066" stroke="${PI_.ink}" stroke-width="0.008"/>` + Array.from({ length: 6 }, (_, i) => piC(W - 0.105 + i * 0.017, y - 0.05 + i * 0.0, 0.006, "#d4d4d8", 0.003)).join("");
+    for (let i = 1; i < 7; i++) s += `<line x1="${0.39 + i * 0.065}" y1="${y - 0.024}" x2="${0.39 + i * 0.065}" y2="${y + 0.024}" stroke="#78350f" stroke-width="0.004"/>`;
     return s;
   }
   function piBass(W, H) {
@@ -8043,7 +8058,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     leslie: { t: "Leslie", w: 0.56, h: 0.56, draw: () => piR(0, 0, 0.56, 0.56, PI_.wood, 0.02) + piC(0.28, 0.28, 0.19, "#8b6a45", 0.01) + `<path d="M0.12 0.28H0.44" stroke="${PI_.ink}" stroke-width="0.03" stroke-linecap="round"/>` + piC(0.28, 0.28, 0.04, PI_.dark, 0.005) },
     pedalboard: { t: "Pedalboard", w: 0.8, h: 0.4, draw: () => piR(0, 0, 0.8, 0.4, PI_.dark, 0.03) + ["#ef4444", "#3b82f6", "#22c55e", "#f59e0b", "#a855f7", "#e5e7eb"].map((c, i) => piR(0.05 + i * 0.125, 0.06, 0.1, 0.16, c, 0.01, 0.006) + piC(0.1 + i * 0.125, 0.3, 0.028, "#d1d5db", 0.005)).join("") },
     percus: { lab: "Congas", t: "Percussions (congas)", w: 1.0, h: 0.8, draw: () => piC(0.5, 0.15, 0.14, PI_.dark) + piDrum(0.22, 0.48, 0.17) + piDrum(0.52, 0.56, 0.19) + piDrum(0.8, 0.46, 0.16) },
-    guitare: { lab: "Guitare", t: "Guitare", w: 1.0, h: 0.38, draw: () => piGtr(1.0, 0.38, false) },
+    guitare: { lab: "Guitare folk", t: "Guitare folk (acoustique)", w: 1.0, h: 0.38, draw: () => piGtr(1.0, 0.38, false) },
+    classique: { lab: "Guitare classique", t: "Guitare classique (nylon)", w: 0.98, h: 0.36, draw: () => piNylon(0.98, 0.36) },
+    electrique: { lab: "Guitare électrique", t: "Guitare électrique", w: 0.98, h: 0.34, draw: () => piElec(0.98, 0.34) },
     basse4: { lab: "Basse", t: "Basse", w: 1.16, h: 0.36, draw: () => piBass(1.16, 0.36) },
     dobro: { lab: "Dobro", t: "Dobro", w: 1.0, h: 0.4, draw: () => piGtr(1.0, 0.4, true) },
     standgtr: { lab: "", t: "Stand guitare", w: 0.4, h: 0.4, draw: () => `<path d="M0.2 0.06L0.05 0.36M0.2 0.06L0.35 0.36M0.2 0.06V0.2" stroke="#6b7280" stroke-width="0.015" stroke-linecap="round"/><path d="M0.08 0.3C0.08 0.2 0.14 0.17 0.2 0.2C0.26 0.17 0.32 0.2 0.32 0.3C0.32 0.37 0.26 0.39 0.2 0.37C0.14 0.39 0.08 0.37 0.08 0.3Z" fill="${PI_.wood}" stroke="${PI_.ink}" stroke-width="0.008"/>` + piC(0.2, 0.29, 0.03, PI_.dark, 0.004) },
@@ -8052,7 +8069,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     dj: { lab: "DJ", t: "Table DJ", w: 1.4, h: 0.7, draw: () => piR(0, 0.05, 1.4, 0.6, PI_.wood, 0.02) + piR(0.06, 0.12, 0.44, 0.44, PI_.dark, 0.02) + piC(0.28, 0.34, 0.16, "#111827", 0.006, "#6b7280") + piR(0.9, 0.12, 0.44, 0.44, PI_.dark, 0.02) + piC(1.12, 0.34, 0.16, "#111827", 0.006, "#6b7280") + piR(0.56, 0.14, 0.28, 0.4, "#1f2937", 0.01) + Array.from({ length: 4 }, (_, i) => `<line x1="${0.6 + i * 0.065}" y1="0.4" x2="${0.6 + i * 0.065}" y2="0.5" stroke="#e5e7eb" stroke-width="0.01"/>`).join("") }
   };
   // Poste du porteur donné par l'instrument quand il n'en a pas encore (onglet Porteurs › Instrument / poste)
-  const PLAN_INST_POSTE = { batterie: "Batterie", combo: "Guitare", stack: "Guitare", standgtr: "Guitare", guitare: "Guitare", dobro: "Dobro", basse4: "Basse", basse: "Basse", clavier: "Claviers", clavier61: "Claviers", orgue: "Claviers", leslie: "Claviers", queue: "Piano", droit: "Piano", percus: "Percussions", dj: "DJ" };
+  const PLAN_INST_POSTE = { batterie: "Batterie", combo: "Guitare", stack: "Guitare", standgtr: "Guitare", guitare: "Guitare acoustique", classique: "Guitare acoustique", electrique: "Guitare", dobro: "Dobro", basse4: "Basse", basse: "Basse", clavier: "Claviers", clavier61: "Claviers", orgue: "Claviers", leslie: "Claviers", queue: "Piano", droit: "Piano", percus: "Percussions", dj: "DJ" };
   // Liste des porteurs pour la case Musicien : ceux cochés « Musicien » d'abord, puis les autres porteurs
   function planMusOptions(cur) {
     const names = personNames(), f = state.musIsMus || {}, ck = musKey(cur);
