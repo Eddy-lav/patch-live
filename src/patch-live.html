@@ -8143,14 +8143,31 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (it.kind === "texte") return `<rect class="shape" width="${w}" height="${h}" fill="transparent" stroke="${planSel === it.id ? "#373737" : "none"}" stroke-width="0.03" stroke-dasharray="0.08"/>`;
     if (it.kind === "boite") { // boîtier de patch dessiné comme le vrai (façade noire, XLR femelles au-dessus des mâles, multipins sur les côtés) ; recopie (link) en pointillé avec une flèche
       const lk = planLinkN(it), sw = Math.min(w, h);
-      return `<rect class="shape" x="-0.02" y="-0.02" width="${w + 0.04}" height="${h + 0.04}" rx="0.03" fill="transparent" stroke="${lk ? K.stroke : "none"}" stroke-width="0.035"${lk ? ' stroke-dasharray="0.09 0.06"' : ""}/><g transform="scale(${w} ${h / 0.62})" pointer-events="none">${planBoxArt(boxById(it.ref))}</g>${lk ? `<g pointer-events="none"><circle cx="${w}" cy="0" r="${sw * 0.26}" fill="#fce694" stroke="${K.stroke}" stroke-width="0.02"/><path d="M${w - sw * 0.13} 0h${sw * 0.24}M${w + sw * 0.04} ${-sw * 0.08}l${sw * 0.08} ${sw * 0.08}l${-sw * 0.08} ${sw * 0.08}" fill="none" stroke="${K.stroke}" stroke-width="${sw * 0.05}" stroke-linecap="round" stroke-linejoin="round"/></g>` : ""}`;
+      return `<rect class="shape" x="-0.02" y="-0.02" width="${w + 0.04}" height="${h + 0.04}" rx="0.03" fill="transparent" stroke="${lk ? K.stroke : "none"}" stroke-width="0.035"${lk ? ' stroke-dasharray="0.09 0.06"' : ""}/>${(() => { const A = planBoxAspect(boxById(it.ref)), k = Math.min(w, h / A); return `<g transform="translate(${(w - k) / 2} ${(h - k * A) / 2}) scale(${k})" pointer-events="none">${planBoxArt(boxById(it.ref))}</g>`; })()}${lk ? `<g pointer-events="none"><circle cx="${w}" cy="0" r="${sw * 0.26}" fill="#fce694" stroke="${K.stroke}" stroke-width="0.02"/><path d="M${w - sw * 0.13} 0h${sw * 0.24}M${w + sw * 0.04} ${-sw * 0.08}l${sw * 0.08} ${sw * 0.08}l${-sw * 0.08} ${sw * 0.08}" fill="none" stroke="${K.stroke}" stroke-width="${sw * 0.05}" stroke-linecap="round" stroke-linejoin="round"/></g>` : ""}`;
     }
     return `<rect class="shape" width="${w}" height="${h}" rx="0.04" fill="${K.fill}" stroke="${K.stroke}" stroke-width="0.03">${it.kind === "riser" && it.label ? `<title>${esc(it.label)}</title>` : ""}</rect>`;
   }
   // Boîtier de patch vu de face (d'après un BEST 20 paires) dans un cadre 1 × 0,62 : tôle pliée en bas, façade noire,
   // un ou deux blocs de « femelles au-dessus des mâles », multipins (type Harting) de chaque côté
+  // Hauteur du dessin pour une largeur de 1 : boîtier long d'une rangée (12N) ou boîtier à deux blocs (20H et plus)
+  const planBoxN = (b) => Math.max(2, Math.min(64, (b && boxSize(b)) || 12));
+  const planBoxAspect = (b) => (planBoxN(b) <= 16 ? 0.24 : 0.62);
+  // 12N (d'après la photo d'Eddy) : boîtier long, une rangée de femelles au-dessus des mâles, numéros entre les deux, multipin rond de chaque côté (link)
+  function planBoxArtRow(n) {
+    const x0 = 0.1, x1 = 0.9, pitch = (x1 - x0) / n, f = Math.min(pitch * 0.72, 0.075);
+    let s = `<rect x="0.07" y="0.012" width="0.86" height="0.205" rx="0.006" fill="#2b2d31" stroke="#111214" stroke-width="0.004"/><rect x="0.06" y="0.205" width="0.88" height="0.018" rx="0.004" fill="#3a3d42"/>`;
+    [0.035, 0.965].forEach((x) => { s += `<circle cx="${x}" cy="0.115" r="0.04" fill="#1f2124" stroke="#9ca3af" stroke-width="0.006"/><circle cx="${x}" cy="0.115" r="0.022" fill="#111214"/><circle cx="${x}" cy="0.115" r="0.008" fill="#6b7280"/>`; });
+    for (let c = 0; c < n; c++) {
+      const cx = x0 + c * pitch + pitch / 2;
+      s += `<circle cx="${cx}" cy="0.055" r="${f * 0.5}" fill="#c9ced4"/><circle cx="${cx}" cy="0.055" r="${f * 0.38}" fill="#1f2124"/>` + [[-0.13, -0.1], [0.13, -0.1], [0, 0.14]].map(([dx, dy]) => `<circle cx="${cx + dx * f}" cy="${0.055 + dy * f}" r="${f * 0.055}" fill="#e5e7eb"/>`).join("");
+      s += `<text x="${cx}" y="0.112" text-anchor="middle" dominant-baseline="central" font-size="${f * 0.55}" font-weight="700" font-family='${PLAN_FONT}' fill="#f3f4f6">${c + 1}</text>`;
+      s += `<circle cx="${cx}" cy="0.168" r="${f * 0.5}" fill="#c9ced4"/><circle cx="${cx}" cy="0.168" r="${f * 0.38}" fill="#1f2124"/>` + [[-0.13, -0.08], [0.13, -0.08], [0, 0.12]].map(([dx, dy]) => `<circle cx="${cx + dx * f}" cy="${0.168 + dy * f}" r="${f * 0.075}" fill="#9ca3af"/>`).join("");
+    }
+    return s;
+  }
   function planBoxArt(b) {
-    const n = Math.max(2, Math.min(64, (b && boxSize(b)) || 12)), blocks = n > 8 ? 2 : 1, cols = Math.ceil(n / blocks);
+    const n = planBoxN(b); if (n <= 16) return planBoxArtRow(n);
+    const blocks = 2, cols = Math.ceil(n / blocks);
     const x0 = 0.15, x1 = 0.85, pitch = (x1 - x0) / cols, f = Math.min(pitch * 0.84, 0.11), rows = blocks * 2, rowH = Math.min(0.12, 0.47 / rows), gapB = blocks > 1 ? 0.04 : 0;
     const top = 0.06 + Math.max(0, (0.47 - rows * rowH - gapB) / 2);
     let s = `<path d="M0.04 0.56H0.96L1 0.62H0Z" fill="#b8bec6" stroke="#6b7280" stroke-width="0.006"/><rect x="0.1" y="0.02" width="0.8" height="0.55" fill="#1f2124" stroke="#111214" stroke-width="0.008"/>`;
@@ -8239,6 +8256,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   function planSvgMarkup(forExport, pxW) {
     const P = planState(), fs = Math.max(0.26, Math.min(0.4, P.w / 34));
+    // Boîtiers : proportions du vrai boîtier (12N long et plat, 20H plus haut), la largeur choisie fixe la taille
+    P.items.forEach((it) => { if (it.kind === "boite") { const h = Math.round(it.w * planBoxAspect(boxById(it.ref)) * 100) / 100; if (h > 0) it.h = h; } });
     // Tailles de texte fixes à l'écran (12 px), quel que soit le zoom ou la taille de la scène ; à l'export, proportionnelles à la scène
     let m = 1.2, ppm = pxW ? pxW / (P.w + 2 * m) : 0;
     const px = (n) => (ppm ? n / ppm : 0);
@@ -8404,7 +8423,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       else if (kind === "pied") { it.label = ""; if (ref === "droit") it.pstyle = "droit"; } // pas d'étiquette : le dessin suffit
       else if (kind === "secteur") { const used = new Set(P.items.filter((i) => i.kind === "secteur").map((i) => i.label)); let n = 1; while (used.has("Secteur " + n)) n++; it.label = "Secteur " + n; }
       else it.label = kind === "texte" ? "Texte" : K.lab != null ? K.lab : K.t;
-      if (kind === "boite") { const b = boxById(ref); if (b && b.cote === "Cour") it.x = snap(P.w - 1.5); if (b && b.cote === "Jardin") it.x = 0.75; it.y = snap(P.d - 1.5);
+      if (kind === "boite") { const b = boxById(ref); it.h = Math.round(it.w * planBoxAspect(b) * 100) / 100; if (b && b.cote === "Cour") it.x = snap(P.w - 1.5); if (b && b.cote === "Jardin") it.x = 0.75; it.y = snap(P.d - 1.5);
         const o = planOrig(ref); if (o) { it.link = true; it.w = o.w; it.h = o.h; it.rot = o.rot || 0; it.x = Math.max(-1, Math.min(P.w + 1 - it.w, snap(o.x + 0.75))); it.y = Math.max(-1, Math.min(P.d + 1 - it.h, snap(o.y + 0.5))); } }
       P.items.push(it); planSel = it.id; commit(true);
     });
