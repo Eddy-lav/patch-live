@@ -11650,7 +11650,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const groups = [], seen = new Set();
     segs.forEach((a, ia) => {
       if (seen.has(ia)) return; const g = [a]; seen.add(ia);
-      for (let m = 0; m < g.length; m++) segs.forEach((b, ib) => { if (seen.has(ib) || b.h !== g[m].h || Math.abs(b.c - g[m].c) > 1 || Math.min(b.hi, g[m].hi) - Math.max(b.lo, g[m].lo) < 2) return; seen.add(ib); g.push(b); });
+      for (let m = 0; m < g.length; m++) segs.forEach((b, ib) => { if (seen.has(ib) || b.h !== g[m].h || Math.abs(b.c - g[m].c) > sp - 1 || Math.min(b.hi, g[m].hi) - Math.max(b.lo, g[m].lo) < 2) return; seen.add(ib); g.push(b); });
       if (new Set(g.map((z) => z.k)).size > 1) groups.push(g);
     });
     const shift = new Map();
@@ -11658,7 +11658,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const one = []; g.forEach((z) => { if (!one.some((o) => o.k === z.k)) one.push(z); });
       // Côté où part chaque câble aux deux bouts du tronçon : celui qui part vers le haut (ou la gauche) prend la voie du haut
       const side = (z) => { const P = polys[z.k], a = P[z.i - 1], b = P[z.i + 2], ax = z.h ? 1 : 0; return ((a ? a[ax] : z.c) + (b ? b[ax] : z.c)) / 2 - z.c; };
-      one.sort((x, y) => side(x) - side(y) || x.k - y.k).forEach((z, j) => shift.set(z.k + ":" + z.i, (j - (one.length - 1) / 2) * sp));
+      // Tronçons voisins trop proches (moins de sp, même s'ils ne sont pas alignés) : on les range aussi en voies autour de leur milieu
+      const mid = one.reduce((t, z) => t + z.c, 0) / one.length;
+      one.sort((x, y) => side(x) - side(y) || x.c - y.c || x.k - y.k).forEach((z, j) => shift.set(z.k + ":" + z.i, mid + (j - (one.length - 1) / 2) * sp - z.c));
     });
     return polys.map((pts, k) => {
       const P = pts.map((p) => [p[0], p[1]]);
@@ -11672,21 +11674,27 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function synHops(polys) {
     const segs = polys.map((pts, k) => pts.slice(1).map((q, i) => { const p = pts[i], h = Math.abs(p[1] - q[1]) < 0.01; return { k, i, h, c: h ? p[1] : p[0], lo: h ? Math.min(p[0], q[0]) : Math.min(p[1], q[1]), hi: h ? Math.max(p[0], q[0]) : Math.max(p[1], q[1]) }; }));
     const out = polys.map((pts) => pts.map(() => []));
-    const free = (L, v) => !L.some((z) => Math.abs(z - v) < 2 * SYN_HOP + 4);
+    // Deux croisements trop proches sur un même tronçon : un seul saut plus large qui enjambe les deux (avant, le 2e sautait sur l'autre câble : sauts en zigzag)
+    const near = 2 * SYN_HOP + 4, put = (L, v) => { const z = L.find((e) => v >= e.lo - near && v <= e.hi + near); if (z) { z.lo = Math.min(z.lo, v); z.hi = Math.max(z.hi, v); } else L.push({ lo: v, hi: v }); };
+    const free = (L, v) => !L.some((e) => v >= e.lo - near && v <= e.hi + near);
     const all = segs.flat(), H = all.filter((g) => g.h), V = all.filter((g) => !g.h);
     H.forEach((a) => V.forEach((b) => {
       if (a.k === b.k) return;
       const x = b.c, y = a.c; if (x <= a.lo || x >= a.hi || y <= b.lo || y >= b.hi) return;
-      const okH = x - a.lo >= SYN_HOPGAP && a.hi - x >= SYN_HOPGAP && free(out[a.k][a.i], x), okV = y - b.lo >= SYN_HOPGAP && b.hi - y >= SYN_HOPGAP && free(out[b.k][b.i], y);
-      if (okH) out[a.k][a.i].push(x); else if (okV) out[b.k][b.i].push(y);
+      const okH = x - a.lo >= SYN_HOPGAP && a.hi - x >= SYN_HOPGAP, okV = y - b.lo >= SYN_HOPGAP && b.hi - y >= SYN_HOPGAP && free(out[b.k][b.i], y);
+      if (okH) put(out[a.k][a.i], x); else if (okV) put(out[b.k][b.i], y);
     }));
-    return out.map((L, k) => L.map((hs, i) => { const p = polys[k][i], q = polys[k][i + 1]; if (!q) return hs; const h = Math.abs(p[1] - q[1]) < 0.01, up = h ? q[0] > p[0] : q[1] > p[1]; return hs.sort((a, b) => (up ? a - b : b - a)); }));
+    const one = (e) => (e.hi - e.lo < 0.5 ? e.lo : { v: (e.lo + e.hi) / 2, r: (e.hi - e.lo) / 2 + SYN_HOP });
+    return out.map((L, k) => L.map((hs, i) => { const p = polys[k][i], q = polys[k][i + 1]; hs = hs.map(one); if (!q) return hs; const h = Math.abs(p[1] - q[1]) < 0.01, up = h ? q[0] > p[0] : q[1] > p[1]; return hs.sort((a, b) => (up ? synHv(a) - synHv(b) : synHv(b) - synHv(a))); }));
   }
+  const synHv = (h) => (typeof h === "number" ? h : h.v);
   // Arc d'un saut : toujours vers le haut sur un tronçon horizontal, vers la droite sur un vertical
   function synHopArc(p, q, v) {
-    const h = Math.abs(p[1] - q[1]) < 0.01, s = (h ? q[0] - p[0] : q[1] - p[1]) > 0 ? 1 : -1, r = SYN_HOP;
+    const h = Math.abs(p[1] - q[1]) < 0.01, s = (h ? q[0] - p[0] : q[1] - p[1]) > 0 ? 1 : -1, r = typeof v === "number" ? SYN_HOP : v.r, ry = SYN_HOP + (r > SYN_HOP ? 2 : 0);
+    v = synHv(v);
     const a = h ? [v - s * r, p[1]] : [p[0], v - s * r], b = h ? [v + s * r, p[1]] : [p[0], v + s * r];
-    return { a, b, arc: `A${r} ${r} 0 0 ${s > 0 ? 1 : 0} ${b[0].toFixed(1)} ${b[1].toFixed(1)}` };
+    // saut large : demi-ellipse (même hauteur, plus longue)
+    return { a, b, arc: h ? `A${r} ${ry} 0 0 ${s > 0 ? 1 : 0} ${b[0].toFixed(1)} ${b[1].toFixed(1)}` : `A${ry} ${r} 0 0 ${s > 0 ? 1 : 0} ${b[0].toFixed(1)} ${b[1].toFixed(1)}` };
   }
   function synPathD(pts, hops) {
     let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
@@ -11704,7 +11712,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     for (let i = 0; i + 1 < pts.length; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], L = Math.abs(x1 - x0) + Math.abs(y1 - y0); if (L >= 50 && (!best || L > best.L)) best = { i, L, x0, y0, x1, y1 }; }
     if (!best) return "";
     let t = 0.5, x = best.x0 + (best.x1 - best.x0) * t, y = best.y0 + (best.y1 - best.y0) * t;
-    if ((hops[best.i] || []).some((h) => Math.abs(h - (best.y0 === best.y1 ? x : y)) < 22)) { t = 0.3; x = best.x0 + (best.x1 - best.x0) * t; y = best.y0 + (best.y1 - best.y0) * t; }
+    if ((hops[best.i] || []).some((h) => Math.abs(synHv(h) - (best.y0 === best.y1 ? x : y)) < 22)) { t = 0.3; x = best.x0 + (best.x1 - best.x0) * t; y = best.y0 + (best.y1 - best.y0) * t; }
     return synDuo(x, y, best.x1 !== best.x0 ? 0 : 90, c);
   }
   function synFlow(pts, c, hops) {
@@ -11714,7 +11722,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const ang = x1 > x0 ? 0 : x1 < x0 ? 180 : y1 > y0 ? 90 : -90, n = L > 360 ? 2 : 1;
       for (let k = 1; k <= n; k++) {
         let t = k / (n + 1), x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
-        if ((hops[i] || []).some((h) => Math.abs(h - (y0 === y1 ? x : y)) < 14)) { t += 0.12; x = x0 + (x1 - x0) * t; y = y0 + (y1 - y0) * t; }
+        if ((hops[i] || []).some((h) => Math.abs(synHv(h) - (y0 === y1 ? x : y)) < 14)) { t += 0.12; x = x0 + (x1 - x0) * t; y = y0 + (y1 - y0) * t; }
         s += synChev(x, y, ang, c);
       }
     }
@@ -11780,7 +11788,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     sideK.forEach((ps) => { if (ps.length < 2) return; ps.forEach((p, i) => { const o = (i - (ps.length - 1) / 2) * 14; if (p.vx) p.y += o; else p.x += o; }); });
     // Deux ports presque alignés (quelques px d'écart) : on les aligne pour éviter un minuscule décroché sur le câble
     reqs.forEach((r) => { if (r.a.vx && r.b.vx && r.a.y !== r.b.y && Math.abs(r.a.y - r.b.y) < 8) r.a.y = r.b.y = Math.round(r.a.y + r.b.y) / 2; });
-    const polys = synRouteAll(nodes, reqs), hops = synHops(polys);
+    const polys = synRouteAll(nodes, reqs, { sp: 22 }), hops = synHops(polys);
     synLabSegs = polys.flatMap((pts, k) => pts.slice(1).map((q, i) => { const p = pts[i]; return { x: Math.min(p[0], q[0]) - 3, y: Math.min(p[1], q[1]) - 3, w: Math.abs(q[0] - p[0]) + 6, h: Math.abs(q[1] - p[1]) + 6, k: reqs[k].l ? reqs[k].l.id : "r" + k }; }));
     let lines = "", over = "";
     reqs.forEach((r, k) => {
