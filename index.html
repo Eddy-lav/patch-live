@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "8221203af6";</script>
+<script>window.PL_VER = "88bd1f6c6e";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -10999,7 +10999,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function rrLink(a, b) {
     const pa = RRC_PROTO(a.c), pb = RRC_PROTO(b.c), pr = pa === pb ? pa : protoOfName(a.c.p) || protoOfName(b.c.p) || "";
     const l = { id: nid(), a: { n: a.n, p: a.c.p }, b: { n: b.n, p: b.c.p }, proto: PROTOS[pr] && pr !== "Autre" ? pr : "", cable: "" };
-    synState().links.push(l); return l;
+    synPowerOrient(l); synState().links.push(l); return l;
   }
   // Une plaque retirée du plan de rack emporte ses câbles du synoptique
   function rrDropCabLinks(it) { const S = synState(); if (it && it.kind === "free" && cabPortsOf(it)) S.links = S.links.filter((l) => ![(l.a || {}).n, (l.b || {}).n].includes(it.id)); }
@@ -11397,7 +11397,22 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const big = (e) => /\b(32|63)\s*a\b/i.test((e || {}).p || "") && !/arrivée|report/i.test((e || {}).p || ""), dev = (e) => /^secteur$/i.test(((e || {}).p || "").trim());
     return (big(l.a) && dev(l.b)) || (big(l.b) && dev(l.a)) ? "Une sortie 32 / 63 A alimente d'habitude une plaque (PS32M…) dans le rack, pas l'appareil en direct." : "";
   }
-  const synProtoLab = (p) => (isPowProto(p) ? "⚡ " + p : p);
+  // Le secteur ne va que dans un sens : de la prise de sortie vers l'arrivée (« Arrivée… », « Secteur » d'un appareil)
+  function synPowerOrient(l) {
+    if (!synIsPowerLink(l)) return l;
+    const isIn = (e) => /arriv[ée]e|^\s*secteur(\s*\d+)?\s*$/i.test((e || {}).p || "");
+    if (isIn(l.a) && !isIn(l.b)) { const t = l.a; l.a = l.b; l.b = t; }
+    l.dir = "ab"; return l;
+  }
+  const synProtoLab = (p) => p;
+  // Éclair posé sur le câble secteur : au quart du plus long tronçon (la flèche de sens est au milieu)
+  function synBolt(pts, col) {
+    let best = null, L = 0;
+    for (let i = 0; i + 1 < pts.length; i++) { const l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); if (l > L) { L = l; best = i; } }
+    if (best === null || L < 20) return "";
+    const [x0, y0] = pts[best], [x1, y1] = pts[best + 1], x = x0 + (x1 - x0) * 0.28, y = y0 + (y1 - y0) * 0.28;
+    return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" pointer-events="none"><circle r="8" fill="${col}" stroke="#fff" stroke-width="1.5"/><path d="M1.6 -5.6 L-3.4 0.9 L-0.4 0.9 L-1.6 5.6 L3.4 -0.9 L0.4 -0.9 Z" fill="#fff"/></g>`;
+  }
   function synNodes(all) {
     synSyncAuto();
     const S = synState(), out = [], hidePow = !all && !synPowerGet();
@@ -11757,7 +11772,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const flow = dir ? synFlow(fwd, P.c, dir === "ba" ? fwd.map((_, i) => hp[pts.length - 2 - i] || []) : hp) : r.ring ? "" : synFlow2(pts, P.c, hp);
       const mk = `marker-${dir === "ba" ? "start" : "end"}="url(#ar${synMk(P.c)})"`, both = "";
       const src = dir ? fwd[0] : null, dot = src ? `<circle cx="${src[0].toFixed(1)}" cy="${src[1].toFixed(1)}" r="3.5" fill="${P.c}"/>` : "";
-      const body = `${casing}<path d="${d}" ${synStroke(r.pr, extra).replace('stroke-linecap="round"', 'stroke-linecap="butt" stroke-linejoin="miter"')}${dir ? " " + mk : both}/>${flow}${dot}`;
+      const body = `${casing}<path d="${d}" ${synStroke(r.pr, extra).replace('stroke-linecap="round"', 'stroke-linecap="butt" stroke-linejoin="miter"')}${dir ? " " + mk : both}/>${flow}${dot}${isPowProto(r.pr) ? synBolt(pts, P.c) : ""}`;
       // Appareil sélectionné : ses câbles ressortent, les autres s'effacent (comme le surlignage d'un circuit)
       const dim = sel && !synMulti.size && !(r.ids || []).includes(sel) ? ' opacity="0.25"' : "";
       const nums = r.l && !forExport ? synNumTag(r.a, r.num, P.c) + synNumTag(r.b, r.num, P.c) : "";
@@ -11815,7 +11830,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const y = SYN_TOP + k * SYN_ROW, P = PROTOS[p.proto] || PROTOS.Autre;
       // Prise : on tire un câble depuis ses bouts (gauche / droite), on le lâche sur la prise d'arrivée
       const pick = !forExport && synPickPort && synPickPort.n === n.id && portKey(synPickPort.p) === portKey(p.nom);
-      return `<g class="prt" data-port="${esc(p.nom)}"><rect x="0" y="${y}" width="${n.w}" height="${SYN_ROW}" fill="${pick ? "#fce694" : k % 2 ? "none" : con ? "#424242" : "#f6f8f9"}"/><rect x="0" y="${y + 3}" width="5" height="${SYN_ROW - 6}" fill="${P.c}"/><rect x="${n.w - 5}" y="${y + 3}" width="5" height="${SYN_ROW - 6}" fill="${P.c}"/>
+      return `<g class="prt" data-port="${esc(p.nom)}"><rect x="0" y="${y}" width="${n.w}" height="${SYN_ROW}" fill="${pick ? "#fce694" : k % 2 ? "transparent" : con ? "#424242" : "#f6f8f9"}"/><rect x="0" y="${y + 3}" width="5" height="${SYN_ROW - 6}" fill="${P.c}"/><rect x="${n.w - 5}" y="${y + 3}" width="5" height="${SYN_ROW - 6}" fill="${P.c}"/>
         <text x="12" y="${y + 13}" font-size="12" fill="${ink}">${esc(p.nom)}</text><text x="${n.w - 12}" y="${y + 13}" font-size="11" text-anchor="end" fill="${sub}">${esc([isPowProto(p.proto) ? "⚡" : p.proto !== "Autre" && !portKey(p.nom).includes(portKey(p.proto)) ? p.proto : "", p.n].filter(Boolean).join(" · "))}</text>${forExport ? "" : `<rect class="prth" x="-8" y="${y}" width="16" height="${SYN_ROW}" rx="3"><title>Tirer un câble depuis ${esc(p.nom)}</title></rect><rect class="prth" x="${n.w - 8}" y="${y}" width="16" height="${SYN_ROW}" rx="3"><title>Tirer un câble depuis ${esc(p.nom)}</title></rect>`}</g>`;
     }).join("");
     const title = synFit(n.title, n.w - SYN_IX - (n.loop ? 82 : 66), 14, 700), s = synFit(n.sub, n.w - SYN_IX - 12, 11, 400);
@@ -11847,7 +11862,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const leg = Object.keys(PROTOS).filter((k) => used.has(k));
     const ly = Math.min(...boxes.map((n) => n.y)) - 40, top = ly - 18;
     let lx = x0 + pad;
-    const legend = leg.map((k) => { const s = `<line x1="${lx}" y1="${ly}" x2="${lx + 30}" y2="${ly}" ${synStroke(k)}/><text x="${lx + 36}" y="${ly + 4}" font-size="12" fill="#374151" ${SYN_FONT}>${esc(synProtoLab(k))}</text>`; lx += 52 + synTextW(synProtoLab(k), 12); return s; }).join("");
+    const legend = leg.map((k) => { const s = `<line x1="${lx}" y1="${ly}" x2="${lx + 30}" y2="${ly}" ${synStroke(k)}/>${isPowProto(k) ? synBolt([[lx - 3, ly], [lx + 33, ly]], (PROTOS[k] || PROTOS.Autre).c).replace("0.28", "0.5") : ""}<text x="${lx + 36}" y="${ly + 4}" font-size="12" fill="#374151" ${SYN_FONT}>${esc(synProtoLab(k))}</text>`; lx += 52 + synTextW(synProtoLab(k), 12); return s; }).join("");
     // Tracé à angle droit : la légende dit aussi comment lire les flèches et les sauts
     const legX = !synOrtho() ? "" : (() => {
       let t = ""; lx += 14; const g = "#4b5563";
@@ -11866,7 +11881,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // Câble tiré de prise à prise : le port de départ et celui d'arrivée sont remplis, le protocole suit les prises
   function synPortLink(a, b) {
     const S = synState(), l = { id: nid(), a: { n: a.n, p: a.p }, b: { n: b.n, p: b.p }, proto: "", cable: "" };
-    S.links.push(l); synSel = null; synPickPort = null; commit(true);
+    synPowerOrient(l); S.links.push(l); synSel = null; synPickPort = null; commit(true);
     const all = synNodes(true), t = (id) => (all.find((x) => x.id === id) || {}).title || "?";
     notice(`Câble ${esc(synNum(l, S.links.length - 1))} : ${esc(t(a.n))} · ${esc(a.p)} → ${esc(t(b.n))} · ${esc(b.p)}.`);
   }
