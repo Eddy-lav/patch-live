@@ -1,0 +1,152 @@
+{
+  "version": "2026-12-05",
+  "lisez_moi": "Transports audio, câbles et sources du référentiel de câblage. statut : v = vérifié sur une source citée, a = repris de l'appli (déjà vérifié lors d'un fil précédent), d = déduit / connaissance du métier à confirmer, q = question posée à Eddy (voir questions.md).",
+  "sources": {
+    "digico-sd-optocore": { "titre": "DiGiCo SD Series, manuel, annexe A1.1 Optocore V221 (capacités, ID)", "url": "https://www.manualsdir.com/manuals/460224/digico-sd-series.html?page=100" },
+    "digico-sd-sync": { "titre": "DiGiCo SD Series, manuel, A2.1.3 Audio Sync (maître d'horloge de la loop)", "url": "https://www.manualsdir.com/manuals/460224/digico-sd-series.html?page=108" },
+    "digico-tb101": { "titre": "DiGiCo Technical Bulletin TB 101, fibre Optocore et MADI optique (rév. 09/2019)", "url": "https://support.digico.biz/hc/en-gb/article_attachments/22507297149969" },
+    "digico-sdrack": { "titre": "DiGiCo SD-Rack, page produit", "url": "https://digico.biz/racks/sd-rack" },
+    "digico-orange": { "titre": "DiGiCo Orange Box, page produit (cartes DMI)", "url": "https://digico.biz/interfaces/orange-box" },
+    "optocore-dd4mr": { "titre": "Optocore DD4MR-FX, fiche technique v3.1", "url": "https://optocore.com/wp-content/uploads/2023/03/DD4MR-FX_Datasheet_31.pdf" },
+    "optocore-m8": { "titre": "Optocore M8, fiche technique v3.2", "url": "https://optocore.com/wp-content/uploads/2023/03/M8_Datasheet_3_2.pdf" },
+    "wiki-madi": { "titre": "MADI (AES10), Wikipédia", "url": "https://en.wikipedia.org/wiki/MADI" },
+    "wiki-aes50": { "titre": "AES50 / HyperMAC, Wikipédia", "url": "https://en.wikipedia.org/wiki/AES50" },
+    "midas-dl431": { "titre": "Midas DL431, Product Information Document", "url": "https://www.fullcompass.com/common/files/38478-DL431ProductInformationDocument.pdf" },
+    "kt-dn9650": { "titre": "Klark Teknik DN9650, fiche technique", "url": "https://www.fullcompass.com/common/files/38574-DN9650DataSheet.pdf" },
+    "senn-spectera": { "titre": "Sennheiser Spectera, caractéristiques de la base", "url": "https://docs.cloud.sennheiser.com/en-us/spectera-solution/spectera/spec-base-station.html" },
+    "senn-em6000": { "titre": "Sennheiser EM 6000, caractéristiques", "url": "https://docs.cloud.sennheiser.com/en-us/digital-6000/digital-6000/specs-em6000.html" },
+    "senn-clock": { "titre": "Sennheiser Digital 6000, word clock avec AES3 et Dante", "url": "https://docs.cloud.sennheiser.com/en-us/digital-6000/digital-6000/knowledge-clock-digital.html" },
+    "shure-ad4q": { "titre": "Shure AD4Q, guide utilisateur (face arrière)", "url": "https://goknight.com/content/documentation/AD4Q_guide_en-US%20(1).pdf" },
+    "shure-psm1000": { "titre": "Shure PSM 1000, fiche technique", "url": "https://paris.novelty-group.com/download/materiel_fiches_techniques/PSM_1000_Spec_Sheet.pdf" },
+    "dante-switch": { "titre": "Audinate, fonctions de switch importantes pour Dante", "url": "https://www.getdante.com/support/faq/what-features-are-important-when-purchasing-a-switch" },
+    "dante-redondance": { "titre": "Symetrix, redondance Dante (réseau secondaire séparé)", "url": "https://www.symetrix.co/tech-tips/dante-redundancy" },
+    "appli": { "titre": "Patch Live, données déjà vérifiées dans des fils précédents (commentaires du code src/patch-live.html et mémoire du projet)", "url": "https://github.com/eddy-lav/patch-live" },
+    "dossiers-eddy": { "titre": "Dossiers réels d'Eddy dans Dropbox /01_WORK (listes, patchs, synoptiques, devis de prestataire), lus le 05/12/2026", "url": "" }
+  },
+  "protocoles": {
+    "Optocore": {
+      "nom": "Loop Optocore (fibre DiGiCo SD / Quantum)",
+      "support": "Fibre optique en anneau. Multimode 50/125 µm à 850 nm, OM2 minimum, OM1 (62,5 µm) interdit. Monomode 9/125 µm en option sur commande.",
+      "connecteurs": ["HMA (faisceau élargi, standard tournée)", "opticalCON (LC dans un boîtier XLR)", "LC duplex", "ST"],
+      "canaux": { "48": 504, "96": 504, "note": "Par loop, en comptant entrées + sorties des appareils (mode DiGiCo). Une SD7 / Quantum 7 peut tenir 2 loops = 1008." },
+      "distance_m": { "multimode_2G": 350, "multimode_1G": 700, "monomode": "plusieurs km (au-delà de 2 km : voir DiGiCo)" },
+      "horloge": "L'horloge voyage dans la loop. Maître = appareil d'ID le plus bas, sauf word clock branché sur une console réglée en Word Clock ou sur un SD Rack.",
+      "redondance": "Anneau : chaque appareil a une paire de ports (A/B). Boucler un appareil éteint (« looping out ») ajoute 2 connexions au budget optique.",
+      "statut": "v",
+      "src": ["digico-sd-optocore", "digico-sd-sync", "digico-tb101"]
+    },
+    "MADI": {
+      "nom": "MADI (AES10)",
+      "support": "Coaxial 75 Ω (BNC) ou fibre (SC recommandé ; multimode ou monomode). Un câble par sens : un lien bidirectionnel = 2 coax ou une fibre duplex.",
+      "connecteurs": ["BNC 75 Ω", "SC", "LC (SFP)", "RJ45 (MADI-C DiGiCo, propriétaire)"],
+      "canaux": { "48": 64, "96": 32, "note": "56 canaux en mode 56 (varispeed) à 48 kHz, 28 à 96 kHz. 192 kHz : encore moitié." },
+      "distance_m": { "coax": "env. 100 (au-delà, selon câble)", "fibre_multimode": 2000, "fibre_monomode": "plusieurs dizaines de km" },
+      "horloge": "Le flux MADI ne transporte pas une horloge fiable : prévoir le word clock, ou un appareil qui sait se caler sur le MADI entrant. Toutes les sources MADI d'un même routeur à la même fréquence et la même horloge.",
+      "redondance": "Pas de redondance native : certains appareils doublent le port (ex. SD-Rack : 2 MADI in / 2 out redondants à 48 kHz).",
+      "statut": "v",
+      "src": ["wiki-madi", "digico-sdrack", "appli"]
+    },
+    "Dante": {
+      "nom": "Dante (Audinate)",
+      "support": "Ethernet cuivre Cat5e ou mieux, 100 m max entre deux équipements actifs. Fibre entre switches via SFP.",
+      "connecteurs": ["RJ45 / etherCON", "SFP (fibre entre switches)"],
+      "canaux": { "note": "Selon l'appareil (ex. carte DMI-DANTE : 64 à 48 kHz, 32 à 96 kHz ; DMI-DANTE64@96 : 64 aux deux). Tous les appareils d'un flux à la même fréquence." },
+      "horloge": "Horloge PTP sur le réseau : un appareil est leader, les autres suivent. Un appareil Dante a sa propre horloge, distincte de celle de l'appareil qui le porte (ex. EM 6000 Dante).",
+      "redondance": "Primaire et secondaire sur deux réseaux physiquement séparés (deux switches). Un appareil non redondant va sur le primaire seulement. Brancher les deux ports d'un appareil en mode « switched » sur le même réseau crée une boucle.",
+      "switch": "Gigabit entre switches, switch administrable conseillé, QoS DSCP à priorité stricte (4 files), Energy Efficient Ethernet désactivable (pas de switch non administrable avec EEE).",
+      "statut": "v",
+      "src": ["dante-switch", "dante-redondance", "senn-clock", "appli"]
+    },
+    "AES50": {
+      "nom": "AES50 (SuperMAC, Midas / Klark Teknik / Behringer)",
+      "support": "Câble Cat5e blindé (etherCON), point à point, ni switchable ni routable. 100 m (couche physique Fast Ethernet).",
+      "connecteurs": ["etherCON"],
+      "canaux": { "48": 48, "96": 24, "note": "Par port et par sens. Le DL431 met 24 canaux par port AES50." },
+      "horloge": "L'horloge voyage dans le câble (paires libres) : l'appareil distant se cale sur le port AES50.",
+      "statut": "v",
+      "src": ["wiki-aes50", "midas-dl431"]
+    },
+    "HyperMAC": {
+      "nom": "HyperMAC (Midas / Klark Teknik)",
+      "support": "Gigabit Ethernet à horloge intégrée : Cat5e jusqu'à 100 m, ou fibre multimode OM2 jusqu'à 500 m.",
+      "connecteurs": ["etherCON", "fibre (selon appareil)"],
+      "canaux": { "48": 384, "96": 192, "note": "Bidirectionnels." },
+      "horloge": "Intégrée au lien.",
+      "statut": "v",
+      "src": ["wiki-aes50"]
+    },
+    "AES": {
+      "nom": "AES3 (AES/EBU)",
+      "support": "Paire symétrique 110 Ω (XLR), ou AES3id 75 Ω (BNC). 2 canaux par câble.",
+      "connecteurs": ["XLR 110 Ω", "BNC 75 Ω (AES3id)", "SubD25 épanoui (8 paires)"],
+      "canaux": { "48": 2, "96": 2 },
+      "horloge": "Le récepteur peut se caler sur le flux AES qui arrive. Avec plusieurs liaisons AES, caler tout le monde sur un word clock commun.",
+      "statut": "v",
+      "src": ["senn-clock", "shure-ad4q"]
+    },
+    "Word clock": {
+      "nom": "Word clock",
+      "support": "Coaxial 75 Ω, BNC. Chaîne en « thru » : terminaison 75 Ω sur le dernier appareil seulement.",
+      "connecteurs": ["BNC 75 Ω"],
+      "horloge": "Un seul maître par domaine d'horloge. Un générateur (Rosendahl…) a un nombre fixe de sorties.",
+      "statut": "v",
+      "src": ["shure-ad4q", "senn-em6000", "appli"]
+    },
+    "SoundGrid": {
+      "nom": "Waves SoundGrid",
+      "support": "Ethernet gigabit sur un réseau à lui, switch certifié SoundGrid (vu dans les devis : Netgear GS108 certifié).",
+      "connecteurs": ["RJ45 / etherCON"],
+      "statut": "d",
+      "src": ["dossiers-eddy"]
+    },
+    "AVB": {
+      "nom": "AVB / Milan",
+      "support": "Ethernet, switches compatibles AVB obligatoires (ex. LA-RAK AVB, Avid S6L).",
+      "connecteurs": ["etherCON", "fibre SFP"],
+      "statut": "d",
+      "src": ["dossiers-eddy"]
+    },
+    "Analogique": {
+      "nom": "Analogique ligne / micro",
+      "support": "Paire symétrique, XLR ou jack TRS ; multipaires (12N, 20H, 32M) entre plateau et régie.",
+      "connecteurs": ["XLR", "jack TRS", "multipaire (12N, 20H, 32M…)"],
+      "horloge": "Aucune.",
+      "statut": "d",
+      "src": ["dossiers-eddy"]
+    },
+    "Antenne": {
+      "nom": "HF : antennes, distribution et combinaison",
+      "support": "Coaxial 50 Ω (BNC ou N) — ne pas confondre avec le 75 Ω du word clock et du MADI. Grandes longueurs en RG8 / RG213. Spectera : antennes DAD sur Cat5e S/UTP avec PoE, 100 m max.",
+      "connecteurs": ["BNC 50 Ω", "N 50 Ω", "RJ45 (antennes Spectera DAD)", "opticalCON (RF sur fibre)"],
+      "statut": "v",
+      "src": ["senn-em6000", "shure-ad4q", "senn-spectera"]
+    },
+    "Réseau": {
+      "nom": "Réseau de contrôle (IP)",
+      "support": "Ethernet ; un réseau de contrôle HF séparé dans les dossiers d'Eddy (switch dédié), relié par fibre SFP d'une régie à l'autre.",
+      "connecteurs": ["RJ45 / etherCON", "SFP"],
+      "statut": "d",
+      "src": ["dossiers-eddy"]
+    }
+  },
+  "cables": [
+    { "id": "fibre-hma", "nom": "Fibre tactique HMA (multimode)", "protocoles": ["Optocore", "HyperMAC"], "notes": "Standard tournée DiGiCo : connecteur sans contact, pas d'usure. 0,75 à 1,25 dB par connexion.", "statut": "v", "src": ["digico-tb101"] },
+    { "id": "fibre-smartbeam-quad", "nom": "Fibre SmartBeam QUAD multimode (4 brins)", "protocoles": ["Optocore", "MADI", "Réseau", "Dante"], "notes": "Vue dans les devis d'Eddy pour relier les consoles DiGiCo ; s'épanouit en 4 LC (épanoui QUAD vers 4×LC) pour un switch SFP.", "statut": "d", "src": ["dossiers-eddy"] },
+    { "id": "fibre-opticalcon-duo", "nom": "Fibre opticalCON DUO", "protocoles": ["Optocore", "MADI", "Réseau"], "notes": "LC duplex dans un boîtier robuste. Monomode APC pour la RF sur fibre.", "statut": "v", "src": ["digico-tb101"] },
+    { "id": "coax-bnc-75", "nom": "Coaxial BNC 75 Ω", "protocoles": ["MADI", "Word clock", "AES"], "notes": "Un câble par sens pour le MADI (in + out = 2 câbles).", "statut": "v", "src": ["wiki-madi"] },
+    { "id": "coax-bnc-50", "nom": "Coaxial BNC 50 Ω (RG58 court, RG8 / RG213 long)", "protocoles": ["Antenne"], "notes": "Antennes, distribution, combineurs. Pas interchangeable avec le 75 Ω.", "statut": "v", "src": ["senn-em6000", "dossiers-eddy"] },
+    { "id": "cat5e", "nom": "Câble Cat5e / Cat6 (etherCON)", "protocoles": ["Dante", "AES50", "HyperMAC", "SoundGrid", "AVB", "Réseau", "Antenne"], "notes": "100 m max entre deux équipements actifs. AES50 : blindé obligatoire.", "statut": "v", "src": ["wiki-aes50", "senn-spectera"] },
+    { "id": "xlr-110", "nom": "Câble XLR 110 Ω (AES3)", "protocoles": ["AES"], "notes": "Un câble micro « standard » marche sur de courtes longueurs, pas sur un multipaire long.", "statut": "d", "src": [] },
+    { "id": "multi-analogique", "nom": "Multipaire analogique (12N, 20H, 32M…)", "protocoles": ["Analogique", "AES"], "notes": "12N = 12 paires, 20H = 20 paires (notation d'Eddy). Paires 110 Ω si on y passe de l'AES.", "statut": "a", "src": ["appli"] },
+    { "id": "sfp", "nom": "Module SFP (1000BASE-SX multimode LC, ou monomode)", "protocoles": ["Dante", "Réseau", "AVB"], "notes": "Relie deux switches entre régies par fibre ; même type de module aux deux bouts.", "statut": "d", "src": ["dossiers-eddy"] }
+  ],
+  "convertisseurs": [
+    { "de": "Optocore", "vers": "MADI", "appareils": ["DD4MR-FX", "M8", "Orange Box + DMI-OPTO", "SD-Rack (ports MADI)"], "statut": "v" },
+    { "de": "MADI", "vers": "Dante", "appareils": ["Orange Box (DMI-MADI + DMI-DANTE)", "DirectOut EXBOX.MD", "DN9650 + module Dante", "DAD Core 256"], "statut": "v" },
+    { "de": "AES50", "vers": "MADI / Dante", "appareils": ["Klark Teknik DN9650 (ASRC, 64 canaux bidirectionnels)"], "statut": "v" },
+    { "de": "HyperMAC", "vers": "AES50", "appareils": ["Klark Teknik DN9680 (8 ports AES50)", "Midas AS 80 (HMAC redondant)"], "statut": "a" },
+    { "de": "MADI coax", "vers": "MADI optique", "appareils": ["SSL Opti-Coax", "DirectOut SPLIT.CONVERTER", "RME MADI Bridge"], "statut": "d" },
+    { "de": "MADI 96 kHz", "vers": "MADI 48 kHz", "appareils": ["DirectOut MADI.SRC", "SD-Rack (une sortie MADI rééchantillonnée à 48 kHz)"], "statut": "v" },
+    { "de": "MADI", "vers": "ordinateur (USB / Thunderbolt)", "appareils": ["RME MADIface USB / XT", "DiGiGrid MGB (SoundGrid)", "DAD Core 256"], "statut": "d" }
+  ]
+}

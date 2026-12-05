@@ -1,0 +1,259 @@
+{
+  "version": "2026-12-05",
+  "lisez_moi": "Un appareil = ses ports (protocole, connecteur, sens, canaux à 48 et 96 kHz), son horloge, sa hauteur et ce qu'il lui faut pour marcher. « appli » donne la clé de l'appareil dans Patch Live (RACK_PRESETS, EXTRA_MODELS, DMI, HFDEV_MODELS, CONS_MODELS). statut : v vérifié (source citée), a repris de l'appli, d déduit à confirmer, q question à Eddy. Les sources sont dans protocoles.json.",
+  "appareils": [
+    {
+      "id": "digico-quantum7", "nom": "DiGiCo Quantum 7 (et SD7 Quantum)", "famille": "Console", "appli": "CONS_MODELS « DiGiCo Quantum 7 »",
+      "ports": [
+        { "nom": "Optocore A/B (×2 loops)", "proto": "Optocore", "sens": "io", "notes": "Jusqu'à 2 loops = 1008 canaux." },
+        { "nom": "MADI 1-8", "proto": "MADI", "connecteur": "BNC", "sens": "io", "canaux": { "48": 64, "96": 32 }, "notes": "8 ports à 48 kHz, 4 à 96 kHz." },
+        { "nom": "DMI 1-2", "proto": "selon carte", "sens": "io", "notes": "Cartes DMI (MADI, Dante, Waves, AES…)." },
+        { "nom": "Local In 1-12 / Local Out 1-12", "proto": "Analogique", "connecteur": "XLR", "sens": "io" },
+        { "nom": "AES In/Out 12 canaux", "proto": "AES", "sens": "io" },
+        { "nom": "Talkback", "proto": "Analogique", "sens": "in" },
+        { "nom": "Word clock in/out", "proto": "Word clock", "connecteur": "BNC", "sens": "io" }
+      ],
+      "horloge": ["Optocore", "Word clock", "Interne"], "frequences": [48, 96],
+      "id_loop": "1 à 10 (deux moteurs = deux ID qui se suivent)",
+      "statut": "a", "src": ["appli", "digico-sd-optocore"]
+    },
+    {
+      "id": "digico-quantum338", "nom": "DiGiCo Quantum 338", "famille": "Console", "appli": "CONS_MODELS « DiGiCo Quantum 338 »",
+      "ports": [
+        { "nom": "Optocore A/B", "proto": "Optocore", "sens": "io" },
+        { "nom": "MADI 1-6", "proto": "MADI", "connecteur": "BNC", "sens": "io", "canaux": { "48": 64, "96": 32 }, "notes": "6 ports à 48 kHz, 3 à 96 kHz." },
+        { "nom": "DMI 1-2", "proto": "selon carte", "sens": "io" },
+        { "nom": "Local In/Out 8", "proto": "Analogique", "sens": "io" },
+        { "nom": "AES 8 canaux", "proto": "AES", "sens": "io" },
+        { "nom": "Word clock in/out", "proto": "Word clock", "connecteur": "BNC", "sens": "io" }
+      ],
+      "horloge": ["Optocore", "Word clock", "Interne"], "frequences": [48, 96], "id_loop": "1 à 10",
+      "statut": "a", "src": ["appli"]
+    },
+    {
+      "id": "digico-quantum852", "nom": "DiGiCo Quantum 852", "famille": "Console", "appli": "CONS_MODELS « DiGiCo Quantum 852 »",
+      "ports": [
+        { "nom": "Optocore A/B", "proto": "Optocore", "sens": "io" },
+        { "nom": "MADI 1-8", "proto": "MADI", "connecteur": "BNC", "sens": "io", "canaux": { "48": 64, "96": 32 }, "notes": "8 ports à 48 kHz, 4 à 96 kHz." },
+        { "nom": "DMI 1-2", "proto": "selon carte", "sens": "io" },
+        { "nom": "Word clock in/out", "proto": "Word clock", "connecteur": "BNC", "sens": "io" }
+      ],
+      "horloge": ["Optocore", "Word clock", "Interne"], "frequences": [48, 96], "id_loop": "1 à 10",
+      "notes": "Locaux pas encore renseignés dans l'appli (LOCAL_SPEC).",
+      "statut": "a", "src": ["appli"]
+    },
+    {
+      "id": "digico-sd-famille", "nom": "DiGiCo SD5 / SD7 / SD10 / SD12", "famille": "Console", "appli": "CONS_MODELS « DiGiCo SD… »",
+      "ports": [
+        { "nom": "Optocore A/B", "proto": "Optocore", "sens": "io", "notes": "En option sur certaines (SD10/SD12 : selon version)." },
+        { "nom": "MADI", "proto": "MADI", "connecteur": "BNC", "sens": "io", "canaux": { "48": 64, "96": 32 }, "notes": "SD7 et SD5 : 4 ports ; SD10 et SD12 : 2 ports (SD12 + 2 DMI)." },
+        { "nom": "Opto Send", "proto": "Optocore", "sens": "out", "notes": "Envoi logiciel de la console sur la loop, sous son ID : prend des canaux de la loop sans boîtier." }
+      ],
+      "horloge": ["Optocore", "Word clock", "Interne"], "frequences": [48, 96], "id_loop": "1 à 10",
+      "limites": "Carte Optocore : 496 in / 496 out ; routage simultané 384 in / 384 out en comptant locaux et MADI (manuel SD, génération SD7).",
+      "statut": "v", "src": ["digico-sd-optocore", "appli"]
+    },
+    {
+      "id": "digico-sdrack", "nom": "DiGiCo SD-Rack", "famille": "Stage rack", "appli": "RACK_PRESETS.sd", "u": 10,
+      "ports": [
+        { "nom": "14 emplacements de cartes 8 voies", "proto": "Analogique / AES / AES42 / ADAT…", "sens": "io", "canaux": { "48": 56, "96": 56 }, "notes": "56 entrées et 56 sorties maximum. Cartes 32 bits (ADC32B / DAC32B) dans le parc d'Eddy." },
+        { "nom": "Optocore A/B", "proto": "Optocore", "sens": "io", "notes": "En option (sinon MADI seul)." },
+        { "nom": "MADI 1-2 in / 1-2 out", "proto": "MADI", "connecteur": "BNC", "sens": "io", "notes": "À 48 kHz : 56 canaux doublés (redondance). À 96 kHz : 56 canaux répartis sur les 2 ports. Une sortie MADI peut être rééchantillonnée à 48 kHz (split broadcast)." },
+        { "nom": "Word clock", "proto": "Word clock", "connecteur": "BNC", "sens": "in", "notes": "Un word clock branché ici en fait le maître de la loop (sauf console calée en Word Clock)." }
+      ],
+      "horloge": ["Optocore", "Word clock", "MADI"], "frequences": [48, 96], "id_loop": "11 à 24 (1 à 10 ne marchent pas sur la loop)",
+      "alim": "Double alimentation remplaçable à chaud",
+      "statut": "v", "src": ["digico-sdrack", "digico-sd-optocore", "digico-sd-sync"]
+    },
+    {
+      "id": "digico-sdmini", "nom": "DiGiCo SD-Mini Rack", "famille": "Stage rack", "appli": "RACK_PRESETS.sdmini / EXTRA_MODELS.sdmini",
+      "ports": [
+        { "nom": "4 emplacements de cartes 8 voies", "proto": "Analogique…", "sens": "io", "notes": "32 voies en tout, entrées ou sorties." },
+        { "nom": "Optocore A/B", "proto": "Optocore", "sens": "io" },
+        { "nom": "MADI main / aux in/out", "proto": "MADI", "connecteur": "BNC", "sens": "io" },
+        { "nom": "Word clock in", "proto": "Word clock", "sens": "in" }
+      ],
+      "horloge": ["Optocore", "Word clock", "MADI"], "frequences": [48, 96], "id_loop": "11 à 24",
+      "statut": "a", "src": ["appli"]
+    },
+    {
+      "id": "digico-orange", "nom": "DiGiCo Orange Box", "famille": "Convertisseur", "appli": "RACK_PRESETS.orange + DMI", "u": 2,
+      "ports": [
+        { "nom": "Slot A / Slot B (DMI)", "proto": "selon carte", "sens": "io", "notes": "DMI-MADI-B (BNC, 64), DMI-MADI-C (RJ45, 64), DMI-DANTE (64 à 48k / 32 à 96k), DMI-DANTE64@96, DMI-OPTO (lien loop), DMI-AES (SRC en entrée), DMI-MIC, ADC, DAC, AVB, Waves, Hydra 2 (48 kHz seulement), Aviom (48 kHz seulement)." }
+      ],
+      "horloge": ["selon carte (Optocore, MADI, Dante, word clock)"], "frequences": [48, 96],
+      "alim": "Double alimentation",
+      "usage": "Passer d'un format à l'autre : la carte du slot A parle à la carte du slot B.",
+      "statut": "v", "src": ["digico-orange", "appli"]
+    },
+    {
+      "id": "optocore-dd4mr", "nom": "Optocore DD4MR-FX", "famille": "Interface Optocore ↔ MADI", "appli": "RACK_PRESETS.dd4mr", "u": 1,
+      "ports": [
+        { "nom": "MADI 1-2 in / out", "proto": "MADI", "connecteur": "BNC 75 Ω", "sens": "io", "canaux": { "48": 64 }, "notes": "56 ou 64 par port ; 128 in / 128 out au total." },
+        { "nom": "LINK (Optocore)", "proto": "Optocore", "connecteur": "LC duplex", "sens": "io", "notes": "Multimode 50 µm 700 m ; monomode 70 km sur demande." },
+        { "nom": "SANE 1-2", "proto": "SANE", "connecteur": "RJ45", "sens": "io", "notes": "Jusqu'à 256 canaux." },
+        { "nom": "LAN 1-2", "proto": "Réseau", "connecteur": "RJ45", "sens": "io" },
+        { "nom": "Word clock in / out", "proto": "Word clock", "connecteur": "BNC 75 Ω", "sens": "io", "notes": "Entrée 1 kΩ ou 75 Ω réglable." }
+      ],
+      "horloge": ["Optocore", "Word clock"], "frequences": [44.1, 48, 88.2, 96, 176.4, 192],
+      "alim": "Double alimentation 100–240 V",
+      "statut": "v", "src": ["optocore-dd4mr"]
+    },
+    {
+      "id": "optocore-m8", "nom": "Optocore M8 (mode DiGiCo)", "famille": "Routeur MADI sur la loop", "appli": "RACK_PRESETS.m8 + DMI.M8_MADI", "u": 1,
+      "ports": [
+        { "nom": "MADI 1-4", "proto": "MADI", "sens": "io", "canaux": { "48": 64, "96": 32 }, "notes": "56 / 28 en MADI 56." },
+        { "nom": "Optocore A/B", "proto": "Optocore", "sens": "io" }
+      ],
+      "limites": "Bus mode DiGiCo : 128 in / 128 out à 48 kHz, 64 / 64 à 96 kHz ; la console alloue par blocs de 8. Toutes les sources MADI sur la même horloge et la même fréquence.",
+      "horloge": ["Optocore"], "frequences": [48, 96], "id_loop": "11 à 24",
+      "statut": "a", "src": ["appli", "optocore-m8"]
+    },
+    {
+      "id": "midas-dl431", "nom": "Midas DL431", "famille": "Splitter micro 24 × 3", "appli": "RACK_PRESETS.num", "u": 6,
+      "ports": [
+        { "nom": "24 entrées micro/ligne", "proto": "Analogique", "connecteur": "XLR", "sens": "in" },
+        { "nom": "AES50 A / B (+ secours X / Y)", "proto": "AES50", "connecteur": "etherCON", "sens": "out", "canaux": { "96": 24 }, "notes": "24 canaux par port, 2 ports doublés pour la redondance." },
+        { "nom": "48 sorties split arrière + 24 sorties isolées transfo face avant", "proto": "Analogique", "connecteur": "XLR", "sens": "out", "notes": "Ce sont des splits des 24 entrées, pas des retours console." }
+      ],
+      "horloge": ["AES50"], "frequences": [96],
+      "remarque": "Pas de retours console : l'appli lui met 8 sorties par défaut (voir questions.md, Q2).",
+      "statut": "v", "src": ["midas-dl431"]
+    },
+    {
+      "id": "kt-dn9680", "nom": "Klark Teknik DN9680", "famille": "Extender AES50", "appli": "EXTRA_MODELS.dn9680",
+      "ports": [
+        { "nom": "Snake HMAC", "proto": "HyperMAC", "sens": "io" },
+        { "nom": "AES50 1-8", "proto": "AES50", "connecteur": "etherCON", "sens": "io" },
+        { "nom": "Réseau (contrôle)", "proto": "Réseau", "sens": "io" }
+      ],
+      "horloge": ["HyperMAC / AES50"], "statut": "a", "src": ["appli"]
+    },
+    {
+      "id": "midas-as80", "nom": "Midas AS 80", "famille": "Convertisseur HMAC redondant", "appli": "EXTRA_MODELS.as80",
+      "ports": [
+        { "nom": "Port A (HMAC)", "proto": "HyperMAC", "sens": "io" },
+        { "nom": "Port X / Y (HMAC)", "proto": "HyperMAC", "sens": "io" }
+      ],
+      "horloge": ["HyperMAC"], "statut": "a", "src": ["appli"]
+    },
+    {
+      "id": "kt-dn9650", "nom": "Klark Teknik DN9650", "famille": "Pont AES50 ↔ réseau", "appli": "EXTRA_MODELS.dn9650", "u": 1,
+      "ports": [
+        { "nom": "AES50 A / B / C", "proto": "AES50", "connecteur": "etherCON", "sens": "io", "canaux": { "48": 24, "96": 24 }, "notes": "Avec horloge AES50 extérieure, chaque port se règle à part." },
+        { "nom": "Slot module", "proto": "selon module", "sens": "io", "notes": "KT-DANTE64 (64), KT-MADI (64), KT-AES50 (48), KT-USB (48)." },
+        { "nom": "Word clock in (75 Ω) / out", "proto": "Word clock", "connecteur": "BNC", "sens": "io" }
+      ],
+      "limites": "Convertisseur de fréquence (ASRC) bidirectionnel de 64 canaux entre les deux domaines ; contournable pour lier les deux horloges.",
+      "horloge": ["AES50", "Réseau (module)", "Word clock", "Interne", "Black burst"], "frequences": [48, 96],
+      "statut": "v", "src": ["kt-dn9650"]
+    },
+    {
+      "id": "ssl-ml3232", "nom": "SSL ML32.32", "famille": "Stage rack MADI", "appli": "EXTRA_MODELS.ml32", "u": 5,
+      "ports": [
+        { "nom": "32 entrées micro/ligne, 32 sorties + 32 sorties split", "proto": "Analogique", "sens": "io" },
+        { "nom": "MADI principal / secours", "proto": "MADI", "sens": "io" }
+      ],
+      "usage": "Relié à la console SSL par un concentrateur Blacklight II (512 in/out MADI).",
+      "statut": "d", "src": ["dossiers-eddy", "appli"]
+    },
+    {
+      "id": "senn-spectera-base", "nom": "Sennheiser Spectera (base)", "famille": "HF bidirectionnelle", "appli": "RACK_PRESETS.spectera + DMI.SPX_*", "u": 1,
+      "ports": [
+        { "nom": "Dante primaire / secondaire", "proto": "Dante", "connecteur": "RJ45 durci 1 Gb", "sens": "io", "canaux": { "48": 32, "96": 32 } },
+        { "nom": "Slots MADI 1-2 (carte OM optique ou BNC)", "proto": "MADI", "sens": "io", "canaux": { "48": 32, "96": 32 }, "notes": "Fréquence réglable par interface." },
+        { "nom": "Antennes DAD 1-4", "proto": "Antenne", "connecteur": "RJ45 PoE", "sens": "io", "notes": "Cat5e S/UTP, 100 m max." },
+        { "nom": "Word clock in / out", "proto": "Word clock", "connecteur": "BNC 75 Ω", "sens": "io" },
+        { "nom": "Contrôle", "proto": "Réseau", "connecteur": "RJ45 1 Gb", "sens": "io" }
+      ],
+      "limites": "32 entrées (ears) et 32 sorties (micros) en tout, prises sur les interfaces ; 2 porteuses RF.",
+      "horloge": ["Word clock", "Dante", "MADI"], "frequences": [48, 96],
+      "alim": "Double alimentation, 70 W",
+      "statut": "v", "src": ["senn-spectera", "appli"]
+    },
+    {
+      "id": "senn-em6000", "nom": "Sennheiser EM 6000 (et EM 6000 Dante)", "famille": "Récepteur HF 2 voies", "appli": "HFDEV_MODELS « EM 6000 »", "u": 1,
+      "ports": [
+        { "nom": "Sorties analogiques 1-2", "proto": "Analogique", "connecteur": "XLR + jack 6,35", "sens": "out" },
+        { "nom": "Sortie AES3", "proto": "AES", "connecteur": "XLR", "sens": "out", "canaux": { "48": 2, "96": 2 } },
+        { "nom": "Dante primaire / secondaire (version Dante)", "proto": "Dante", "sens": "out" },
+        { "nom": "Word clock in / out", "proto": "Word clock", "connecteur": "BNC 75 Ω", "sens": "io" },
+        { "nom": "Antennes A / B + recopie", "proto": "Antenne", "connecteur": "BNC 50 Ω", "sens": "io", "notes": "Alimente les boosters (12 V, 200 mA). Jusqu'à 8 EM 6000 en cascade." },
+        { "nom": "Réseau", "proto": "Réseau", "connecteur": "RJ45", "sens": "io" }
+      ],
+      "horloge": ["Interne", "Word clock", "AES3 (le récepteur se cale sur le flux)"], "frequences": [48, 96],
+      "statut": "v", "src": ["senn-em6000", "senn-clock"]
+    },
+    {
+      "id": "shure-ad4q", "nom": "Shure Axient Digital AD4Q (AD4D : 2 voies)", "famille": "Récepteur HF 4 voies", "appli": "HFDEV_MODELS « AD4Q »", "u": 1,
+      "ports": [
+        { "nom": "Sorties 1-4", "proto": "Analogique", "connecteur": "XLR + jack 6,35 (transfo)", "sens": "out" },
+        { "nom": "AES3 (sur sorties 3 et 4)", "proto": "AES", "connecteur": "XLR", "sens": "out", "canaux": { "48": 4 }, "notes": "Activer l'AES3 coupe les XLR analogiques 1 et 2." },
+        { "nom": "Dante primaire / secondaire + contrôle 1-2", "proto": "Dante", "connecteur": "RJ45", "sens": "out", "notes": "Mode séparé/redondant (usine) ou switché." },
+        { "nom": "Word clock in / thru", "proto": "Word clock", "connecteur": "BNC", "sens": "io", "notes": "Terminaison 75 Ω si rien après." },
+        { "nom": "Antennes A / B + cascade C / D", "proto": "Antenne", "connecteur": "BNC 50 Ω", "sens": "io", "notes": "Cascade vers un seul récepteur, de la même bande." }
+      ],
+      "horloge": ["Interne", "Word clock (pour l'AES3)", "Dante"], "statut": "v", "src": ["shure-ad4q"]
+    },
+    {
+      "id": "shure-p10t", "nom": "Shure PSM 1000 P10T", "famille": "Émetteur ears 2 voies", "appli": "HFDEV_MODELS « P10T »", "u": 1,
+      "ports": [
+        { "nom": "Entrées L / R par voie", "proto": "Analogique", "connecteur": "XLR / jack combo", "sens": "in", "notes": "+4 dBu ou –10 dBV. Pas d'entrée numérique." },
+        { "nom": "Loop out", "proto": "Analogique", "sens": "out" },
+        { "nom": "Antenne par voie", "proto": "Antenne", "connecteur": "50 Ω", "sens": "out", "notes": "10, 50 ou 100 mW. Vers un combineur (PA821A, AD8C) dès qu'il y a plusieurs émetteurs." },
+        { "nom": "Ethernet 1-2", "proto": "Réseau", "sens": "io" }
+      ],
+      "horloge": [], "statut": "v", "src": ["shure-psm1000"]
+    },
+    {
+      "id": "wisycom-mtk952", "nom": "Wisycom MTK952", "famille": "Émetteur ears 2 voies", "appli": "HFDEV_MODELS « MTK952 »", "u": 1,
+      "ports": [
+        { "nom": "Entrées audio", "proto": "Analogique", "sens": "in", "notes": "À confirmer (voir questions.md, Q9)." },
+        { "nom": "Antennes", "proto": "Antenne", "sens": "out", "notes": "Combineur CSI16T pour 8 émetteurs (devis vu)." }
+      ],
+      "statut": "q", "src": ["dossiers-eddy"]
+    },
+    {
+      "id": "dad-core256", "nom": "DAD Core 256", "famille": "Interface Thunderbolt · Dante · MADI", "appli": "EXTRA_MODELS.core256",
+      "ports": [
+        { "nom": "Thunderbolt 1-2", "proto": "Autre", "sens": "io" },
+        { "nom": "NET 1-2 (Dante)", "proto": "Dante", "sens": "io", "notes": "Jusqu'à 256 canaux." },
+        { "nom": "MADI in / out", "proto": "MADI", "sens": "io" },
+        { "nom": "WC / VBB in, WC out", "proto": "Word clock", "connecteur": "BNC", "sens": "io" }
+      ],
+      "statut": "a", "src": ["appli"]
+    },
+    {
+      "id": "rme-madiface", "nom": "RME MADIface USB / XT", "famille": "Interface ordinateur MADI", "appli": "",
+      "ports": [ { "nom": "MADI (BNC et/ou optique)", "proto": "MADI", "sens": "io" }, { "nom": "USB", "proto": "Autre", "sens": "io" } ],
+      "usage": "Dans les dossiers d'Eddy : Mac de defeedback branché sur un port MADI de la console (32 canaux), WaveTool en coordination.",
+      "statut": "d", "src": ["dossiers-eddy"]
+    },
+    {
+      "id": "waves-extreme", "nom": "Waves SoundGrid Extreme Server", "famille": "Serveur de plugins", "appli": "EXTRA_MODELS.sgextreme",
+      "ports": [ { "nom": "SoundGrid (+ secours)", "proto": "SoundGrid", "sens": "io" } ],
+      "usage": "Branché sur le port Waves de la console (64 canaux dans le dossier de 2027), PC SuperRack sur le même réseau SoundGrid.",
+      "statut": "d", "src": ["dossiers-eddy", "appli"]
+    },
+    {
+      "id": "rosendahl", "nom": "Rosendahl Nanoclocks / Nanosyncs HD", "famille": "Générateur d'horloge", "appli": "CLK_GENS",
+      "ports": [ { "nom": "Sorties word clock", "proto": "Word clock", "connecteur": "BNC 75 Ω", "sens": "out", "notes": "Nanoclocks 12, Nanosyncs HD 8 (d'après l'appli)." } ],
+      "statut": "a", "src": ["appli"]
+    },
+    {
+      "id": "netgear-gs724t", "nom": "Netgear GS724T (switch administrable 24 ports + 2 SFP)", "famille": "Réseau",
+      "usage": "Un switch Dante primaire + un secondaire dans le rack monitor ; un switch pour le contrôle HF ; un SFP pour relier les régies en fibre.",
+      "statut": "d", "src": ["dossiers-eddy"]
+    },
+    {
+      "id": "shure-pa821a", "nom": "Shure PA821A / AD8C, Wisycom CSI16T, Sennheiser AC 3000", "famille": "Combineurs d'émetteurs", "appli": "EXTRA_MODELS.pa821 / ad8c / csi16t / ac3000",
+      "ports": [ { "nom": "Entrées RF des émetteurs", "proto": "Antenne", "connecteur": "BNC 50 Ω", "sens": "in", "notes": "PA821A et AD8C : 8 ; CSI16T : 16 ; AC 3000 : 8." }, { "nom": "Sortie antenne", "proto": "Antenne", "sens": "out" } ],
+      "statut": "a", "src": ["appli"]
+    },
+    {
+      "id": "shure-ua845", "nom": "Shure UA845 / AXT630, Sennheiser ASA 3000", "famille": "Distributions d'antennes", "appli": "EXTRA_MODELS.ua845 / axt630",
+      "ports": [ { "nom": "Antennes A / B in", "proto": "Antenne", "sens": "in" }, { "nom": "Sorties A/B vers récepteurs", "proto": "Antenne", "sens": "out", "notes": "UA845 : 5 récepteurs ; AXT630 : 4 ; ASA 3000 : 8 (devis vu)." } ],
+      "statut": "a", "src": ["appli", "dossiers-eddy"]
+    }
+  ]
+}
