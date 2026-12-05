@@ -16267,7 +16267,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // ---------- Dropbox : ouvrir, enregistrer, travailler à plusieurs sur le même fichier ----------
   // Le .xlsx dans Dropbox est la référence. L'appli l'enregistre seule après chaque modif, surveille ses changements
   // et fusionne ligne par ligne les modifs des autres (fusion à trois : dernière version commune, la mienne, la leur).
-  const DBX_KEY = "";
+  const DBX_KEY = "bqc4ssfd8j8hire";
   const DBX_ON = !!DBX_KEY && window.top === window.self && /^https?:$/.test(location.protocol);
   const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } };
