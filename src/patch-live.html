@@ -11393,6 +11393,20 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     l.dir = "ab"; return l;
   }
   const synProtoLab = (p) => p;
+  const SYN_FR_TOP = 34, SYN_FR_PAD = 22;
+  // Cadre de chaque flight rack (plan de rack) autour de ses appareils, avec son nom ; les appareils d'une loop gardent leur étiquette
+  function synFrames(nodes) {
+    const m = new Map();
+    nodes.forEach((n) => { if (n.frIn) m.set(n.fr.k, [...(m.get(n.fr.k) || []), n]); });
+    return [...m.values()].map((ns) => {
+      const fr = ns[0].fr, x = Math.min(...ns.map((n) => n.x)) - SYN_FR_PAD, y = Math.min(...ns.map((n) => n.y)) - SYN_FR_TOP;
+      return { fr, x, y, w: Math.max(...ns.map((n) => n.x + n.w)) + SYN_FR_PAD - x, h: Math.max(...ns.map((n) => n.y + n.h)) + SYN_FR_PAD - y };
+    });
+  }
+  function synFrameMarkup(f) {
+    const t = "▤ " + f.fr.nom, w = synTextW(t, 13, 700) + 20;
+    return `<g class="frm" pointer-events="none"><rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="12" fill="${f.fr.col}" fill-opacity="0.06" stroke="${f.fr.col}" stroke-width="2"/><rect x="${f.x + 12}" y="${f.y - 11}" width="${w.toFixed(0)}" height="22" rx="11" fill="${f.fr.col}"/><text x="${f.x + 22}" y="${f.y + 4.5}" font-size="13" font-weight="700" fill="#fff" ${SYN_FONT}>${esc(t)}</text><title>Flight rack ${esc(f.fr.nom)}</title></g>`;
+  }
   const SYN_FR_COLS = ["#0e7490", "#7c3aed", "#b45309", "#be185d", "#15803d", "#1d4ed8", "#a16207", "#4b5563"];
   // Éclair posé sur le câble secteur : au quart du plus long tronçon (la flèche de sens est au milieu)
   function synBolt(pts, col) {
@@ -11439,8 +11453,11 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function synPlace(nodes) {
     const S = synState(), auto = {};
     let x0 = 0, hLoops = 0;
+    // Un appareil de loop rangé dans un flight rack avec d'autres appareils va dans le cadre de ce rack (le câble Optocore le suit)
+    const frCount = new Map(); nodes.forEach((n) => { if (n.fr) frCount.set(n.fr.k, (frCount.get(n.fr.k) || 0) + 1); });
+    nodes.forEach((n) => { n.frIn = !!(n.fr && (!n.loop || frCount.get(n.fr.k) > 1)); });
     loops().forEach((lp) => {
-      const ns = nodes.filter((n) => n.loop === lp); if (!ns.length) return;
+      const ns = nodes.filter((n) => n.loop === lp && !n.frIn); if (!ns.length) return;
       const k = ns.length, rx = k < 2 ? 0 : Math.max(210, k * 64), ry = k < 2 ? 0 : Math.max(130, k * 36), tall = Math.max(...ns.map((n) => n.h));
       const wide = Math.max(...ns.map((n) => n.w));
       ns.forEach((n, i) => { const a = -Math.PI / 2 + (2 * Math.PI * i) / k; auto[n.id] = { x: x0 + rx + rx * Math.cos(a) + (wide - n.w) / 2, y: tall / 2 + ry + ry * Math.sin(a) - n.h / 2 }; });
@@ -11448,17 +11465,23 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     });
     // Hors loop : les appareils, puis les plaques audio, puis l'alimentation, chacun sur ses rangées, avec un couloir large entre deux appareils
     // (un câble qui passe entre deux boîtes ne frôle pas les prises d'à côté : on croirait qu'il y est branché)
-    const rest = nodes.filter((n) => !n.loop), RW = Math.max(SYN_W, ...rest.map((n) => n.w)), GX = 90, per = Math.max(3, Math.floor(Math.max(x0 - 90, 900) / (RW + GX)));
+    const rest = nodes.filter((n) => !n.loop || n.frIn), RW = Math.max(SYN_W, ...rest.map((n) => n.w)), GX = 120, per = Math.max(3, Math.floor(Math.max(x0 - 90, 900) / (RW + GX)));
     const isPow = (n) => n.kind === "plaque" && n.ports.every((p) => isPowProto(p.proto));
+    // Ordre dans un flight rack : le secteur d'abord (il entre à gauche), puis l'onduleur, les plaques audio, les appareils
+    const rank = (n) => (isPow(n) ? 0 : n.kind === "plaque" && n.face === "ups" ? 1 : n.kind === "plaque" ? 2 : 3);
     let y = hLoops ? hLoops + 90 : 0;
-    const frs = [...new Set(rest.filter((n) => n.kind === "plaque").map((n) => (n.fr ? n.fr.k : -1)))].sort((a, b) => a - b);
-    const byFr = frs.map((k) => rest.filter((n) => n.kind === "plaque" && (n.fr ? n.fr.k : -1) === k).sort((a, b) => isPow(b) - isPow(a)));
-    [rest.filter((n) => n.kind !== "plaque"), ...byFr].forEach((grp) => {
+    const frs = [...new Set(rest.filter((n) => n.frIn).map((n) => n.fr.k))].sort((a, b) => a - b);
+    const byFr = frs.map((k) => rest.filter((n) => n.frIn && n.fr.k === k).sort((a, b) => rank(a) - rank(b)));
+    const loose = rest.filter((n) => !n.frIn);
+    [loose, ...byFr].forEach((grp, gi) => {
+      if (!grp.length) return;
+      if (gi) y += SYN_FR_TOP; // place pour le titre du cadre du flight rack
       for (let i = 0; i < grp.length; i += per) {
         const row = grp.slice(i, i + per);
         row.forEach((n, j) => { auto[n.id] = { x: j * (RW + GX), y }; });
         y += Math.max(...row.map((n) => n.h)) + 80;
       }
+      if (gi) y += SYN_FR_PAD;
     });
     nodes.forEach((n) => { const p = S.pos[n.id] || auto[n.id] || { x: 0, y: 0 }; n.x = p.x; n.y = p.y; });
     return nodes;
@@ -11475,7 +11498,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const k = port ? n.ports.findIndex((p) => portKey(p.nom) === portKey(port)) : -1;
     const [ox, oy] = synCenter(other);
     if (k < 0) { const [x, y] = synClip(n, ox, oy); return { x, y, dir: 0 }; }
-    const right = ox >= n.x + n.w / 2;
+    const pp = n.ports[k], pow = isPowProto(pp.proto) || /secteur|onduleur/i.test(pp.nom);
+    // Secteur : il entre toujours par la gauche de la boîte et sort par la droite (on suit l'alimentation de gauche à droite)
+    const right = pow ? !/arriv|^\s*secteur(\s*\d+)?\s*$/i.test(pp.nom) : ox >= n.x + n.w / 2;
     return { x: right ? n.x + n.w : n.x, y: n.y + (n.dy || 0) + SYN_TOP + k * SYN_ROW + SYN_ROW / 2, dir: right ? 1 : -1 };
   }
   const synStroke = (proto, extra) => { const P = PROTOS[proto] || PROTOS.Autre; return `stroke="${P.c}" stroke-width="${P.w + (extra || 0)}"${P.d ? ` stroke-dasharray="${P.d}"` : ""} fill="none" stroke-linecap="round"`; };
@@ -11775,7 +11800,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       lines += r.l ? `<g class="ln${r.hot ? " hot" : ""}" data-lk="${r.l.id}"${dim}>${forExport ? "" : `<path d="${d}" stroke="transparent" stroke-width="16" fill="none"/>`}<title>${esc([r.num, r.pr === "Autre" ? "" : r.pr, r.l.cable].filter(Boolean).join(" · "))}</title>${body}${nums}</g>` : `<g class="${r.wc ? "wc" : "ring"}"${dim}>${body}</g>`;
       // Le pont du saut redessiné par-dessus, pour qu'un câble tracé après ne le recouvre pas
       pts.forEach((p, i) => (hp[i] || []).forEach((v) => { const H = synHopArc(p, pts[i + 1], v), a = `M${H.a[0].toFixed(1)} ${H.a[1].toFixed(1)} ${H.arc}`; over += `<g${dim}><path d="${a}" stroke="#fff" stroke-width="${P.w + 5}" fill="none"/><path d="${a}" stroke="${P.c}" stroke-width="${P.w + extra}" fill="none"/></g>`; }));
-      const lab = r.l ? [r.pr === "Autre" ? "" : synProtoLab(r.pr), r.l.cable].filter(Boolean).join(" · ") : r.wc ? "WC" : "";
+      const lab = r.l ? [r.pr === "Autre" || isPowProto(r.pr) ? "" : synProtoLab(r.pr), r.l.cable].filter(Boolean).join(" · ") : r.wc ? "WC" : "";
       if (lab) synLabQ.push({ pts: synLabPts(pts), ls: [lab], col: r.wc ? "#0f172a" : P.c, lk: r.l ? r.l.id : "", tag: true, dim: !!dim });
     });
     return lines + `<g class="hops" pointer-events="none">${over}</g>` + renv;
@@ -11811,7 +11836,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const pk = [A.id, B.id].sort().join("|"), pi = pairSeen.get(pk) || 0; pairSeen.set(pk, pi + 1);
       const d = Math.max(50, Math.abs(pb.x - pa.x) / 3) + pi * 30, c1 = [pa.x + pa.dir * d, pa.y + pi * 26], c2 = [pb.x + pb.dir * d, pb.y + pi * 26];
       const hot = sel && (sel === A.id || sel === B.id);
-      const lab = [pr === "Autre" ? "" : synProtoLab(pr), l.cable].filter(Boolean).join(" · ");
+      const lab = [pr === "Autre" || isPowProto(pr) ? "" : synProtoLab(pr), l.cable].filter(Boolean).join(" · ");
       const bz = (t) => { const u = 1 - t; return [u * u * u * pa.x + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * pb.x, u * u * u * pa.y + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * pb.y + pi * 15]; };
       if (lab) synLabel([0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82].map(bz), lab, P.c, l.id);
       return `<g class="ln${hot ? " hot" : ""}" data-lk="${l.id}"><path d="M${pa.x.toFixed(1)} ${pa.y.toFixed(1)} C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${pb.x.toFixed(1)} ${pb.y.toFixed(1)}" ${synStroke(pr, hot ? 2 : 0)}${arrow}/></g>`;
@@ -11831,8 +11856,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     }).join("");
     const title = synFit(n.title, n.w - SYN_IX - (n.loop ? 82 : 66), 14, 700), s = synFit(n.sub, n.w - SYN_IX - 12, 11, 400);
     return `<g class="nd${on ? " on" : ""}" data-nid="${esc(n.id)}" transform="translate(${n.x} ${n.y})" ${SYN_FONT}>
-      <rect class="box" width="${n.w}" height="${n.h}" rx="8" fill="${fill}" stroke="${n.fr && !on ? n.fr.col : on ? "#111827" : con ? "#373737" : "#a7b4bb"}" stroke-width="${on ? 2.5 : n.fr ? 2 : 1.2}"/>
-      ${n.fr ? (() => { const t = "▤ " + synFit(n.fr.nom, n.w - 40, 10, 700), w = synTextW(t, 10, 700) + 14; return `<g pointer-events="none"><rect x="10" y="-9" width="${w.toFixed(0)}" height="17" rx="8.5" fill="${n.fr.col}"/><text x="17" y="3.5" font-size="10" font-weight="700" fill="#fff">${esc(t)}</text><title>Flight rack ${esc(n.fr.nom)}</title></g>`; })() : ""}
+      <rect class="box" width="${n.w}" height="${n.h}" rx="8" fill="${fill}" stroke="${n.fr && !n.frIn && !on ? n.fr.col : on ? "#111827" : con ? "#373737" : "#a7b4bb"}" stroke-width="${on ? 2.5 : n.fr && !n.frIn ? 2 : 1.2}"/>
+      ${n.fr && !n.frIn ? (() => { const t = "▤ " + synFit(n.fr.nom, n.w - 40, 10, 700), w = synTextW(t, 10, 700) + 14; return `<g pointer-events="none"><rect x="10" y="-9" width="${w.toFixed(0)}" height="17" rx="8.5" fill="${n.fr.col}"/><text x="17" y="3.5" font-size="10" font-weight="700" fill="#fff">${esc(t)}</text><title>Flight rack ${esc(n.fr.nom)}</title></g>`; })() : ""}
       ${n.ih ? devImg(n, n.w - 20, n.ih, 10, 8) : ""}<g transform="translate(0 ${n.dy || 0})">
       ${n.loop ? `<circle cx="${n.w - 13}" cy="15" r="5" fill="${PROTOS.Optocore.c}"><title>Sur ${esc(n.loop.nom || "la loop")}</title></circle>` : ""}
       ${n.kind === "plaque" ? "" : (() => { const c = clkOf(n), t = CLK_SHORT[c.src] || "?"; return `<text x="${n.w - (n.loop ? 24 : 10)}" y="19" font-size="9" text-anchor="end" font-family="ui-monospace, Menlo, monospace" font-weight="700" fill="${c.src ? (con ? "#d1d5db" : "#6b7280") : "#b91c1c"}">⏱ ${t}</text>`; })()}
@@ -11848,7 +11873,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   function synSvg(forExport) {
     const nodes = synPlace(synNodes()); if (!nodes.length) return "";
-    const zones = synState().zones || [], boxes = [...nodes, ...zones];
+    const zones = synState().zones || [], frames = synFrames(nodes), boxes = [...nodes, ...zones, ...frames.map((f) => ({ ...f, y: f.y - 12, h: f.h + 12 }))];
     const pad = 24, x0 = Math.min(...boxes.map((n) => n.x)) - pad, x1 = Math.max(...boxes.map((n) => n.x + n.w)) + pad;
     const y1 = Math.max(...boxes.map((n) => n.y + n.h)) + pad;
     // Légende : seulement les protocoles présents
@@ -11871,7 +11896,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     })();
     const W = Math.max(x1 - x0, lx - x0), H = y1 - top;
     const size = forExport ? `width="${Math.round(W * 1.5)}" height="${Math.round(H * 1.5)}"` : `width="${Math.round(W * synZoom)}" height="${Math.round(H * synZoom)}"`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${legend}${legX}<g id="synZones">${zones.map((z) => synZoneMarkup(z, forExport)).join("")}</g><g id="synEdges">${synEdges(nodes, forExport)}</g><g id="synNodes">${nodes.map((n) => synNodeMarkup(n, forExport)).join("")}</g><g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${legend}${legX}<g id="synZones">${zones.map((z) => synZoneMarkup(z, forExport)).join("")}${frames.map(synFrameMarkup).join("")}</g><g id="synEdges">${synEdges(nodes, forExport)}</g><g id="synNodes">${nodes.map((n) => synNodeMarkup(n, forExport)).join("")}</g><g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
   }
   const SYN_ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
   let synPick = null, synPickPort = null;
