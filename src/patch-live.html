@@ -11410,13 +11410,18 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       ns.forEach((n, i) => { const a = -Math.PI / 2 + (2 * Math.PI * i) / k; auto[n.id] = { x: x0 + rx + rx * Math.cos(a) + (wide - n.w) / 2, y: tall / 2 + ry + ry * Math.sin(a) - n.h / 2 }; });
       x0 += 2 * rx + wide + 90; hLoops = Math.max(hLoops, 2 * ry + tall);
     });
-    const rest = nodes.filter((n) => !n.loop), RW = Math.max(SYN_W, ...rest.map((n) => n.w)), per = Math.max(3, Math.floor(Math.max(x0 - 90, 900) / (RW + 40)));
+    // Hors loop : les appareils, puis les plaques audio, puis l'alimentation, chacun sur ses rangées, avec un couloir large entre deux appareils
+    // (un câble qui passe entre deux boîtes ne frôle pas les prises d'à côté : on croirait qu'il y est branché)
+    const rest = nodes.filter((n) => !n.loop), RW = Math.max(SYN_W, ...rest.map((n) => n.w)), GX = 90, per = Math.max(3, Math.floor(Math.max(x0 - 90, 900) / (RW + GX)));
+    const isPow = (n) => n.kind === "plaque" && n.ports.every((p) => p.proto === "Secteur");
     let y = hLoops ? hLoops + 90 : 0;
-    for (let i = 0; i < rest.length; i += per) {
-      const row = rest.slice(i, i + per);
-      row.forEach((n, j) => { auto[n.id] = { x: j * (RW + 40), y }; });
-      y += Math.max(...row.map((n) => n.h)) + 50;
-    }
+    [rest.filter((n) => n.kind !== "plaque"), rest.filter((n) => n.kind === "plaque" && !isPow(n)), rest.filter(isPow)].forEach((grp) => {
+      for (let i = 0; i < grp.length; i += per) {
+        const row = grp.slice(i, i + per);
+        row.forEach((n, j) => { auto[n.id] = { x: j * (RW + GX), y }; });
+        y += Math.max(...row.map((n) => n.h)) + 80;
+      }
+    });
     nodes.forEach((n) => { const p = S.pos[n.id] || auto[n.id] || { x: 0, y: 0 }; n.x = p.x; n.y = p.y; });
     return nodes;
   }
