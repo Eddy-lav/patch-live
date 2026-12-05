@@ -89,6 +89,14 @@
     "eddy-split20": {
       "titre": "Eddy, 05/12/2026 : SPLIT20 = 5 Harting verticaux, 3 Link avant les transformateurs d'isolement Jensen, 2 Out après transfo (photo de façade)",
       "url": ""
+    },
+    "dushow-bons": {
+      "titre": "Bons de préparation Dushow dans la Dropbox d'Eddy (Eurockéennes 2022) : PS63T432T « Plaque secteur 63T, sorties : 4*32T ; 3*32 mono ; 3*PC16 », malle MC63T",
+      "url": ""
+    },
+    "eddy-secteur": {
+      "titre": "Eddy, 05/12/2026 : une sortie 32 A mono va plutôt dans un rack où il y a une PS32M que directement dans un appareil",
+      "url": ""
     }
   },
   "protocoles": {

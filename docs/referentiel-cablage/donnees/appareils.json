@@ -1028,7 +1028,7 @@
     },
     {
       "id": "ba-ps63tl",
-      "nom": "Best Audio PS63T",
+      "nom": "PS63T (PS63T432T, Dispatch / Dushow)",
       "famille": "Distribution électrique",
       "appli": "CAB_PORTS.ps63t → appareil du synoptique (bouton Secteur)",
       "ports": [
@@ -1038,14 +1038,24 @@
           "sens": "in"
         },
         {
-          "nom": "16 A service",
+          "nom": "4 × P17 32 A tétra",
+          "proto": "Secteur",
+          "sens": "out"
+        },
+        {
+          "nom": "3 × P17 32 A mono",
+          "proto": "Secteur",
+          "sens": "out"
+        },
+        {
+          "nom": "3 × PC16",
           "proto": "Secteur",
           "sens": "out"
         }
       ],
       "statut": "v",
       "src": [
-        "bestaudio"
+        "dushow-bons"
       ],
       "notes": "Alimentation 63 A tri des plaques. Eddy (05/12) : pas de partie modulaire (PS63TL + PSM)."
     },

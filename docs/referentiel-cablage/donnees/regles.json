@@ -590,6 +590,18 @@
         "bestaudio"
       ],
       "appli": "à faire"
+    },
+    {
+      "id": "L16",
+      "theme": "Liaison",
+      "gravite": "alerte",
+      "regle": "Une sortie P17 32 ou 63 A n'alimente pas un appareil en direct : elle va sur l'arrivée d'une plaque (PS32M, PS32T…) dans le rack, et les appareils se branchent sur les 16 A de la plaque.",
+      "verif": "Câble Secteur d'une prise 32 / 63 A vers la prise Secteur d'un appareil.",
+      "statut": "v",
+      "src": [
+        "eddy-secteur"
+      ],
+      "appli": "oui (ligne signalée dans le tableau des liaisons)"
     }
   ]
 }

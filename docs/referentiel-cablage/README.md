@@ -10,7 +10,7 @@ Version du 05/12/2026. À relire et corriger avec Eddy (voir [questions.md](ques
 |---|---|
 | [donnees/protocoles.json](donnees/protocoles.json) | Les transports (Optocore, MADI, Dante, AES50, HyperMAC, AES3, word clock, SoundGrid, AVB, analogique, antennes), les câbles, les convertisseurs, et toutes les sources |
 | [donnees/appareils.json](donnees/appareils.json) | 33 appareils ou familles du parc : ports, connecteurs, sens, canaux à 48 / 96 kHz, horloge, ID de loop, lien avec la clé de l'appli |
-| [donnees/regles.json](donnees/regles.json) | 48 règles numérotées (H horloge, F fréquence, C capacité, L liaison, M ce qu'il faut, E habitudes d'Eddy), avec gravité, source et ce que l'appli vérifie déjà |
+| [donnees/regles.json](donnees/regles.json) | 49 règles numérotées (H horloge, F fréquence, C capacité, L liaison, M ce qu'il faut, E habitudes d'Eddy), avec gravité, source et ce que l'appli vérifie déjà |
 | [regies-types.md](regies-types.md) | Les régies réelles d'Eddy, relues dans ses dossiers, et ce qu'on en apprend |
 | [questions.md](questions.md) | Les points à faire trancher par Eddy, une seule fois |
 | [verifier.mjs](verifier.mjs) | Petit contrôle de cohérence des fichiers (`node docs/referentiel-cablage/verifier.mjs`) |
@@ -93,7 +93,7 @@ Primaire et secondaire sur **deux switches séparés**, jamais reliés. Un appar
 
 ### 7. Secteur et multipaires (Best Audio)
 
-- **Secteur** : un câble 63T (P17 63 A tétra) alimente la PS63T ; les platines PS32M / PS32T / PS32TM / PS 32TS prennent une arrivée P17 32 A. Plaques rackées, prises en façade. Pas de partie modulaire. Un tétra ne va que sur un tétra de même intensité.
+- **Secteur** : un câble 63T (P17 63 A tétra) alimente la PS63T (PS63T432T : 4 × 32 A tétra, 3 × 32 A mono, 3 × PC16). Les 32 A vont sur l'arrivée d'une plaque (PS32T, PS32M…) dans les racks, et les appareils se branchent sur les 16 A des plaques. Plaques rackées, prises en façade. Pas de partie modulaire. Un tétra ne va que sur un tétra de même intensité.
 - **20H** : 20 paires à masse commune (standard Dispatch) sur Harting 40 points. Le câble 20H est femelle aux deux bouts ; boîtier B20, plaques P20 / PA20 / SPLIT20 et épanouis E20 sont mâles.
 - **SPLIT20** (2 U) : 3 Link en parallèle avant les transformateurs d'isolement Jensen, 2 Out après transfo.
 - Dans l'appli, chaque plaque posée dans un plan de rack devient un appareil du **Synoptique** avec ses prises en façade (pas de face arrière). L'alimentation (plaques 100 % secteur et câbles Secteur) est cachée par défaut ; le bouton « Secteur » la montre.
