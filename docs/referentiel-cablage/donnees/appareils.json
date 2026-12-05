@@ -1028,20 +1028,14 @@
     },
     {
       "id": "ba-ps63tl",
-      "nom": "Best Audio PS63T / PS63TL",
+      "nom": "Best Audio PS63T",
       "famille": "Distribution électrique",
-      "appli": "RP_FREE ps63t · CAB_PORTS.ps63t",
+      "appli": "CAB_PORTS.ps63t → appareil du synoptique (bouton Secteur)",
       "ports": [
         {
-          "nom": "Arrivée P17 63 A tétra",
+          "nom": "Arrivée P17 63 A tétra (câble 63T)",
           "proto": "Secteur",
           "sens": "in"
-        },
-        {
-          "nom": "Harting secteur 1 à 8 (arrière)",
-          "proto": "Secteur",
-          "sens": "out",
-          "notes": "Un Harting par module PSM ; 8 sorties 32 A tri."
         },
         {
           "nom": "16 A service",
@@ -1052,30 +1046,8 @@
       "statut": "v",
       "src": [
         "bestaudio"
-      ]
-    },
-    {
-      "id": "ba-psm",
-      "nom": "Best Audio modules PSM316M, PSM332M, PSM232T, PSM610S",
-      "famille": "Distribution électrique",
-      "appli": "CAB_PORTS.psm316m / psm332m / psm232t / psm610s",
-      "ports": [
-        {
-          "nom": "Harting secteur (câble 1 m à l'arrière)",
-          "proto": "Secteur",
-          "sens": "in",
-          "notes": "PSM232T : 2 Harting."
-        },
-        {
-          "nom": "Sorties : 16 A (316M), 3 × P17 32 A mono (332M), 2 × P17 32 A tétra (232T), Socapex 6 × 10 A (610S)",
-          "proto": "Secteur",
-          "sens": "out"
-        }
       ],
-      "statut": "v",
-      "src": [
-        "bestaudio"
-      ]
+      "notes": "Alimentation 63 A tri des plaques. Eddy (05/12) : pas de partie modulaire (PS63TL + PSM)."
     },
     {
       "id": "ba-ps32",

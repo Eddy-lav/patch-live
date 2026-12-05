@@ -580,18 +580,6 @@
       "appli": "à faire"
     },
     {
-      "id": "C9",
-      "theme": "Capacité",
-      "gravite": "alerte",
-      "regle": "Un module PSM prend un Harting de la PS63TL (le PSM232T en prend 2) : 8 Harting au plus par PS63TL.",
-      "verif": "Compter les câbles Secteur sur les Harting de la PS63TL.",
-      "statut": "v",
-      "src": [
-        "bestaudio"
-      ],
-      "appli": "oui (8 connecteurs dessinés)"
-    },
-    {
       "id": "C10",
       "theme": "Capacité",
       "gravite": "conseil",

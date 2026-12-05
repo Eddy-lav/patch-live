@@ -305,7 +305,7 @@
     },
     "Secteur": {
       "nom": "Distribution électrique",
-      "support": "Arrivée P17 (CEE) 63 A ou 32 A tétra (tri) ou 32 A mono, sorties P17 32 / 16 A, PC16, Socapex (6 circuits). Chez Best Audio, la PS63TL envoie le courant aux modules PSM par des Harting à l'arrière.",
+      "support": "Câble 63T (P17 63 A tétra) vers la PS63T, arrivées P17 32 A tétra ou mono, sorties P17 32 / 16 A, PC16, Socapex (6 circuits). Plaques rackées, prises en façade. Pas de partie modulaire (choix d'Eddy).",
       "connecteurs": [
         "P17 63 A tétra",
         "P17 32 A tétra",
@@ -313,7 +313,6 @@
         "P17 16 A",
         "PC16",
         "Socapex 19 points",
-        "Harting secteur",
         "IEC (appareil)"
       ],
       "statut": "v",
