@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "88bd1f6c6e";</script>
+<script>window.PL_VER = "c7aef57d2e";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -10039,12 +10039,14 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     p12mf: [["Multi 12N", "A", "Multi A (12N)", "multi"], ["Multi 12N", "B", "Multi B (12N)", "multi"], ["XLR F", "F", "XLR F 1-12", "xlr"], ["XLR M", "M", "XLR M 1-12", "xlr"]]
   };
   CAB_PORTS.ps32tm = CAB_PORTS.ps32t;
+  // Onduleur Eaton 5P 1 U : entrée C14 ; 4 sorties C13 (5P850iR), 6 (5P1550iR) — fiches Eaton
+  CAB_PORTS.ups = (it) => [["Arrivée", "IN", "Arrivée 16 A", "iec"], ...CAB_N(/1550/.test((it && it.label) || "") ? 6 : 4, (i) => ["Sorties", String(i), `Sortie ${i} (onduleur)`, "iec"])];
   const freeFace = (it) => { const fr = RP_FREE.find((f) => f[0] === it.free); return (fr && fr[3]) || faceByName(it.label || ""); };
-  const cabPortsOf = (it) => (it && it.kind === "free" ? CAB_PORTS[freeFace(it)] || null : null);
+  const cabPortsOf = (it) => { const c = it && it.kind === "free" ? CAB_PORTS[freeFace(it)] : null; return typeof c === "function" ? c(it) : c || null; };
   // Type de câble d'un connecteur d'accessoire : secteur ou multipaire
   // Secteur : rouge en triphasé (tétra, 63 A), bleu en monophasé ; un éclair sur l'étiquette du câble
   const isPowProto = (p) => /^Secteur/.test(p || "");
-  const cabProto = (c) => (/^(p17|pc16|soca)$/.test(c.t) ? (/tétra|tetra|\btri\b|63/i.test(c.p) ? "Secteur tri" : "Secteur mono") : c.t === "harting" || c.t === "multi" ? "Multipaire" : "");
+  const cabProto = (c) => (/^(p17|pc16|soca)$/.test(c.t) || (c.t === "iec" && /arriv|sortie|secteur/i.test(c.p)) ? (/tétra|tetra|\btri\b|63/i.test(c.p) ? "Secteur tri" : "Secteur mono") : c.t === "harting" || c.t === "multi" ? "Multipaire" : "");
   function rrConns(it, synN) {
     let out = [];
     if (it.kind === "hf") { const d = hfDevById(it.ref); if (!d) return []; out = rrHfConns(d); }
@@ -11389,7 +11391,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   // Alimentation (plaques secteur, câbles Secteur) : cachée par défaut au synoptique, case « Secteur » pour l'afficher
   const synPowerGet = () => { try { return localStorage.getItem("patch-live-synpower") === "1"; } catch (e) { return false; } };
-  const synIsPowerLink = (l) => isPowProto(l.proto) || (!l.proto && [l.a, l.b].some((e) => e && /secteur|\bp17\b|\b(16|32|63)\s*a\b/i.test(e.p || "")));
+  const synIsPowerLink = (l) => isPowProto(l.proto) || (!l.proto && [l.a, l.b].some((e) => e && /secteur|onduleur|\bp17\b|\b(16|32|63)\s*a\b/i.test(e.p || "")));
   // all : tous les appareils, même l'alimentation cachée (noms des câbles, face arrière, exports)
   // Secteur : une prise P17 32 / 63 A n'alimente pas un appareil en direct, elle va sur l'arrivée d'une plaque (PS32M…) ; on prévient sans bloquer
   function synPowerWarn(l) {
@@ -11405,6 +11407,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     l.dir = "ab"; return l;
   }
   const synProtoLab = (p) => p;
+  const SYN_FR_COLS = ["#0e7490", "#7c3aed", "#b45309", "#be185d", "#15803d", "#1d4ed8", "#a16207", "#4b5563"];
   // Éclair posé sur le câble secteur : au quart du plus long tronçon (la flèche de sens est au milieu)
   function synBolt(pts, col) {
     let best = null, L = 0;
@@ -11432,6 +11435,11 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (!e || !e.p || (hidePow && synIsPowerLink(l))) return; const n = out.find((x) => x.id === e.n); if (!n || n.ports.some((p) => portKey(p.nom) === portKey(e.p))) return;
       n.ports.push({ nom: e.p.trim(), proto: l.proto || protoOfName(e.p) || "Autre", n: "", added: true });
     }));
+    // Alimentation montrée : chaque appareil a ses arrivées secteur (le SD Rack en a deux : une en direct, l'autre par l'onduleur)
+    if (!hidePow) out.forEach((n) => { if (n.kind === "plaque") return; const ins = devType(n) === "sd" || (n.kind === "rack" && /sd\s*-?\s*rack/i.test(n.title)) ? ["Secteur", "Secteur 2"] : ["Secteur"]; ins.forEach((nom) => { if (!n.ports.some((p) => portKey(p.nom) === portKey(nom))) n.ports.push({ nom, proto: "Secteur mono", n: "" }); }); });
+    // Flight rack où l'appareil est rangé (plan de rack) : étiquette de couleur sur la boîte, pour voir ce qui est ensemble
+    const cases = rpState().cases;
+    out.forEach((n) => { const k = cases.findIndex((c) => (c.items || []).some((it) => (n.kind === "plaque" ? it.id === n.id : it.ref === n.id))); if (k >= 0) n.fr = { nom: cases[k].nom || `Rack ${k + 1}`, col: SYN_FR_COLS[k % SYN_FR_COLS.length], k }; });
     // Une console sur une loop montre son port Optocore : sans lui, on ne voyait que ses autres ports (Dante, MADI…) alors que la loop y arrive
     out.forEach((n) => { if (n.kind === "console" && n.loop && !n.ports.some((p) => p.proto === "Optocore")) n.ports.unshift({ nom: "Optocore (loop)", proto: "Optocore", n: "" }); });
     out.forEach((n) => { n.w = Math.max(SYN_W, Math.min(340, Math.ceil(SYN_IX + Math.max(synTextW(n.title, 14, 700) + (n.loop ? 82 : 66), synTextW(n.sub, 11) + 16))));
@@ -11457,7 +11465,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const rest = nodes.filter((n) => !n.loop), RW = Math.max(SYN_W, ...rest.map((n) => n.w)), GX = 90, per = Math.max(3, Math.floor(Math.max(x0 - 90, 900) / (RW + GX)));
     const isPow = (n) => n.kind === "plaque" && n.ports.every((p) => isPowProto(p.proto));
     let y = hLoops ? hLoops + 90 : 0;
-    [rest.filter((n) => n.kind !== "plaque"), rest.filter((n) => n.kind === "plaque" && !isPow(n)), rest.filter(isPow)].forEach((grp) => {
+    const frs = [...new Set(rest.filter((n) => n.kind === "plaque").map((n) => (n.fr ? n.fr.k : -1)))].sort((a, b) => a - b);
+    const byFr = frs.map((k) => rest.filter((n) => n.kind === "plaque" && (n.fr ? n.fr.k : -1) === k).sort((a, b) => isPow(b) - isPow(a)));
+    [rest.filter((n) => n.kind !== "plaque"), ...byFr].forEach((grp) => {
       for (let i = 0; i < grp.length; i += per) {
         const row = grp.slice(i, i + per);
         row.forEach((n, j) => { auto[n.id] = { x: j * (RW + GX), y }; });
@@ -11835,7 +11845,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     }).join("");
     const title = synFit(n.title, n.w - SYN_IX - (n.loop ? 82 : 66), 14, 700), s = synFit(n.sub, n.w - SYN_IX - 12, 11, 400);
     return `<g class="nd${on ? " on" : ""}" data-nid="${esc(n.id)}" transform="translate(${n.x} ${n.y})" ${SYN_FONT}>
-      <rect class="box" width="${n.w}" height="${n.h}" rx="8" fill="${fill}" stroke="${on ? "#111827" : con ? "#373737" : "#a7b4bb"}" stroke-width="${on ? 2.5 : 1.2}"/>
+      <rect class="box" width="${n.w}" height="${n.h}" rx="8" fill="${fill}" stroke="${n.fr && !on ? n.fr.col : on ? "#111827" : con ? "#373737" : "#a7b4bb"}" stroke-width="${on ? 2.5 : n.fr ? 2 : 1.2}"/>
+      ${n.fr ? (() => { const t = "▤ " + synFit(n.fr.nom, n.w - 40, 10, 700), w = synTextW(t, 10, 700) + 14; return `<g pointer-events="none"><rect x="10" y="-9" width="${w.toFixed(0)}" height="17" rx="8.5" fill="${n.fr.col}"/><text x="17" y="3.5" font-size="10" font-weight="700" fill="#fff">${esc(t)}</text><title>Flight rack ${esc(n.fr.nom)}</title></g>`; })() : ""}
       ${n.ih ? devImg(n, n.w - 20, n.ih, 10, 8) : ""}<g transform="translate(0 ${n.dy || 0})">
       ${n.loop ? `<circle cx="${n.w - 13}" cy="15" r="5" fill="${PROTOS.Optocore.c}"><title>Sur ${esc(n.loop.nom || "la loop")}</title></circle>` : ""}
       ${n.kind === "plaque" ? "" : (() => { const c = clkOf(n), t = CLK_SHORT[c.src] || "?"; return `<text x="${n.w - (n.loop ? 24 : 10)}" y="19" font-size="9" text-anchor="end" font-family="ui-monospace, Menlo, monospace" font-weight="700" fill="${c.src ? (con ? "#d1d5db" : "#6b7280") : "#b91c1c"}">⏱ ${t}</text>`; })()}
@@ -11881,7 +11892,10 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // Câble tiré de prise à prise : le port de départ et celui d'arrivée sont remplis, le protocole suit les prises
   function synPortLink(a, b) {
     const S = synState(), l = { id: nid(), a: { n: a.n, p: a.p }, b: { n: b.n, p: b.p }, proto: "", cable: "" };
-    synPowerOrient(l); S.links.push(l); synSel = null; synPickPort = null; commit(true);
+    synPowerOrient(l);
+    // Une arrivée secteur ne prend qu'un câble (une plaque ou un appareil s'alimente par une seule prise)
+    if (synIsPowerLink(l)) { const busy = S.links.find((q) => q !== l && synIsPowerLink(q) && [q.a, q.b].some((e) => e && e.n === l.b.n && portKey(e.p) === portKey(l.b.p))); if (busy) { synPickPort = null; renderSyn(); notice(`${esc(l.b.p)} est déjà alimenté (câble ${esc(synNum(busy, S.links.indexOf(busy)))}).`); return; } }
+    S.links.push(l); synSel = null; synPickPort = null; commit(true);
     const all = synNodes(true), t = (id) => (all.find((x) => x.id === id) || {}).title || "?";
     notice(`Câble ${esc(synNum(l, S.links.length - 1))} : ${esc(t(a.n))} · ${esc(a.p)} → ${esc(t(b.n))} · ${esc(b.p)}.`);
   }
