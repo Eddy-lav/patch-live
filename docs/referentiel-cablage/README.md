@@ -24,7 +24,7 @@ Chaque fait porte un statut :
 - **d — déduit** : connaissance du métier ou lu dans les dossiers d'Eddy, à confirmer.
 - **q — question** : posé à Eddy dans [questions.md](questions.md).
 
-Quand Eddy tranche une question, on écrit la réponse dans le fichier concerné et le statut passe à **v** avec la source « Eddy ».
+Quand Eddy tranche une question, sa réponse est écrite dans [questions.md](questions.md) et dans le champ `eddy` de la règle ou de l'appareil concerné. Les 10 questions ont reçu une réponse le 05/12/2026.
 
 ## L'essentiel, en clair
 
