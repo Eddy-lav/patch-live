@@ -1025,6 +1025,192 @@
         "appli",
         "dossiers-eddy"
       ]
+    },
+    {
+      "id": "ba-ps63tl",
+      "nom": "Best Audio PS63T / PS63TL",
+      "famille": "Distribution électrique",
+      "appli": "RP_FREE ps63t · CAB_PORTS.ps63t",
+      "ports": [
+        {
+          "nom": "Arrivée P17 63 A tétra",
+          "proto": "Secteur",
+          "sens": "in"
+        },
+        {
+          "nom": "Harting secteur 1 à 8 (arrière)",
+          "proto": "Secteur",
+          "sens": "out",
+          "notes": "Un Harting par module PSM ; 8 sorties 32 A tri."
+        },
+        {
+          "nom": "16 A service",
+          "proto": "Secteur",
+          "sens": "out"
+        }
+      ],
+      "statut": "v",
+      "src": [
+        "bestaudio"
+      ]
+    },
+    {
+      "id": "ba-psm",
+      "nom": "Best Audio modules PSM316M, PSM332M, PSM232T, PSM610S",
+      "famille": "Distribution électrique",
+      "appli": "CAB_PORTS.psm316m / psm332m / psm232t / psm610s",
+      "ports": [
+        {
+          "nom": "Harting secteur (câble 1 m à l'arrière)",
+          "proto": "Secteur",
+          "sens": "in",
+          "notes": "PSM232T : 2 Harting."
+        },
+        {
+          "nom": "Sorties : 16 A (316M), 3 × P17 32 A mono (332M), 2 × P17 32 A tétra (232T), Socapex 6 × 10 A (610S)",
+          "proto": "Secteur",
+          "sens": "out"
+        }
+      ],
+      "statut": "v",
+      "src": [
+        "bestaudio"
+      ]
+    },
+    {
+      "id": "ba-ps32",
+      "nom": "Best Audio PS32M, PS32T, PS32TM, PS 32TS (PS332TS dans l'appli)",
+      "famille": "Distribution électrique",
+      "appli": "CAB_PORTS.ps32m / ps32t / ps32tm / ps332ts",
+      "ports": [
+        {
+          "nom": "Arrivée P17 32 A (mono pour PS32M, tétra sinon)",
+          "proto": "Secteur",
+          "sens": "in"
+        },
+        {
+          "nom": "Report P17 32 A mono (PS32M)",
+          "proto": "Secteur",
+          "sens": "out"
+        },
+        {
+          "nom": "Sorties 32 A mono, 16 A, Socapex (PS 32TS)",
+          "proto": "Secteur",
+          "sens": "out"
+        }
+      ],
+      "statut": "v",
+      "src": [
+        "bestaudio"
+      ]
+    },
+    {
+      "id": "ba-b32",
+      "nom": "Best Audio B32 (boîtier secteur de scène)",
+      "famille": "Distribution électrique",
+      "appli": "banque seulement",
+      "ports": [
+        {
+          "nom": "Arrivée P17 32 A mono + report",
+          "proto": "Secteur",
+          "sens": "io"
+        },
+        {
+          "nom": "3 × 3 sorties 16 A sur fusibles",
+          "proto": "Secteur",
+          "sens": "out"
+        }
+      ],
+      "statut": "v",
+      "src": [
+        "bestaudio"
+      ]
+    },
+    {
+      "id": "ba-p20",
+      "nom": "Best Audio P20 / PA20 (plaques de patch 20H)",
+      "famille": "Plaques audio",
+      "appli": "CAB_PORTS.p20 / pa20",
+      "ports": [
+        {
+          "nom": "Harting 40 points mâles (P20 : 2, PA20 : 3)",
+          "proto": "Multipaire",
+          "sens": "io",
+          "notes": "Les Harting d'une plaque portent les mêmes 20 paires (en parallèle, à confirmer) ; un lift de masse par Harting."
+        },
+        {
+          "nom": "P20 : 20 combos XLR / jack ; PA20 : 20 XLR M + 20 XLR F",
+          "proto": "Analogique",
+          "sens": "io"
+        }
+      ],
+      "statut": "d",
+      "src": [
+        "bestaudio"
+      ]
+    },
+    {
+      "id": "ba-b20",
+      "nom": "Best Audio B20 (boîtier de scène 20H)",
+      "famille": "Plaques audio",
+      "appli": "banque · Boîtiers 20H",
+      "ports": [
+        {
+          "nom": "2 Harting 40 points mâles",
+          "proto": "Multipaire",
+          "sens": "io"
+        },
+        {
+          "nom": "20 XLR M + 20 XLR F",
+          "proto": "Analogique",
+          "sens": "io"
+        }
+      ],
+      "statut": "v",
+      "src": [
+        "bestaudio"
+      ]
+    },
+    {
+      "id": "ba-split20",
+      "nom": "Best Audio SPLIT20",
+      "famille": "Plaques audio",
+      "appli": "RP_FREE split20 · CAB_PORTS.split20",
+      "ports": [
+        {
+          "nom": "Link 1 à 3 (avant transformateurs)",
+          "proto": "Multipaire",
+          "sens": "io",
+          "notes": "Les 3 Link sont en parallèle, côté source."
+        },
+        {
+          "nom": "Out 1 et 2 (après transformateurs d'isolement Jensen)",
+          "proto": "Multipaire",
+          "sens": "out"
+        }
+      ],
+      "statut": "v",
+      "src": [
+        "eddy-split20",
+        "appli"
+      ]
+    },
+    {
+      "id": "ba-pa60m",
+      "nom": "Best Audio PA60M 40F",
+      "famille": "Plaques audio",
+      "appli": "CAB_PORTS.pa60m",
+      "ports": [
+        {
+          "nom": "5 Harting 20H",
+          "proto": "Multipaire",
+          "sens": "io"
+        }
+      ],
+      "statut": "a",
+      "src": [
+        "appli"
+      ]
     }
   ]
 }

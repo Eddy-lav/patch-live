@@ -9,8 +9,8 @@ Version du 05/12/2026. À relire et corriger avec Eddy (voir [questions.md](ques
 | Fichier | Contenu |
 |---|---|
 | [donnees/protocoles.json](donnees/protocoles.json) | Les transports (Optocore, MADI, Dante, AES50, HyperMAC, AES3, word clock, SoundGrid, AVB, analogique, antennes), les câbles, les convertisseurs, et toutes les sources |
-| [donnees/appareils.json](donnees/appareils.json) | 26 appareils ou familles du parc : ports, connecteurs, sens, canaux à 48 / 96 kHz, horloge, ID de loop, lien avec la clé de l'appli |
-| [donnees/regles.json](donnees/regles.json) | 44 règles numérotées (H horloge, F fréquence, C capacité, L liaison, M ce qu'il faut, E habitudes d'Eddy), avec gravité, source et ce que l'appli vérifie déjà |
+| [donnees/appareils.json](donnees/appareils.json) | 34 appareils ou familles du parc : ports, connecteurs, sens, canaux à 48 / 96 kHz, horloge, ID de loop, lien avec la clé de l'appli |
+| [donnees/regles.json](donnees/regles.json) | 49 règles numérotées (H horloge, F fréquence, C capacité, L liaison, M ce qu'il faut, E habitudes d'Eddy), avec gravité, source et ce que l'appli vérifie déjà |
 | [regies-types.md](regies-types.md) | Les régies réelles d'Eddy, relues dans ses dossiers, et ce qu'on en apprend |
 | [questions.md](questions.md) | Les points à faire trancher par Eddy, une seule fois |
 | [verifier.mjs](verifier.mjs) | Petit contrôle de cohérence des fichiers (`node docs/referentiel-cablage/verifier.mjs`) |
@@ -90,6 +90,13 @@ Primaire et secondaire sur **deux switches séparés**, jamais reliés. Un appar
 | MADI coax → optique | Opti-Coax, SPLIT.CONVERTER, MADI Bridge |
 | MADI 96 → 48 kHz | MADI.SRC, sortie rééchantillonnée du SD-Rack |
 | MADI → ordinateur | MADIface, DiGiGrid MGB, Core 256 |
+
+### 7. Secteur et multipaires (Best Audio)
+
+- **Secteur** : une PS63TL (arrivée P17 63 A tétra) alimente jusqu'à 8 modules PSM par des Harting à l'arrière (le PSM232T en prend 2). Les platines PS32M / PS32T / PS32TM / PS 32TS prennent une arrivée P17 32 A. Un tétra ne va que sur un tétra de même intensité.
+- **20H** : 20 paires à masse commune (standard Dispatch) sur Harting 40 points. Le câble 20H est femelle aux deux bouts ; boîtier B20, plaques P20 / PA20 / SPLIT20 et épanouis E20 sont mâles.
+- **SPLIT20** (2 U) : 3 Link en parallèle avant les transformateurs d'isolement Jensen, 2 Out après transfo.
+- Dans l'appli, ces plaques se câblent en **Plans de rack › Face arrière** (câbles de type Secteur ou Multipaire, numérotés avec les autres).
 
 ## Ce que l'appli vérifie déjà
 

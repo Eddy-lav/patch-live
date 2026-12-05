@@ -542,6 +542,66 @@
         "appli"
       ],
       "appli": "oui"
+    },
+    {
+      "id": "L13",
+      "theme": "Liaison",
+      "gravite": "bloquant",
+      "regle": "Une arrivée tétra (tri) ne se branche que sur une sortie tétra de même intensité (63 A → 63 A, 32 A → 32 A) ; une arrivée mono sur une sortie mono.",
+      "verif": "Comparer le type de prise P17 des deux bouts du câble Secteur.",
+      "statut": "v",
+      "src": [
+        "bestaudio"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "L14",
+      "theme": "Liaison",
+      "gravite": "alerte",
+      "regle": "Un câble 20H est femelle aux deux bouts : il relie deux Harting mâles (boîtier B20, plaque P20 / PA20 / SPLIT20, épanoui E20). Deux plaques reliées directement demandent un 20H.",
+      "verif": "Câble Multipaire entre deux Harting.",
+      "statut": "v",
+      "src": [
+        "bestaudio"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "L15",
+      "theme": "Liaison",
+      "gravite": "alerte",
+      "regle": "SPLIT20 : la source arrive sur un Link (avant transformateurs) ; les Out 1 et 2 sont isolés par les transformateurs Jensen et vont vers les consoles. Les 3 Link sont en parallèle (on peut repiquer la source).",
+      "verif": "Un câble qui arrive sur un Out de SPLIT20 depuis la source.",
+      "statut": "v",
+      "src": [
+        "eddy-split20"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "C9",
+      "theme": "Capacité",
+      "gravite": "alerte",
+      "regle": "Un module PSM prend un Harting de la PS63TL (le PSM232T en prend 2) : 8 Harting au plus par PS63TL.",
+      "verif": "Compter les câbles Secteur sur les Harting de la PS63TL.",
+      "statut": "v",
+      "src": [
+        "bestaudio"
+      ],
+      "appli": "oui (8 connecteurs dessinés)"
+    },
+    {
+      "id": "C10",
+      "theme": "Capacité",
+      "gravite": "conseil",
+      "regle": "Ne pas tirer sur une arrivée plus que son calibre (32 A, 63 A par phase) : la somme des sorties dépasse toujours l'arrivée, c'est normal, mais la consommation réelle doit rester dessous.",
+      "verif": "Somme des consommations déclarées par phase (pas encore saisies dans l'appli).",
+      "statut": "d",
+      "src": [
+        "bestaudio"
+      ],
+      "appli": "à faire"
     }
   ]
 }
