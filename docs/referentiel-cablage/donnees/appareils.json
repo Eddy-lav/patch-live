@@ -1176,23 +1176,6 @@
         "eddy-split20",
         "appli"
       ]
-    },
-    {
-      "id": "ba-pa60m",
-      "nom": "Best Audio PA60M 40F",
-      "famille": "Plaques audio",
-      "appli": "CAB_PORTS.pa60m",
-      "ports": [
-        {
-          "nom": "5 Harting 20H",
-          "proto": "Multipaire",
-          "sens": "io"
-        }
-      ],
-      "statut": "a",
-      "src": [
-        "appli"
-      ]
     }
   ]
 }
