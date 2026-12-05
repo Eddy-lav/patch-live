@@ -3600,7 +3600,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     };
   }
   function vide() {
-    return { v: 1, exemple: false, dossier: { nom: "Nouveau dossier", type: "Tournée", version: "V1", lieu: "", freq: "48", loopMax: 512 }, racks: [], boites: [], lignes: [], sorties: [], journal: [], musiciens: [], materiel: [], hf: [], loops: [{ id: "L1", nom: "Loop 1", freq: "48", max: 512 }] };
+    return { v: 1, exemple: false, dossier: { nom: "Nouveau dossier", type: "Tournée", version: "V1", lieu: "", freq: "48", loopMax: 504 }, racks: [], boites: [], lignes: [], sorties: [], journal: [], musiciens: [], materiel: [], hf: [], loops: [{ id: "L1", nom: "Loop 1", freq: "48", max: 512 }] };
   }
 
   // ---------- Stockage local ----------
@@ -3642,7 +3642,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   };
   // Une ou plusieurs loops (Optocore…), chacune avec sa fréquence et sa capacité ; chaque appareil est sur une loop ou hors loop
   function loops() {
-    if (!state.loops || !state.loops.length) state.loops = [{ id: "L1", nom: "Loop 1", freq: String(state.dossier.freq || "48"), max: Number(state.dossier.loopMax) || 512 }];
+    if (!state.loops || !state.loops.length) state.loops = [{ id: "L1", nom: "Loop 1", freq: String(state.dossier.freq || "48"), max: Number(state.dossier.loopMax) || 504 }];
     return state.loops;
   }
   function rackLoop(r) {
@@ -16015,7 +16015,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     });
     $("#gridOut").addEventListener("click", (e) => { const r = e.target.closest("button[data-gorx]"); if (r) { const o = findAny(r.dataset.gorx); if (o && o.rxv) gotoRx(o.rxv); return; } });
     $("#gridOut").addEventListener("click", (e) => { const b = e.target.closest("button[data-goto]"); if (!b) return; setView(isOut(findAny(b.dataset.goto)) ? "sorties" : homeView()); const tr = document.querySelector(`section:not([hidden]) tr[data-id="${b.dataset.goto}"]`); if (tr) { tr.scrollIntoView({ block: "center" }); tr.classList.remove("flash"); void tr.offsetWidth; tr.classList.add("flash"); } });
-    $("#addLoop").addEventListener("click", () => { const L = loops(); let k = L.length + 1; while (L.some((x) => x.id === "L" + k)) k++; L.push({ id: "L" + k, nom: `Loop ${L.length + 1}`, freq: L[0].freq, max: 512 }); commit(true); });
+    $("#addLoop").addEventListener("click", () => { const L = loops(); let k = L.length + 1; while (L.some((x) => x.id === "L" + k)) k++; L.push({ id: "L" + k, nom: `Loop ${L.length + 1}`, freq: L[0].freq, max: 504 }); commit(true); });
     $("#loopList").addEventListener("change", (e) => {
       const line = e.target.closest("[data-lid]"), f = e.target.dataset.lf; if (!line || !f) return;
       const L = loops().find((x) => x.id === line.dataset.lid); if (!L) return;
