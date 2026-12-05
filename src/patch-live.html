@@ -12639,7 +12639,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       ["Orange Box", "DiGiCo", "Convertisseur de format · 2 slots DMI · 2 U"],
       ["ML32.32", "SSL", "Stage rack Live · 32 in mic/ligne + 32 out + 32 out split · MADI · 5 U"],
       ["Blacklight II", "SSL", "Concentrateur BLII.D · 256 ou 512 in/out MADI · 2 U"],
-      ["DL431", "Midas", "Stage rack · 24 in (split 5 voies) / 8 out · 6 U"],
+      ["DL431", "Midas", "Split micro · 24 in (3 préamplis par voie) · 2 AES50 · pas de retour console · 6 U"],
       ["AS 80", "Midas", "Convertisseur HMAC vers double HMAC redondant · 1 U"],
       ["DN9680", "Klark Teknik", "Extender AES50 · 8 ports sur un snake · 1 U"]
     ],
@@ -14754,7 +14754,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     sd: { nom: "SD Rack", flat: false, n: 6, out: 2 },
     // SD-Mini Rack : 4 slots de cartes 8 voies, entrées ou sorties (32 voies en tout)
     sdmini: { nom: "SD-Mini Rack", model: "sdmini", flat: false, n: 2, out: 2 },
-    num: { nom: "DL431", flat: true, n: 24, out: 8, loopId: "" },
+    // DL431 : 24 entrées, aucun retour console (ses sorties XLR sont des splits des entrées ; fiche Midas, référentiel de câblage)
+    num: { nom: "DL431", flat: true, n: 24, out: 0, loopId: "" },
     osend: { nom: "Opto Send", model: "osend", flat: true, n: 16, out: 0 },
     dd4mr: { nom: "DD4MR", flat: false, ports: [{ nom: "MADI 1", in: 64, out: 64 }, { nom: "MADI 2", in: 64, out: 64 }] },
     orange: { nom: "Orange Box", model: "orange", flat: false, ports: [{ nom: "Optocore (loop)", card: "OPTO", in: 0, out: 0 }, { nom: "MADI", card: "MADI-B", in: 64, out: 64 }] },

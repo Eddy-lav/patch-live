@@ -117,7 +117,7 @@
         { "nom": "48 sorties split arrière + 24 sorties isolées transfo face avant", "proto": "Analogique", "connecteur": "XLR", "sens": "out", "notes": "Ce sont des splits des 24 entrées, pas des retours console." }
       ],
       "horloge": ["AES50"], "frequences": [96],
-      "remarque": "Pas de retours console : l'appli lui met 8 sorties par défaut (voir questions.md, Q2).",
+      "remarque": "Pas de retours console : 24 entrées, 0 sortie dans l'appli (confirmé par Eddy le 05/12/2026).",
       "statut": "v", "src": ["midas-dl431"]
     },
     {
