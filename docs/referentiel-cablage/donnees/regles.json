@@ -1,0 +1,607 @@
+{
+  "version": "2026-12-05",
+  "lisez_moi": "Règles de câblage, écrites pour être vérifiées par l'appli (étape 2). gravite : bloquant (ça ne marchera pas), alerte (ça risque de mal marcher), conseil (bonne pratique d'Eddy). appli : ce que l'appli vérifie déjà, ou « à faire ». statut et sources : voir protocoles.json.",
+  "regles": [
+    {
+      "id": "H1",
+      "theme": "Horloge",
+      "gravite": "bloquant",
+      "regle": "Un seul maître d'horloge par domaine. Tous les appareils qui échangent de l'audio numérique sans convertisseur de fréquence sont dans le même domaine.",
+      "verif": "Regrouper les appareils reliés par des liaisons numériques sans ASRC ; compter les sources « Interne ».",
+      "statut": "v",
+      "src": [
+        "senn-clock"
+      ],
+      "appli": "en partie (synClock : interne qui parle à un autre appareil)"
+    },
+    {
+      "id": "H2",
+      "theme": "Horloge",
+      "gravite": "alerte",
+      "regle": "Sur une loop Optocore DiGiCo, toutes les consoles sont en Audio Sync = Optocore : l'appareil d'ID le plus bas est maître.",
+      "verif": "Console sur la loop réglée autrement qu'Optocore ou Word clock.",
+      "statut": "v",
+      "src": [
+        "digico-sd-sync"
+      ],
+      "appli": "oui (synClock)"
+    },
+    {
+      "id": "H3",
+      "theme": "Horloge",
+      "gravite": "conseil",
+      "regle": "Un word clock branché sur un SD-Rack en fait le maître de la loop ; une console calée en Word Clock passe devant le rack ; avec deux consoles en Word Clock, celle d'ID le plus bas gagne.",
+      "verif": "Plusieurs word clocks extérieurs sur la même loop.",
+      "statut": "v",
+      "src": [
+        "digico-sd-sync"
+      ],
+      "appli": "oui (maître de loop)"
+    },
+    {
+      "id": "H4",
+      "theme": "Horloge",
+      "gravite": "bloquant",
+      "regle": "Une loop Optocore ne se cale pas sur du MADI ou de l'AES : passer par le word clock.",
+      "verif": "Appareil de loop avec horloge MADI ou AES.",
+      "statut": "a",
+      "src": [
+        "appli"
+      ],
+      "appli": "oui"
+    },
+    {
+      "id": "H5",
+      "theme": "Horloge",
+      "gravite": "bloquant",
+      "regle": "Toutes les sources MADI d'un routeur (M8, console) à la même fréquence et sur la même horloge.",
+      "verif": "Liaisons MADI d'un même appareil venant d'appareils de fréquences ou de domaines différents, sans SRC.",
+      "statut": "a",
+      "src": [
+        "appli"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "H6",
+      "theme": "Horloge",
+      "gravite": "alerte",
+      "regle": "Le MADI ne porte pas d'horloge fiable : l'appareil qui reçoit du MADI se cale sur un word clock ou sait se caler sur le MADI entrant.",
+      "verif": "Appareil hors loop qui reçoit du MADI et dont l'horloge est « Interne ».",
+      "statut": "v",
+      "src": [
+        "wiki-madi"
+      ],
+      "appli": "en partie"
+    },
+    {
+      "id": "H7",
+      "theme": "Horloge",
+      "gravite": "alerte",
+      "regle": "Un récepteur peut se caler sur un seul flux AES3 ; dès qu'il y a plusieurs liaisons AES3, tout le monde sur un word clock commun. Shure AD4Q : la sortie AES3 se cale sur le word clock d'entrée.",
+      "verif": "Appareil avec ≥ 2 liaisons AES entrantes et horloge « AES ».",
+      "statut": "v",
+      "src": [
+        "senn-clock",
+        "shure-ad4q"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "H8",
+      "theme": "Horloge",
+      "gravite": "alerte",
+      "regle": "La carte Dante d'un appareil a sa propre horloge (PTP) : régler le leader Dante, et le caler sur le même word clock que le reste si l'audio repart en MADI/AES.",
+      "verif": "Réseau Dante sans appareil leader désigné ; pont Dante ↔ MADI sans horloge commune ni SRC.",
+      "statut": "v",
+      "src": [
+        "senn-clock"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "H9",
+      "theme": "Horloge",
+      "gravite": "conseil",
+      "regle": "AES50 et HyperMAC transportent l'horloge : le DL431 et le DN9680 se calent sur le lien.",
+      "verif": "—",
+      "statut": "v",
+      "src": [
+        "wiki-aes50",
+        "midas-dl431"
+      ],
+      "appli": "oui (source « AES / AES50 entrant »)"
+    },
+    {
+      "id": "H10",
+      "theme": "Horloge",
+      "gravite": "alerte",
+      "regle": "Word clock en chaîne : terminaison 75 Ω sur le dernier appareil seulement ; un générateur n'alimente pas plus de départs qu'il n'a de sorties.",
+      "verif": "Plus de départs que de sorties sur un générateur ; chaîne sans terminaison.",
+      "statut": "v",
+      "src": [
+        "shure-ad4q",
+        "appli"
+      ],
+      "appli": "en partie (sorties du générateur)"
+    },
+    {
+      "id": "H11",
+      "theme": "Horloge",
+      "gravite": "conseil",
+      "regle": "Le DN9650 convertit la fréquence (ASRC 64 canaux) entre AES50 et le module réseau : les deux côtés peuvent rester dans deux domaines d'horloge différents. En contournant l'ASRC, il faut une seule horloge.",
+      "verif": "—",
+      "statut": "v",
+      "src": [
+        "kt-dn9650"
+      ],
+      "appli": "à faire",
+      "eddy": "Eddy (05/12) : ASRC en général, donc chaque côté garde son maître ; ça dépend de la config, à régler par dossier."
+    },
+    {
+      "id": "F1",
+      "theme": "Fréquence",
+      "gravite": "bloquant",
+      "regle": "Les deux bouts d'une liaison numérique tournent à la même fréquence, sauf convertisseur (SRC/ASRC) entre les deux.",
+      "verif": "Liaison entre appareils de fréquences différentes sans SRC déclaré.",
+      "statut": "v",
+      "src": [
+        "wiki-madi"
+      ],
+      "appli": "en partie (word clock)"
+    },
+    {
+      "id": "F2",
+      "theme": "Fréquence",
+      "gravite": "bloquant",
+      "regle": "À 96 kHz, les canaux sont divisés par deux : MADI 64 → 32 (56 → 28), AES50 48 → 24, carte DMI-DANTE 64 → 32 (sauf DANTE64@96), port M8 64 → 32, bus M8 128 → 64.",
+      "verif": "Canaux déclarés sur un port au-delà de sa capacité à la fréquence de la loop.",
+      "statut": "v",
+      "src": [
+        "wiki-madi",
+        "wiki-aes50",
+        "digico-orange",
+        "appli"
+      ],
+      "appli": "oui (refus si des canaux occupés disparaissent)"
+    },
+    {
+      "id": "F3",
+      "theme": "Fréquence",
+      "gravite": "conseil",
+      "regle": "Pour sortir du 48 kHz d'un système à 96 kHz (captation, broadcast) : une sortie MADI du SD-Rack rééchantillonnée, ou un MADI.SRC.",
+      "verif": "Liaison vers un appareil à 48 kHz depuis un domaine à 96 kHz.",
+      "statut": "v",
+      "src": [
+        "digico-sdrack",
+        "dossiers-eddy"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "F4",
+      "theme": "Fréquence",
+      "gravite": "bloquant",
+      "regle": "Certaines cartes ne marchent qu'à 48 kHz : DMI-HYDRA 2, DMI-AVIOM.",
+      "verif": "Carte 48 kHz seulement dans un appareil sur une loop à 96 kHz.",
+      "statut": "v",
+      "src": [
+        "digico-orange"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "C1",
+      "theme": "Capacité",
+      "gravite": "bloquant",
+      "regle": "Loop Optocore DiGiCo : 504 canaux, à 48 comme à 96 kHz, en comptant entrées + sorties des appareils (Opto Send compris). SD7 / Quantum 7 : 2 loops = 1008.",
+      "verif": "Total de la loop > capacité.",
+      "statut": "v",
+      "src": [
+        "digico-sd-optocore"
+      ],
+      "appli": "oui (compteur de loop ; capacité réglable)"
+    },
+    {
+      "id": "C2",
+      "theme": "Capacité",
+      "gravite": "bloquant",
+      "regle": "Sur une loop DiGiCo : 10 moteurs de console max (5 consoles redondantes), ID 1 à 10 ; 14 racks max, ID 11 à 24 ; chaque ID unique ; un rack réglé entre 1 et 10 ne marche pas sur la loop.",
+      "verif": "ID en double ; rack avec ID < 11 ; plus de 14 racks.",
+      "statut": "v",
+      "src": [
+        "digico-sd-optocore",
+        "digico-sdrack"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "C3",
+      "theme": "Capacité",
+      "gravite": "alerte",
+      "regle": "Une console de la génération SD7 route au plus 384 entrées et 384 sorties en même temps, locaux et MADI compris (carte Optocore : 496 / 496).",
+      "verif": "Entrées patchées sur une console > limite de son modèle.",
+      "statut": "v",
+      "src": [
+        "digico-sd-optocore"
+      ],
+      "appli": "à faire (limites par modèle à compléter)"
+    },
+    {
+      "id": "C4",
+      "theme": "Capacité",
+      "gravite": "bloquant",
+      "regle": "SD-Rack : 14 cartes de 8, 56 entrées et 56 sorties max ; SD-Mini Rack : 4 cartes, 32 voies.",
+      "verif": "Cartes déclarées > emplacements.",
+      "statut": "v",
+      "src": [
+        "digico-sdrack",
+        "appli"
+      ],
+      "appli": "oui"
+    },
+    {
+      "id": "C5",
+      "theme": "Capacité",
+      "gravite": "bloquant",
+      "regle": "M8 en mode DiGiCo : bus 128 / 128 à 48 kHz, 64 / 64 à 96 kHz, alloué par blocs de 8.",
+      "verif": "Canaux routés > bus.",
+      "statut": "a",
+      "src": [
+        "appli",
+        "optocore-m8"
+      ],
+      "appli": "oui"
+    },
+    {
+      "id": "C6",
+      "theme": "Capacité",
+      "gravite": "bloquant",
+      "regle": "Spectera : 32 entrées et 32 sorties par base en tout, MADI 32 / 32 par carte.",
+      "verif": "Liaison MADI > 32 canaux vers une base ; ears ou micros > 32.",
+      "statut": "v",
+      "src": [
+        "senn-spectera"
+      ],
+      "appli": "oui"
+    },
+    {
+      "id": "C7",
+      "theme": "Capacité",
+      "gravite": "bloquant",
+      "regle": "DN9650 : 64 canaux bidirectionnels au plus à travers l'ASRC, même si les 3 ports AES50 en offrent 72.",
+      "verif": "Plus de 64 canaux déclarés à travers un DN9650.",
+      "statut": "v",
+      "src": [
+        "kt-dn9650"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "C8",
+      "theme": "Capacité",
+      "gravite": "bloquant",
+      "regle": "Port AES50 : 48 canaux à 48 kHz, 24 à 96 kHz (DL431 : 24 par port). HyperMAC : 384 à 48 kHz, 192 à 96 kHz.",
+      "verif": "Canaux d'une liaison AES50/HMAC > capacité.",
+      "statut": "v",
+      "src": [
+        "wiki-aes50",
+        "midas-dl431"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "L1",
+      "theme": "Liaison",
+      "gravite": "bloquant",
+      "regle": "Une liaison relie deux ports du même protocole. Sinon, il faut un convertisseur (voir protocoles.json › convertisseurs).",
+      "verif": "Liaison entre ports de protocoles différents.",
+      "statut": "d",
+      "src": [],
+      "appli": "à faire"
+    },
+    {
+      "id": "L2",
+      "theme": "Liaison",
+      "gravite": "alerte",
+      "regle": "Fibre Optocore DiGiCo 2G en multimode : environ 350 m d'appareil à appareil (700 m en 1G) ; OM2 minimum, OM1 interdit ; au-delà de 2 km, monomode et avis DiGiCo.",
+      "verif": "Longueur de fibre multimode > 350 m entre deux nœuds d'une loop 2G.",
+      "statut": "v",
+      "src": [
+        "digico-tb101"
+      ],
+      "appli": "à faire (longueur à saisir)",
+      "eddy": "Longueur facultative, saisie à la main (Eddy, 05/12) : l'alerte ne joue que si elle est remplie."
+    },
+    {
+      "id": "L3",
+      "theme": "Liaison",
+      "gravite": "conseil",
+      "regle": "Budget optique : 7,5 dB de pertes au pire entre deux nœuds en multimode. Une HMA coûte 0,75 à 1,25 dB ; une LC/opticalCON 0,25 à 0,75 dB ; un panneau de raccordement ajoute 4 connexions ; boucler un appareil éteint en ajoute 2.",
+      "verif": "Somme des connexions × perte > 7,5 dB.",
+      "statut": "v",
+      "src": [
+        "digico-tb101"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "L4",
+      "theme": "Liaison",
+      "gravite": "alerte",
+      "regle": "Loop Optocore fermée en anneau (port B du dernier vers port A du premier) pour qu'une coupure ne coupe pas le son.",
+      "verif": "Loop ouverte.",
+      "statut": "v",
+      "src": [
+        "digico-sd-optocore"
+      ],
+      "appli": "à faire",
+      "eddy": "Loop fermée normalement (Eddy, 05/12) : alerte, pas blocage."
+    },
+    {
+      "id": "L5",
+      "theme": "Liaison",
+      "gravite": "bloquant",
+      "regle": "MADI : un câble par sens. Un lien in + out = 2 coax BNC 75 Ω (≈ 100 m) ou une fibre duplex (SC/LC, 2 km en multimode).",
+      "verif": "Liaison MADI bidirectionnelle comptée comme un seul câble coax.",
+      "statut": "v",
+      "src": [
+        "wiki-madi"
+      ],
+      "appli": "à faire (liste de câbles)"
+    },
+    {
+      "id": "L6",
+      "theme": "Liaison",
+      "gravite": "bloquant",
+      "regle": "Cuivre Ethernet (Dante, AES50, HyperMAC, SoundGrid, antennes Spectera) : 100 m au plus entre deux appareils actifs ; AES50 en Cat5e blindé.",
+      "verif": "Longueur cuivre > 100 m.",
+      "statut": "v",
+      "src": [
+        "wiki-aes50",
+        "senn-spectera"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "L7",
+      "theme": "Liaison",
+      "gravite": "bloquant",
+      "regle": "AES50 est point à point : jamais dans un switch.",
+      "verif": "Port AES50 relié à un switch.",
+      "statut": "v",
+      "src": [
+        "wiki-aes50"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "L8",
+      "theme": "Liaison",
+      "gravite": "bloquant",
+      "regle": "Dante redondant : primaire et secondaire sur deux switches séparés, jamais reliés entre eux ; un appareil non redondant sur le primaire seulement.",
+      "verif": "Port secondaire relié au switch primaire ; switches primaire et secondaire reliés.",
+      "statut": "v",
+      "src": [
+        "dante-redondance"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "L9",
+      "theme": "Liaison",
+      "gravite": "alerte",
+      "regle": "Switch Dante : gigabit entre switches, administrable, QoS DSCP à priorité stricte, Energy Efficient Ethernet coupé.",
+      "verif": "Switch sans réglage déclaré (case « prêt Dante »).",
+      "statut": "v",
+      "src": [
+        "dante-switch"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "L10",
+      "theme": "Liaison",
+      "gravite": "bloquant",
+      "regle": "HF : câbles d'antenne en 50 Ω (BNC ou N), pas en 75 Ω ; RG8 / RG213 sur les longueurs.",
+      "verif": "Câble 75 Ω sur une liaison Antenne.",
+      "statut": "v",
+      "src": [
+        "senn-em6000",
+        "shure-ad4q"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "L11",
+      "theme": "Liaison",
+      "gravite": "alerte",
+      "regle": "Recopie d'antennes : AD4Q vers un seul récepteur de la même bande ; EM 6000 jusqu'à 8 en cascade ; au-delà, une distribution (UA845, ASA 3000…).",
+      "verif": "Chaîne de recopies trop longue ou entre bandes différentes.",
+      "statut": "v",
+      "src": [
+        "shure-ad4q",
+        "senn-em6000"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "L12",
+      "theme": "Liaison",
+      "gravite": "alerte",
+      "regle": "Plusieurs émetteurs ears sur une même antenne : passer par un combineur (PA821A, AD8C, CSI16T, AC 3000), jamais un simple T.",
+      "verif": "≥ 2 émetteurs reliés à une antenne sans combineur.",
+      "statut": "d",
+      "src": [],
+      "appli": "à faire"
+    },
+    {
+      "id": "M1",
+      "theme": "Ce qu'il faut",
+      "gravite": "conseil",
+      "regle": "Chaque liaison du synoptique donne une ligne de câble dans la liste matériel : type (protocoles.json › cables), nombre de brins, longueur, connecteurs.",
+      "verif": "—",
+      "statut": "d",
+      "src": [],
+      "appli": "à faire",
+      "eddy": "Eddy (05/12) : longueurs tapées à la main, pas calculées depuis le plan de scène."
+    },
+    {
+      "id": "M2",
+      "theme": "Ce qu'il faut",
+      "gravite": "conseil",
+      "regle": "Dante redondant = 2 switches + 2 câbles par appareil ; liaison entre régies = SFP + fibre (même type de module aux deux bouts).",
+      "verif": "—",
+      "statut": "d",
+      "src": [
+        "dossiers-eddy"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "M3",
+      "theme": "Ce qu'il faut",
+      "gravite": "conseil",
+      "regle": "Deux protocoles différents entre deux appareils : proposer le convertisseur du parc qui fait le pont (Orange Box, DD4MR, M8, DN9650, EXBOX.MD, Opti-Coax, MADI.SRC).",
+      "verif": "Liaison L1 en défaut → suggestion.",
+      "statut": "d",
+      "src": [],
+      "appli": "à faire"
+    },
+    {
+      "id": "M4",
+      "theme": "Ce qu'il faut",
+      "gravite": "conseil",
+      "regle": "Word clock : un câble BNC 75 Ω par départ, + une terminaison en bout de chaîne.",
+      "verif": "—",
+      "statut": "v",
+      "src": [
+        "shure-ad4q"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "E1",
+      "theme": "Habitudes d'Eddy",
+      "gravite": "conseil",
+      "regle": "Consoles en ID 1 à 10, stage racks et interfaces de loop à partir de 11 (11 SD-Rack, 12 SD-Rack ou DD4MR, 13 M8…). Les Opto Send prennent l'ID de leur console.",
+      "verif": "—",
+      "statut": "a",
+      "src": [
+        "dossiers-eddy",
+        "appli"
+      ],
+      "appli": "oui (tri par ID)"
+    },
+    {
+      "id": "E2",
+      "theme": "Habitudes d'Eddy",
+      "gravite": "conseil",
+      "regle": "Bases Spectera : une base par port MADI du M8 (carte MADI BNC + fibre par base), plus une base de secours sur son propre port.",
+      "verif": "—",
+      "statut": "a",
+      "src": [
+        "dossiers-eddy"
+      ],
+      "appli": "en partie",
+      "eddy": "Eddy (05/12) : une base Spectera peut être reliée en MADI, en Dante, ou les deux."
+    },
+    {
+      "id": "E3",
+      "theme": "Habitudes d'Eddy",
+      "gravite": "conseil",
+      "regle": "Ordinateurs d'effets côté console : serveur Waves sur le port Waves, serveur VST sur une carte DMI Dante 64@96, Mac de defeedback sur un port MADI (interface USB), enregistrement multipiste sur un ou plusieurs ports MADI.",
+      "verif": "—",
+      "statut": "a",
+      "src": [
+        "dossiers-eddy"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "E4",
+      "theme": "Habitudes d'Eddy",
+      "gravite": "conseil",
+      "regle": "Le réseau de contrôle HF a son propre switch, distinct des switches Dante audio.",
+      "verif": "—",
+      "statut": "a",
+      "src": [
+        "dossiers-eddy"
+      ],
+      "appli": "oui (onglet Réseau, « Contrôle HF »)",
+      "eddy": "Eddy (05/12) : une plage IP par marque est arbitraire (pour s'y retrouver). Parfois les marques ne doivent pas se voir entre elles et seul l'ordinateur de contrôle voit tout : option, jamais imposé."
+    },
+    {
+      "id": "E5",
+      "theme": "Habitudes d'Eddy",
+      "gravite": "conseil",
+      "regle": "Ears : une paire L/R par mix stéréo ; un émetteur double (P10T, MTK952, SR 2050) = 2 liaisons stéréo.",
+      "verif": "—",
+      "statut": "a",
+      "src": [
+        "appli"
+      ],
+      "appli": "oui"
+    },
+    {
+      "id": "L13",
+      "theme": "Liaison",
+      "gravite": "bloquant",
+      "regle": "Une arrivée tétra (tri) ne se branche que sur une sortie tétra de même intensité (63 A → 63 A, 32 A → 32 A) ; une arrivée mono sur une sortie mono.",
+      "verif": "Comparer le type de prise P17 des deux bouts du câble Secteur.",
+      "statut": "v",
+      "src": [
+        "bestaudio"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "L14",
+      "theme": "Liaison",
+      "gravite": "alerte",
+      "regle": "Un câble 20H est femelle aux deux bouts : il relie deux Harting mâles (boîtier B20, plaque P20 / PA20 / SPLIT20, épanoui E20). Deux plaques reliées directement demandent un 20H.",
+      "verif": "Câble Multipaire entre deux Harting.",
+      "statut": "v",
+      "src": [
+        "bestaudio"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "L15",
+      "theme": "Liaison",
+      "gravite": "alerte",
+      "regle": "SPLIT20 : la source arrive sur un Link (avant transformateurs) ; les Out 1 et 2 sont isolés par les transformateurs Jensen et vont vers les consoles. Les 3 Link sont en parallèle (on peut repiquer la source).",
+      "verif": "Un câble qui arrive sur un Out de SPLIT20 depuis la source.",
+      "statut": "v",
+      "src": [
+        "eddy-split20"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "C10",
+      "theme": "Capacité",
+      "gravite": "conseil",
+      "regle": "Ne pas tirer sur une arrivée plus que son calibre (32 A, 63 A par phase) : la somme des sorties dépasse toujours l'arrivée, c'est normal, mais la consommation réelle doit rester dessous.",
+      "verif": "Somme des consommations déclarées par phase (pas encore saisies dans l'appli).",
+      "statut": "d",
+      "src": [
+        "bestaudio"
+      ],
+      "appli": "à faire"
+    },
+    {
+      "id": "L16",
+      "theme": "Liaison",
+      "gravite": "alerte",
+      "regle": "Une sortie P17 32 ou 63 A n'alimente pas un appareil en direct : elle va sur l'arrivée d'une plaque (PS32M, PS32T…) dans le rack, et les appareils se branchent sur les 16 A de la plaque.",
+      "verif": "Câble Secteur d'une prise 32 / 63 A vers la prise Secteur d'un appareil.",
+      "statut": "v",
+      "src": [
+        "eddy-secteur"
+      ],
+      "appli": "oui (ligne signalée dans le tableau des liaisons)"
+    }
+  ]
+}
