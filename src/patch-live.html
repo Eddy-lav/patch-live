@@ -11544,16 +11544,37 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const frs = [...new Set(rest.filter((n) => n.frIn).map((n) => n.fr.k))].sort((a, b) => a - b);
     const byFr = frs.map((k) => rest.filter((n) => n.frIn && n.fr.k === k).sort((a, b) => rank(a) - rank(b)));
     const loose = rest.filter((n) => !n.frIn && n.kind !== "boite"), boxes = rest.filter((n) => n.kind === "boite");
-    [loose, boxes, ...byFr].forEach((grp, gi) => {
+    [loose, ...byFr].forEach((grp, gi) => {
       if (!grp.length) return;
-      if (gi > 1) y += SYN_FR_TOP; // place pour le titre du cadre du flight rack
+      if (gi > 0) y += SYN_FR_TOP; // place pour le titre du cadre du flight rack
       for (let i = 0; i < grp.length; i += per) {
         const row = grp.slice(i, i + per);
         row.forEach((n, j) => { auto[n.id] = { x: j * (RW + GX), y }; });
         y += Math.max(...row.map((n) => n.h)) + 80;
       }
-      if (gi > 1) y += SYN_FR_PAD;
+      if (gi > 0) y += SYN_FR_PAD;
     });
+    // Boîtiers du plateau : tout en bas (c'est la scène), rangés sous l'appareil où ils sont câblés (SD-Mini Rack…), centrés sur lui
+    // et dans l'ordre de l'onglet Boîtiers. Au-delà de 4, deux rangées décalées (ou plus) : un câble de la 2e rangée descend dans l'espace entre deux boîtiers de la 1re.
+    if (boxes.length) {
+      const at = (id) => { const n = nodes.find((x) => x.id === id), p = n && (S.pos[id] || auto[id]); return p ? p.x + n.w / 2 : null; };
+      const par = new Map();
+      boxes.forEach((b) => { const l = S.links.find((q) => [q.a, q.b].some((e) => e && e.n === b.id) && [q.a, q.b].some((e) => e && e.n !== b.id && !/^bx:/.test(e.n || ""))); const o = l && [l.a, l.b].find((e) => e.n !== b.id), cx = o && at(o.n); const k = cx == null ? "" : o.n; if (!par.has(k)) par.set(k, { cx: cx == null ? Infinity : cx, ns: [] }); par.get(k).ns.push(b); });
+      const BW = Math.max(...boxes.map((n) => n.w)), BG = 72, pitch = BW + BG;
+      let cur = -Infinity, yMax = y;
+      [...par.values()].sort((a, b) => a.cx - b.cx).forEach((G) => {
+        const k = G.ns.length, rows = Math.ceil(k / 4), per2 = Math.ceil(k / rows), wRow = per2 * pitch - BG + (rows > 1 ? pitch / 2 : 0);
+        const x0 = Math.max(cur, (G.cx === Infinity ? Math.max(cur, 0) : G.cx) - wRow / 2);
+        let yy = y;
+        for (let r = 0; r < rows; r++) {
+          const row = G.ns.slice(r * per2, (r + 1) * per2);
+          row.forEach((n, j) => { auto[n.id] = { x: Math.round(x0 + (r % 2 ? pitch / 2 : 0) + j * pitch + (BW - n.w) / 2), y: yy }; });
+          yy += Math.max(...row.map((n) => n.h)) + 90;
+        }
+        cur = x0 + wRow + BG; yMax = Math.max(yMax, yy);
+      });
+      y = yMax;
+    }
     nodes.forEach((n) => { const p = S.pos[n.id] || auto[n.id] || { x: 0, y: 0 }; n.x = p.x; n.y = p.y; });
     return nodes;
   }
@@ -11612,8 +11633,43 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // Départ d'un câble sans port nommé : milieu du côté qui fait face à l'autre appareil
   function synSide(n, other) {
     const [cx, cy] = synCenter(n), [ox, oy] = synCenter(other), dx = ox - cx, dy = oy - cy;
-    if (Math.abs(dx) / n.w >= Math.abs(dy) / n.h) return { x: dx >= 0 ? n.x + n.w : n.x, y: cy, vx: dx >= 0 ? 1 : -1, vy: 0 };
-    return { x: cx, y: dy >= 0 ? n.y + n.h : n.y, vx: 0, vy: dy >= 0 ? 1 : -1 };
+    // free : point posé au milieu du côté, que synSpread répartit ensuite sur la largeur du côté (o = centre de l'autre appareil, pour l'ordre)
+    const f = { free: n, ox, oy };
+    // L'autre appareil est tout entier au-dessus ou en dessous (boîtiers du plateau sous leur stage rack) : départ par le haut ou le bas,
+    // même s'il est loin sur le côté (avant, les boîtiers du bout de la rangée prenaient le câble par le flanc et il faisait le tour)
+    const stack = other.y > n.y + n.h + 24 || other.y + other.h < n.y - 24;
+    if (!stack && Math.abs(dx) / n.w >= Math.abs(dy) / n.h) return { x: dx >= 0 ? n.x + n.w : n.x, y: cy, vx: dx >= 0 ? 1 : -1, vy: 0, ...f };
+    return { x: cx, y: dy >= 0 ? n.y + n.h : n.y, vx: 0, vy: dy >= 0 ? 1 : -1, ...f };
+  }
+  // Départs sans port nommé sur le haut ou le bas d'une boîte : un point par câble, espacés sur le côté et rangés comme les appareils
+  // d'arrivée de gauche à droite, pour que les câbles descendent côte à côte sans se croiser ni se recouvrir
+  function synSpread(reqs) {
+    const g = new Map();
+    reqs.forEach((r) => [r.a, r.b].forEach((p) => { if (!p.free || !p.vy) return; const k = p.free.id + "|" + p.vy; g.set(k, [...(g.get(k) || []), p]); }));
+    g.forEach((ps) => {
+      if (ps.length < 2) return;
+      const n = ps[0].free, m = Math.min(28, n.w * 0.12), sp = Math.min(44, (n.w - 2 * m) / (ps.length - 1)), cx = n.x + n.w / 2;
+      ps.sort((a, b) => a.ox - b.ox || a.vy * (a.oy - b.oy)).forEach((p, i) => { p.x = Math.round(cx + (i - (ps.length - 1) / 2) * sp); });
+    });
+  }
+  // Éventail : les câbles qui partent du bas d'un appareil vers le haut des appareils posés dessous (boîtiers sous leur stage rack) sont tracés
+  // en peigne : descente, palier horizontal, descente. Le câble qui va le plus loin prend le palier le plus haut, de chaque côté :
+  // aucun croisement entre eux, pas de détour. Si un palier passerait sur un autre appareil, le câble repart au routage normal.
+  function synFan(nodes, reqs) {
+    const g = new Map(), M = SYN_M;
+    reqs.forEach((r) => { if (r.ring || r.wc) return; [[r.a, r.b], [r.b, r.a]].forEach(([p, q]) => { if (!p.free || !q.free || p.vy !== 1 || q.vy !== -1 || q.y < p.y + 2 * SYN_STUB) return; g.set(p.free.id, [...(g.get(p.free.id) || []), { r, p, q, rev: p === r.b }]); }); });
+    const hit = (pts) => nodes.some((n) => pts.slice(1).some((b, i) => { const a = pts[i], x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]); return x1 > n.x - M + 1 && x0 < n.x + n.w + M - 1 && y1 > n.y - M + 1 && y0 < n.y + n.h + M - 1 && !(a === pts[0] && n === pts.from) && !(b === pts[pts.length - 1] && n === pts.to); }));
+    g.forEach((fs) => {
+      const yTop = fs[0].p.y + SYN_STUB, yBot = Math.min(...fs.map((f) => f.q.y)) - SYN_STUB;
+      const L = fs.filter((f) => f.q.x < f.p.x - 1).sort((a, b) => a.q.x - b.q.x), R = fs.filter((f) => f.q.x > f.p.x + 1).sort((a, b) => b.q.x - a.q.x);
+      const lanes = Math.max(L.length, R.length, 1), sp = Math.min(22, (yBot - yTop) / lanes);
+      if (sp < 8) return;
+      const y0 = (yTop + yBot) / 2 - ((lanes - 1) * sp) / 2;
+      const put = (f, y) => { let pts = y == null ? [[f.p.x, f.p.y], [f.p.x, f.q.y]] : [[f.p.x, f.p.y], [f.p.x, y], [f.q.x, y], [f.q.x, f.q.y]]; pts.from = f.p.free; pts.to = f.q.free; if (hit(pts)) return; pts = pts.map((v) => [v[0], v[1]]); f.r.fix = f.rev ? pts.reverse() : pts; };
+      L.forEach((f, i) => put(f, Math.round(y0 + i * sp)));
+      R.forEach((f, i) => put(f, Math.round(y0 + i * sp)));
+      fs.filter((f) => !L.includes(f) && !R.includes(f)).forEach((f) => put(f, null)); // juste en dessous : tout droit
+    });
   }
   // Routage orthogonal : graphe de couloirs entre les boîtes (bords écartés de M, milieux et voies parallèles), puis A* qui
   // compte la longueur, chaque coude, les croisements et surtout les tronçons déjà pris par un autre câble.
@@ -11661,6 +11717,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const usedE = new Map(), usedN = new Map(); // tronçons et nœuds déjà pris (h = horizontal, v = vertical)
     const dirOf = (vx, vy) => (vx > 0 ? 0 : vx < 0 ? 1 : vy > 0 ? 2 : 3);
     const out = reqs.map((r, ri) => {
+      if (r.fix) { const f = r.fix.map((v) => [v[0], v[1]]); f.fixed = true; return f; } // éventail déjà tracé (synFan), que synNudge ne décale pas
       // Deux ports face à face dans un passage étroit : leurs zones se chevauchent forcément, on n'interdit alors que ce qui ne gêne pas le départ
       const mine = [[r.a.sx, r.a.sy], [r.b.sx, r.b.sy]], hits = (o) => mine.some(([x, y]) => x >= o.x0 && x <= o.x1 && y >= o.y0 && y <= o.y1);
       const others = keep.filter((_, k) => k !== ri).flat().map((z) => (hits(z.hard) ? { hard: { x0: 0, x1: 0, y0: 0, y1: 0 }, soft: z.soft } : z));
@@ -11717,7 +11774,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // Les tronçons qui touchent un port ne bougent pas (le câble doit sortir du connecteur) ; décaler un tronçon allonge simplement ses voisins.
   function synNudge(polys, sp) {
     const segs = [];
-    polys.forEach((pts, k) => { for (let i = 1; i + 2 < pts.length; i++) { const p = pts[i], q = pts[i + 1], h = Math.abs(p[1] - q[1]) < 0.01, v = Math.abs(p[0] - q[0]) < 0.01; if (h === v) continue; segs.push({ k, i, h, c: h ? p[1] : p[0], lo: h ? Math.min(p[0], q[0]) : Math.min(p[1], q[1]), hi: h ? Math.max(p[0], q[0]) : Math.max(p[1], q[1]) }); } });
+    polys.forEach((pts, k) => { if (pts.fixed) return; for (let i = 1; i + 2 < pts.length; i++) { const p = pts[i], q = pts[i + 1], h = Math.abs(p[1] - q[1]) < 0.01, v = Math.abs(p[0] - q[0]) < 0.01; if (h === v) continue; segs.push({ k, i, h, c: h ? p[1] : p[0], lo: h ? Math.min(p[0], q[0]) : Math.min(p[1], q[1]), hi: h ? Math.max(p[0], q[0]) : Math.max(p[1], q[1]) }); } });
     const groups = [], seen = new Set();
     segs.forEach((a, ia) => {
       if (seen.has(ia)) return; const g = [a]; seen.add(ia);
@@ -11853,12 +11910,15 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     });
     // 3. Word clock : du générateur vers l'appareil
     synClock(nodes).edges.forEach(({ from, to }) => reqs.push({ a: synSide(from, to), b: synSide(to, from), pr: "Word clock", wc: true, ids: [from.id, to.id] }));
-    // Plusieurs câbles qui partent du même côté d'une boîte : on les écarte
+    // Plusieurs câbles qui partent du même côté d'une boîte : en haut et en bas, répartis sur la largeur dans l'ordre des appareils d'arrivée
+    // (avant, ils partaient tous du milieu, serrés à 14 px : superposés, croisés, et chacun faisait le tour des autres)
+    synSpread(reqs);
     const sideK = new Map();
     reqs.forEach((r) => [r.a, r.b].forEach((p) => { if (p.vy || p.vx) { const k = `${p.x.toFixed(1)}|${p.y.toFixed(1)}|${p.vx}|${p.vy}`; sideK.set(k, [...(sideK.get(k) || []), p]); } }));
     sideK.forEach((ps) => { if (ps.length < 2) return; ps.forEach((p, i) => { const o = (i - (ps.length - 1) / 2) * 14; if (p.vx) p.y += o; else p.x += o; }); });
     // Deux ports presque alignés (quelques px d'écart) : on les aligne pour éviter un minuscule décroché sur le câble
     reqs.forEach((r) => { if (r.a.vx && r.b.vx && r.a.y !== r.b.y && Math.abs(r.a.y - r.b.y) < 8) r.a.y = r.b.y = Math.round(r.a.y + r.b.y) / 2; });
+    synFan(nodes, reqs);
     const polys = synRouteAll(nodes, reqs, { sp: 22 }), hops = synHops(polys);
     synLabSegs = polys.flatMap((pts, k) => pts.slice(1).map((q, i) => { const p = pts[i]; return { x: Math.min(p[0], q[0]) - 3, y: Math.min(p[1], q[1]) - 3, w: Math.abs(q[0] - p[0]) + 6, h: Math.abs(q[1] - p[1]) + 6, k: reqs[k].l ? reqs[k].l.id : "r" + k }; }));
     let lines = "", over = "";
