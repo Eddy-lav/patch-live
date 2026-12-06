@@ -1195,6 +1195,9 @@ html.ro body { padding: 0 !important; background: #dfe7ea; }
 @media print {
   body > *:not(#printRoot) { display: none !important; }
   #printRoot { display: block; }
+  /* Thème sombre : la page imprimée reste blanche, même avec « graphiques d'arrière-plan » coché */
+  html, body { background: #fff !important; }
+  :root { color-scheme: light !important; }
 }
 footer.foot { margin-top: 28px; color: var(--muted); font-size: var(--fs-sm); max-width: 70ch; }
 /* ---------- Ordinateur : passe d'ergonomie ---------- */
@@ -11614,7 +11617,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     units.forEach((U) => { if (!wOf.has(U)) wOf.set(U, ""); });
     const zList = [...new Set(units.map((U) => wOf.get(U)))].sort((a, b) => (a === "") - (b === "") || ((SYN_ZORD.indexOf(a) + 1 || 99) - (SYN_ZORD.indexOf(b) + 1 || 99)) || a.localeCompare(b, "fr"));
     const zRank = new Map(zList.map((z, i) => [z, i]));
-    units.forEach((U) => U.ns.forEach((n) => { n.zone = hasPl ? wOf.get(U) : ""; n.man = !!S.pos[n.id]; }));
+    // n.blk : le bloc de la disposition (la zone, ou sans lieu la console dont il dépend) : une page par bloc dans le PDF (synFolios)
+    units.forEach((U) => U.ns.forEach((n) => { n.zone = hasPl ? wOf.get(U) : ""; n.blk = wOf.get(U) || ""; n.man = !!S.pos[n.id]; }));
     // Boîtiers du plateau : juste sous l'appareil où ils sont câblés (le câble descend sans traverser le reste) ; ceux câblés nulle part tout en bas
     const maxL = Math.max(0, ...lay.values());
     units.filter((U) => U.box).forEach((U) => { const P = U.bpar && uOf.get(U.bpar); lay.set(U, P && lay.has(P) ? lay.get(P) + 1 : maxL + 1); });
@@ -11686,7 +11690,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const k = port ? n.ports.findIndex((p) => portKey(p.nom) === portKey(port)) : -1;
     const [ox, oy] = synCenter(other);
     if (k < 0) { const [x, y] = synClip(n, ox, oy); return { x, y, dir: 0 }; }
-    const pp = n.ports[k], pow = isPowProto(pp.proto) || /secteur|onduleur/i.test(pp.nom);
+    // Bornier de renvoi (folio du PDF) : chaque câble y entre du côté d'où il vient, secteur compris
+    const pp = n.ports[k], pow = n.kind !== "folio" && (isPowProto(pp.proto) || /secteur|onduleur/i.test(pp.nom));
     // Secteur : il entre toujours par la gauche de la boîte et sort par la droite (on suit l'alimentation de gauche à droite)
     const right = pow ? !/arriv|^\s*secteur(\s*\d+)?\s*$/i.test(pp.nom) : ox >= n.x + n.w / 2;
     return { x: right ? n.x + n.w : n.x, y: n.y + (n.dy || 0) + SYN_TOP + k * SYN_ROW + SYN_ROW / 2, dir: right ? 1 : -1 };
@@ -12044,6 +12049,15 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const mx = ns.reduce((t, n) => t + synCenter(n)[0], 0) / ns.length, my = ns.reduce((t, n) => t + synCenter(n)[1], 0) / ns.length, ang = (n) => Math.atan2(synCenter(n)[1] - my, synCenter(n)[0] - mx);
     return [...ns].sort((a, b) => ang(a) - ang(b));
   }
+  // Câbles de l'anneau : entre appareils voisins dans le tour. Sur un folio, l'ordre est celui de tout le synoptique : on ne garde que
+  // les tronçons dont les deux bouts sont sur la page (ceux qui en sortent finissent sur un bornier de renvoi), sans refermer l'anneau sur la page
+  let synPg = null;
+  function synRingPairs(lp, ns) {
+    const all = synPg ? synRingOrder(synPg.all.filter((n) => n.loop === lp)) : ns, on = new Set(ns.map((n) => n.id));
+    if (all.length < 2) return [];
+    const pairs = all.length === 2 ? [[all[0], all[1]]] : all.map((n, i) => [n, all[(i + 1) % all.length]]);
+    return synPg ? pairs.filter(([a, b]) => on.has(a.id) && on.has(b.id)) : pairs;
+  }
   function synEdgesOrtho(nodes, forExport) {
     const S = synState(), byId = new Map(nodes.map((n) => [n.id, n])), sel = forExport ? null : synSel;
     synLabQ = [];
@@ -12052,20 +12066,20 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const ringLab = [];
     loops().forEach((lp, li) => {
       const ns = synRingOrder(nodes.filter((n) => n.loop === lp)); if (!ns.length) return;
-      if (ns.length > 1) (ns.length === 2 ? [[ns[0], ns[1]]] : ns.map((n, i) => [n, ns[(i + 1) % ns.length]])).forEach(([a, b]) => reqs.push({ a: synSide(a, b), b: synSide(b, a), pr: "Optocore", ring: true, lk: "ring" + li, ids: [a.id, b.id] }));
+      if (ns.length > 1) synRingPairs(lp, ns).forEach(([a, b]) => reqs.push({ a: synSide(a, b), b: synSide(b, a), pr: "Optocore", ring: true, lk: "ring" + li, ids: [a.id, b.id] }));
       const tot = loopUse(lp).tot, max = Number(lp.max) || 0;
       const cx = ns.reduce((t, n) => t + synCenter(n)[0], 0) / ns.length, cy = ns.reduce((t, n) => t + synCenter(n)[1], 0) / ns.length;
       // Nom de la loop : au centre de l'anneau si la place est libre, sinon le long de son câble (points ajoutés une fois l'anneau tracé)
       if (ns.length > 2) { const L = { pts: [[cx, cy + 5], [cx, cy - 30], [cx, cy + 40], [cx - 60, cy + 5], [cx + 60, cy + 5]], ls: [lp.nom || "Loop", `Optocore · ${lp.freq === "96" ? "96" : "48"} kHz · ${tot}${max ? " / " + max : ""} canaux`], sizes: [15, 12], wts: [700, 400], cols: ["#b45309", "#4b5563"], lk: "ring" + li }; synLabQ.push(L); ringLab.push(L); }
     });
     // 2. Liaisons du tableau (sur le port nommé, sinon sur le côté qui fait face)
-    const share = new Map();
-    S.links.forEach((l) => [l.a, l.b].forEach((e) => { if (!e || !e.n || !e.p) return; const k = e.n + "|" + portKey(e.p); share.set(k, [...(share.get(k) || []), l.id]); }));
+    const share = new Map(), LK = synPg ? synPg.links : S.links;
+    LK.forEach((l) => [l.a, l.b].forEach((e) => { if (!e || !e.n || !e.p) return; const k = e.n + "|" + portKey(e.p); share.set(k, [...(share.get(k) || []), l.id]); }));
     const nudge = (e, id) => { const L = (e && e.p && share.get(e.n + "|" + portKey(e.p))) || []; return L.length > 1 ? (L.indexOf(id) - (L.length - 1) / 2) * 6 : 0; };
     const end = (n, port, other, e, id) => { const a = synAnchor(n, port, other); if (!a.dir) return synSide(n, other); synPortMark(n.id, port, a.dir); return { x: a.x, y: a.y + nudge(e, id), vx: a.dir, vy: 0 }; };
     let renv = "";
     const showPow = synPowerGet();
-    S.links.forEach((l0, li) => {
+    LK.forEach((l0, li) => {
       // Secteur caché (case « Secteur ») : ses câbles aussi, même entre deux appareils restés visibles
       const isPow = synIsPowerLink(l0); if (isPow && !showPow) return;
       // Secteur : toujours un seul sens, de la sortie vers l'arrivée (même pour un câble enregistré sans sens) : jamais de double flèche
@@ -12138,7 +12152,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     loops().forEach((lp) => {
       const ns = synRingOrder(nodes.filter((n) => n.loop === lp)); if (!ns.length) return;
       if (ns.length > 1) {
-        const pairs = ns.length === 2 ? [[ns[0], ns[1]]] : ns.map((n, i) => [n, ns[(i + 1) % ns.length]]);
+        const pairs = synRingPairs(lp, ns);
         pairs.forEach(([a, b]) => { const [bx, by] = synCenter(b), [ax, ay] = synCenter(a), p = synClip(a, bx, by), q = synClip(b, ax, ay); ring += `<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" ${synStroke("Optocore")}/>`; });
       }
       const tot = loopUse(lp).tot, max = Number(lp.max) || 0;
@@ -12147,10 +12161,11 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     });
     // Plusieurs câbles sur un même port (MADI in et out vers deux appareils) : on les écarte un peu pour les voir tous
     const share = new Map();
-    S.links.forEach((l) => [l.a, l.b].forEach((e) => { if (!e || !e.n || !e.p) return; const k = e.n + "|" + portKey(e.p); share.set(k, [...(share.get(k) || []), l.id]); }));
+    const LK = synPg ? synPg.links : S.links;
+    LK.forEach((l) => [l.a, l.b].forEach((e) => { if (!e || !e.n || !e.p) return; const k = e.n + "|" + portKey(e.p); share.set(k, [...(share.get(k) || []), l.id]); }));
     const nudge = (e, id) => { const L = (e && e.p && share.get(e.n + "|" + portKey(e.p))) || []; return L.length > 1 ? (L.indexOf(id) - (L.length - 1) / 2) * 8 : 0; };
     const pairSeen = new Map(), showPow = synPowerGet();
-    const links = S.links.map((l0) => {
+    const links = LK.map((l0) => {
       const isPow = synIsPowerLink(l0); if (isPow && !showPow) return ""; // secteur caché : ses câbles aussi
       const l = isPow ? Object.assign(synPowerOrient({ ...l0 }), { id: l0.id }) : l0; // secteur : un seul sens
       const A = byId.get((l.a || {}).n), B = byId.get((l.b || {}).n); if (!A || !B || A === B) return "";
@@ -12174,6 +12189,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return ring + links + wc + labels;
   }
   function synNodeMarkup(n, forExport) {
+    if (n.kind === "folio") return synFolioMarkup(n);
     const con = n.kind === "console", on = !forExport && (synSel === n.id || synMulti.has(n.id));
     const fill = con ? "#373737" : n.kind === "extra" ? "#f3f6f7" : "#ffffff", ink = con ? "#fce694" : "#111827", sub = con ? "#d1d5db" : "#6b7280";
     const ports = n.ports.map((p, k) => {
@@ -12219,25 +12235,32 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     }).filter(Boolean);
   }
   const synAutoZoneMarkup = (z) => `<g class="zna" pointer-events="none" transform="translate(${z.x} ${z.y})"><rect width="${z.w}" height="${z.h}" rx="16" fill="#64748b" fill-opacity="0.035" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3 5"/></g>`;
-  const synAutoZoneTag = (z) => `<text x="${z.x + 16}" y="${z.y + 22}" font-size="13" font-weight="800" letter-spacing="2" fill="#64748b" stroke="#fff" stroke-width="4" paint-order="stroke" stroke-linejoin="round" ${SYN_FONT}>${esc(String(z.nom).toUpperCase())}</text>`;
-  function synSvg(forExport) {
-    const nodes = synPlace(synNodes()); if (!nodes.length) return "";
-    // Prise multipaire reliée (directement ou par une autre plaque) à un boîtier de patch : son nom sur la prise, son contenu au survol
-    // Éclaté : chaque queue XLR montre la source de sa paire (voie du boîtier au bout du multi)
+  const synAutoZoneTag = (z, ref) => `<text x="${z.x + 16}" y="${z.y + 22}" font-size="13" font-weight="800" letter-spacing="2" fill="#64748b" stroke="#fff" stroke-width="4" paint-order="stroke" stroke-linejoin="round" ${SYN_FONT}>${esc(String(z.nom).toUpperCase())}${ref ? `<tspan font-weight="600" letter-spacing="0.5"> · FOLIO ${esc(ref)}</tspan>` : ""}</text>`;
+  // Prise multipaire reliée (directement ou par une autre plaque) à un boîtier de patch : son nom sur la prise, son contenu au survol
+  // Éclaté : chaque queue XLR montre la source de sa paire (voie du boîtier au bout du multi)
+  function synVia(nodes) {
     nodes.forEach((n) => { if (n.kind !== "plaque") return; const mp = n.ports.find((p) => p.proto === "Multipaire"), b = mp && synMultiBox(n.id, mp.nom, nodes); if (!b) return; const occ = occupancy();
       n.ports.forEach((p) => { const m = /^(?:XLR [FM]|Combo) (\d+)$/.exec(p.nom); if (!m) return; const l = occ.box.get(`${b.id}:${m[1]}`); p.via = l ? synFit(label(l), n.w * 0.55, 11, 700) : "—"; p.tip = `${boxName(b)} → ${m[1]} : ${l ? label(l) + (!isOut(l) && l.micro ? " (" + l.micro + ")" : "") : "libre"}`; }); });
     nodes.forEach((n) => n.ports.forEach((p) => { if (p.proto !== "Multipaire") return; const b = synMultiBox(n.id, p.nom, nodes); if (b) { p.tip = synBoxContent(b); p.via = n.kind === "boite" ? "" : "← " + boxName(b); } }));
-    const zones = synState().zones || [], frames = synFrames(nodes), az = synAutoZones(nodes, frames, zones), boxes = [...nodes, ...zones, ...az, ...frames.map((f) => ({ ...f, y: f.y - 12, h: f.h + 12 }))];
+  }
+  // pg (PDF) : { refs } = numéro de folio de chaque zone (vue d'ensemble) ; { nodes, links, all } = un folio (appareils d'une zone, bornières de renvoi)
+  function synSvg(forExport, pg) {
+    const sub = pg && pg.nodes, nodes = sub ? pg.nodes : synPlace(synNodes()); if (!nodes.length) return "";
+    if (!sub) synVia(nodes);
+    // Sur un folio : seulement les zones dessinées à la main qui entourent un de ses appareils (sinon le cadre étendrait la page)
+    const inZ = (z) => nodes.some((n) => { const [x, y] = synCenter(n); return x > z.x && x < z.x + z.w && y > z.y && y < z.y + z.h; });
+    const zones = (synState().zones || []).filter((z) => !sub || inZ(z)), frames = synFrames(nodes), az = synAutoZones(nodes, frames, zones), boxes = [...nodes, ...zones, ...az, ...frames.map((f) => ({ ...f, y: f.y - 12, h: f.h + 12 }))];
+    const refs = (pg && pg.refs) || null;
     const pad = 24, x0 = Math.min(...boxes.map((n) => n.x)) - pad, x1 = Math.max(...boxes.map((n) => n.x + n.w)) + pad;
     const y1 = Math.max(...boxes.map((n) => n.y + n.h)) + pad;
     // Légende : seulement les protocoles présents
     const used = new Set(); nodes.forEach((n) => n.ports.forEach((p) => used.add(p.proto)));
     if (loops().some((lp) => nodes.filter((n) => n.loop === lp).length > 1)) used.add("Optocore");
-    synState().links.forEach((l) => { if (synPowerGet() || !synIsPowerLink(l)) used.add(synLinkProto(l, nodes)); });
+    (sub ? pg.links : synState().links).forEach((l) => { if (synPowerGet() || !synIsPowerLink(l)) used.add(synLinkProto(l, nodes)); });
     if (synClock(nodes).edges.length) used.add("Word clock");
     const leg = Object.keys(PROTOS).filter((k) => used.has(k));
     // Les étiquettes (nom de la loop…) évitent aussi les titres et les bords des cadres
-    synLabObs = [...frames.flatMap((f) => [{ x: f.x + 12, y: f.y - 11, w: synTextW("▤ " + f.fr.nom, 13, 700) + 20, h: 22, k: 1 }, ...synRectEdges(f)]), ...az.flatMap((z) => [{ x: z.x + 10, y: z.y + 6, w: synTextW(z.nom, 13, 800) + 30, h: 22, k: 1 }, ...synRectEdges(z)]), ...zones.flatMap(synRectEdges)];
+    synLabObs = [...frames.flatMap((f) => [{ x: f.x + 12, y: f.y - 11, w: synTextW("▤ " + f.fr.nom, 13, 700) + 20, h: 22, k: 1 }, ...synRectEdges(f)]), ...az.flatMap((z) => [{ x: z.x + 10, y: z.y + 6, w: synTextW(z.nom, 13, 800) + 30 + (refs && refs.get(z.nom) ? 90 : 0), h: 22, k: 1 }, ...synRectEdges(z)]), ...zones.flatMap(synRectEdges)];
     const ly = Math.min(...boxes.map((n) => n.y)) - 40, top = ly - 18;
     let lx = x0 + pad;
     const legend = leg.map((k) => { const s = `<line x1="${lx}" y1="${ly}" x2="${lx + 30}" y2="${ly}" ${synStroke(k)}/>${isPowProto(k) ? synBolt([[lx - 3, ly], [lx + 33, ly]], (PROTOS[k] || PROTOS.Autre).c).replace("0.28", "0.5") : ""}<text x="${lx + 36}" y="${ly + 4}" font-size="12" fill="#374151" ${SYN_FONT}>${esc(synProtoLab(k))}</text>`; lx += 52 + synTextW(synProtoLab(k), 12); return s; }).join("");
@@ -12252,7 +12275,79 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     })();
     const W = Math.max(x1 - x0, lx - x0), H = y1 - top;
     const size = forExport ? `width="${Math.round(W * 1.5)}" height="${Math.round(H * 1.5)}"` : `width="${Math.round(W * synZoom)}" height="${Math.round(H * synZoom)}"`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${legend}${legX}<g id="synZones">${az.map(synAutoZoneMarkup).join("")}${zones.map((z) => synZoneMarkup(z, forExport)).join("")}${frames.map(synFrameMarkup).join("")}</g><g id="synEdges">${synEdges(nodes, forExport)}</g><g id="synTags" pointer-events="none">${az.map(synAutoZoneTag).join("")}${frames.map(synFrameTag).join("")}</g><g id="synNodes">${nodes.map((n) => synNodeMarkup(n, forExport)).join("")}</g><g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
+    synPg = sub ? pg : null; let edges = ""; try { edges = synEdges(nodes, forExport); } finally { synPg = null; }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${legend}${legX}<g id="synZones">${az.map(synAutoZoneMarkup).join("")}${zones.map((z) => synZoneMarkup(z, forExport)).join("")}${frames.map(synFrameMarkup).join("")}</g><g id="synEdges">${edges}</g><g id="synTags" pointer-events="none">${az.map((z) => synAutoZoneTag(z, refs && refs.get(z.nom))).join("")}${frames.map(synFrameTag).join("")}</g><g id="synNodes">${nodes.map((n) => synNodeMarkup(n, forExport)).join("")}</g><g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
+  }
+  // ---- Synoptique en folios (PDF A3) : une vue d'ensemble, puis une page par zone (FOH, Monitor, Plateau, car TV…) à une échelle lisible ----
+  // Un câble qui continue dans une autre zone finit sur un bornier de renvoi « Vers PLATEAU · folio 3 », posé au bord de la page du côté
+  // de cette zone, avec le même numéro de câble aux deux bouts (comme les renvois de folio des schémas électriques).
+  // Sans lieu saisi au plan de rack, les pages suivent les blocs de la disposition (une console et ce qui en dépend), sans parler de zone.
+  function synFolios() {
+    const all = synPlace(synNodes()); if (!all.length) return [];
+    synVia(all);
+    const S = synState(), showPow = synPowerGet(), byId = new Map(all.map((n) => [n.id, n])), hasPl = all.some((n) => n.zone), key = (n) => n.blk || "";
+    const zr = (z) => SYN_ZORD.indexOf(z) + 1 || 99, keys = [...new Set(all.map(key))].sort((a, b) => (a === "") - (b === "") || zr(a) - zr(b) || a.localeCompare(b, "fr"));
+    const name = (k) => (k ? (hasPl ? k : `Console ${k}`) : hasPl ? "Hors zone" : "Autres appareils");
+    // Ce qui n'est relié à rien (boîtiers pas encore câblés…) reste sur la vue d'ensemble : pas de folio pour lui seul
+    const wired = new Set(); S.links.forEach((l) => { if (!synIsPowerLink(l) || showPow) [l.a, l.b].forEach((e) => e && wired.add(e.n)); });
+    all.forEach((n) => { if (n.loop && all.filter((m) => m.loop === n.loop).length > 1) wired.add(n.id); }); synClock(all).edges.forEach(({ from, to }) => { wired.add(from.id); wired.add(to.id); });
+    keys.splice(0, keys.length, ...keys.filter((k) => k || all.some((n) => !key(n) && wired.has(n.id))));
+    const multi = keys.length > 1, refs = new Map(), fol = new Map();
+    keys.forEach((k, i) => { fol.set(k, String(i + 2)); if (hasPl && k) refs.set(k, String(i + 2)); });
+    const out = [{ title: multi ? "Vue d'ensemble" : "Synoptique", zone: "", svg: synSvg(true, multi ? { refs } : null) }];
+    if (!multi) return out;
+    keys.forEach((k) => {
+      const on = all.filter((n) => key(n) === k), onS = new Set(on.map((n) => n.id)), links = [], cross = [];
+      S.links.forEach((l0, li) => {
+        if (synIsPowerLink(l0) && !showPow) return;
+        const A = byId.get((l0.a || {}).n), B = byId.get((l0.b || {}).n); if (!A || !B || A === B) return;
+        const ia = onS.has(A.id), ib = onS.has(B.id); if (!ia && !ib) return;
+        const l = synIsPowerLink(l0) ? synPowerOrient({ ...l0 }) : { ...l0 }; l.id = l0.id; l.num = synNum(l0, li);
+        if (ia && ib) { links.push(l); return; }
+        const inA = onS.has(l.a.n), O = byId.get((inA ? l.b : l.a).n);
+        cross.push({ l, inA, inn: byId.get((inA ? l.a : l.b).n), ie: inA ? l.a : l.b, out: O, oe: inA ? l.b : l.a, pr: synLinkProto(l, all), lab: `${l.num} · ${O.title}${(inA ? l.b : l.a).p ? " · " + (inA ? l.b : l.a).p : ""}` });
+      });
+      // Anneau Optocore et word clock qui sortent de la page : ils finissent aussi sur le bornier
+      loops().forEach((lp) => { const ns = synRingOrder(all.filter((n) => n.loop === lp)); if (ns.length < 2) return;
+        (ns.length === 2 ? [[ns[0], ns[1]]] : ns.map((n, i) => [n, ns[(i + 1) % ns.length]])).forEach(([a, b]) => { const ia = onS.has(a.id); if (ia === onS.has(b.id)) return;
+          cross.push({ ring: true, inA: true, inn: ia ? a : b, ie: null, out: ia ? b : a, pr: "Optocore", lab: `${lp.nom || "Loop"} · ${(ia ? b : a).title}` }); }); });
+      synClock(all).edges.forEach(({ from, to }) => { const ia = onS.has(from.id); if (ia === onS.has(to.id)) return;
+        cross.push({ wc: true, inA: ia, inn: ia ? from : to, ie: null, out: ia ? to : from, pr: "Word clock", lab: `WC · ${(ia ? to : from).title}` }); });
+      // Bornier de chaque autre zone : au bord de la page, du côté où est cette zone dans la vue d'ensemble
+      const box = [...on, ...synFrames(on).map((f) => ({ ...f, y: f.y - 12, h: f.h + 12 }))];
+      const bx0 = Math.min(...box.map((b) => b.x)), by0 = Math.min(...box.map((b) => b.y)), bx1 = Math.max(...box.map((b) => b.x + b.w)), by1 = Math.max(...box.map((b) => b.y + b.h));
+      const ctr = (ns) => [ns.reduce((t, n) => t + synCenter(n)[0], 0) / ns.length, ns.reduce((t, n) => t + synCenter(n)[1], 0) / ns.length], [pcx, pcy] = ctr(on);
+      const groups = new Map(); cross.forEach((c) => { const z = key(c.out); groups.set(z, [...(groups.get(z) || []), c]); });
+      const conns = [...groups].map(([z, cs]) => {
+        const [zx, zy] = ctr(all.filter((n) => key(n) === z)), dx = (zx - pcx) / Math.max(1, bx1 - bx0), dy = (zy - pcy) / Math.max(1, by1 - by0);
+        const side = Math.abs(dy) >= Math.abs(dx) ? (dy >= 0 ? "b" : "t") : dx >= 0 ? "r" : "l", [mx, my] = ctr(cs.map((c) => c.inn));
+        // Ordre des prises : le câble qui vient de plus près prend la rangée la plus proche de lui (pas de croisement à l'entrée du bornier)
+        const far = (c) => (side === "b" ? Math.abs(synCenter(c.inn)[0] - mx) : side === "t" ? -Math.abs(synCenter(c.inn)[0] - mx) : synCenter(c.inn)[1]);
+        cs.sort((a, b) => far(a) - far(b));
+        const seen = new Set(); cs.forEach((c) => { let t = c.lab, i = 2; while (seen.has(portKey(t))) t = `${c.lab} (${i++})`; seen.add(portKey(t)); c.port = t; });
+        const title = `Vers ${name(z).toUpperCase()}`, sub = `Suite au folio ${fol.get(z)}`;
+        const w = Math.ceil(Math.max(SYN_W, synTextW(title, 14, 700) + 40, synTextW(sub, 11) + 30, ...cs.map((c) => synTextW(c.port, 12) + 50)));
+        const n = { id: "pg:" + z, kind: "folio", title, sub, ports: cs.map((c) => ({ nom: c.port, proto: c.pr, n: "" })), loop: null, ih: 0, dy: 0, w, h: SYN_TOP + cs.length * SYN_ROW + 6, side, want: side === "b" || side === "t" ? mx - w / 2 : my - (SYN_TOP + cs.length * SYN_ROW + 6) / 2 };
+        cs.forEach((c) => { const v = { id: (c.l ? c.l.id : c.ring ? "ring" : "wc") + ":" + n.id + ":" + c.port, proto: c.pr, cable: c.l ? c.l.cable || "" : "", num: c.l ? c.l.num : c.ring ? "Loop" : "WC" };
+          const me = { n: c.inn.id, p: c.ie ? c.ie.p || "" : "" }, it = { n: n.id, p: c.port };
+          // même sens que le câble d'origine, vu depuis l'appareil de la page
+          const d = c.wc ? "ab" : c.l ? c.l.dir || "" : "";
+          Object.assign(v, c.inA ? { a: me, b: it, dir: d } : { a: it, b: me, dir: d }); links.push(v); });
+        return n;
+      });
+      ["t", "b", "l", "r"].forEach((sd) => {
+        const cs = conns.filter((n) => n.side === sd).sort((a, b) => a.want - b.want), G = 60; let last = -Infinity;
+        cs.forEach((n) => { const v = Math.max(n.want, last); if (sd === "t" || sd === "b") { n.x = Math.round(v); n.y = sd === "b" ? by1 + 120 : by0 - 120 - n.h; last = v + n.w + G; } else { n.y = Math.round(v); n.x = sd === "r" ? bx1 + 120 : bx0 - 120 - n.w; last = v + n.h + G; } });
+      });
+      out.push({ title: name(k), zone: k, svg: synSvg(true, { nodes: [...on, ...conns], links, all }) });
+    });
+    return out;
+  }
+  // Bornier de renvoi d'un folio : bandeau jasmine « Vers … », une ligne par câble qui continue sur l'autre page
+  function synFolioMarkup(n) {
+    const ports = n.ports.map((p, k) => { const y = SYN_TOP + k * SYN_ROW, P = PROTOS[p.proto] || PROTOS.Autre, side = synPortSide.get(n.id + "|" + portKey(p.nom)) || 1;
+      return `<g class="prt"><rect x="0" y="${y}" width="${n.w}" height="${SYN_ROW}" fill="${k % 2 ? "transparent" : "#f6f8f9"}"/>${side & 1 ? `<rect x="0" y="${y + 3}" width="5" height="${SYN_ROW - 6}" fill="${P.c}"/>` : ""}${side & 2 ? `<rect x="${n.w - 5}" y="${y + 3}" width="5" height="${SYN_ROW - 6}" fill="${P.c}"/>` : ""}<text x="12" y="${y + 13}" font-size="12" fill="#111827">${esc(p.nom)}</text></g>`; }).join("");
+    return `<g class="nd folio" transform="translate(${n.x} ${n.y})" ${SYN_FONT}><rect class="box" width="${n.w}" height="${n.h}" rx="8" fill="#fff" stroke="#373737" stroke-width="1.6" stroke-dasharray="7 4"/><path d="M8 0.8h${n.w - 16}a7.2 7.2 0 0 1 7.2 7.2v32h-${n.w - 1.6}v-32a7.2 7.2 0 0 1 7.2-7.2z" fill="#fce694"/><text x="${SYN_IX}" y="20" font-size="14" font-weight="700" fill="#373737">${esc(synFit(n.title, n.w - SYN_IX - 10, 14, 700))}</text><text x="${SYN_IX}" y="35" font-size="11" fill="#373737">${esc(n.sub)}</text>${ports}</g>`;
   }
   const SYN_ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
   let synPick = null, synPickPort = null;
@@ -12589,7 +12684,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   const isGen = (n) => n.kind === "extra" && n.ref && n.ref.gen;
   function clkOf(n) {
     const S = synState();
-    if (n.kind === "plaque" || n.kind === "boite") return { src: "none", from: "" }; // plaque secteur ou audio analogique : pas d'horloge
+    if (n.kind === "plaque" || n.kind === "boite" || n.kind === "folio") return { src: "none", from: "" }; // plaque secteur ou audio analogique (ou bornier de renvoi d'un folio) : pas d'horloge
     const c = n.kind === "rack" ? (rackById(n.id) || {}).clk : n.kind === "console" ? (S.cons[n.cons] || {}).clk : n.ref && n.ref.clk;
     if (c && c.src !== undefined) return c;
     // AS 80 et DN9680 suivent l'horloge qui arrive par l'AES50 ou le snake ; l'intercom MS-702 est analogique
@@ -14481,7 +14576,41 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     .pr svg { max-width: 100%; height: auto; }
     .pr .muted { color: #666; }
     .pr .chgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; } .pr .chpr.brk { break-before: page; }
-    .pr .pret { display: inline-block; padding: 0 4px; border: 1px solid #b8962e; border-radius: 6px; background: #fce694 !important; color: #111; font-size: 7.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }`;
+    .pr .pret { display: inline-block; padding: 0 4px; border: 1px solid #b8962e; border-radius: 6px; background: #fce694 !important; color: #111; font-size: 7.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    @page a3 { size: A3 landscape; margin: 8mm; }
+    .pr .sheet { page: a3; display: flex; flex-direction: column; gap: 2.5mm; break-inside: avoid; }
+    .pr .sheet + .sheet { break-before: page; }
+    .pr .shart { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
+    .pr .shart svg { width: 100%; height: auto; max-width: none; }
+    .pr .shfoot { flex: none; display: flex; align-items: flex-end; gap: 6mm; border-top: 0.5mm solid #373737; padding-top: 2mm; }
+    .pr .shnote { flex: 1 1 auto; margin: 0; font-size: 8.5pt; line-height: 1.35; color: #374151; }
+    .pr .shnote b { color: #111; }
+    .pr .cart { flex: none; display: grid; grid-template-columns: repeat(5, auto) 22mm; border: 0.6mm solid #373737; font-size: 8.5pt; line-height: 1.2; color: #111; }
+    .pr .cart > div { padding: 1mm 2mm; border-right: 0.25mm solid #373737; border-bottom: 0.25mm solid #373737; min-width: 0; }
+    .pr .cart small { display: block; font-size: 6.5pt; color: #4b5563; text-transform: uppercase; letter-spacing: 0.04em; }
+    .pr .cart .c-dos { grid-column: 1 / 6; } .pr .cart .c-dos b { font-size: 12pt; }
+    .pr .cart .c-ti { grid-column: 1 / 6; } .pr .cart .c-ti b { font-size: 11pt; }
+    .pr .cart .c-fol { grid-column: 6; grid-row: 1 / 4; border-right: 0; border-bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #fce694 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .pr .cart .c-fol b { font-size: 20pt; line-height: 1; }
+    .pr .cart .c-end { border-bottom: 0; }
+    @media print { .pr .sheet { height: 278mm; } .pr .shart svg { height: 100%; } }
+    @media screen { .pr .sheet { margin-bottom: 10mm; } }
+    @media screen and (max-width: 760px) { .pr .shfoot { flex-direction: column; align-items: stretch; gap: 2mm; } .pr .cart { grid-template-columns: repeat(5, auto) 16mm; font-size: 8pt; } .pr .cart .c-dos b { font-size: 11pt; } .pr .cart .c-ti b { font-size: 10pt; } .pr .cart > div { padding: 1mm 1.4mm; } .pr .cart .c-dos, .pr .cart .c-ti { overflow-wrap: anywhere; } }`;
+  // Fin des folios A3 dans une partie (synoptique) : ce qui suit (tableaux) repart en A4 avec l'en-tête habituel
+  const SHEET_END = "<!--/sheets-->";
+  // Synoptique en folios A3 : chaque page a son cartouche (dossier, zone, lieu, version, date, folio n sur N), comme un plan de câblage
+  function synSheets() {
+    const F = synFolios(); if (!F.length) return "";
+    const d = state.dossier || {}, today = new Date().toLocaleDateString("fr-FR"), N = F.length;
+    const toc = N > 1 ? F.slice(1).map((f, i) => `<b>${i + 2}</b> ${esc(f.title)}`).join(" · ") : "";
+    return F.map((f, i) => {
+      const note = N === 1 ? "" : i === 0 ? `Vue d'ensemble. Chaque zone est détaillée sur son folio : ${toc}.` : `Un câble qui continue dans une autre zone finit sur un bornier jaune « Vers … » : il reprend sur le folio indiqué, avec le même numéro de câble.`;
+      const cart = `<div class="cart"><div class="c-dos"><small>Dossier</small><b>${esc(d.nom || "Dossier")}</b></div><div class="c-fol"><small>Folio</small><b>${i + 1}</b><small>sur ${N}</small></div><div class="c-ti"><small>Synoptique</small><b>${esc(f.title)}</b></div><div class="c-end"><small>Lieu</small>${esc(d.lieu || "—")}</div><div class="c-end"><small>Type</small>${esc(d.type || "—")}</div><div class="c-end"><small>Version</small>${esc(d.version || "—")}</div><div class="c-end"><small>Horloge</small>${d.freq === "96" ? "96" : "48"} kHz</div><div class="c-end"><small>Imprimé le</small>${today}</div></div>`;
+      // Un petit dessin n'est pas agrandi sans fin : au plus 0,3 mm par point (texte de 12 points ≈ 10 pt imprimé)
+      const vb = (/viewBox="([^"]+)"/.exec(f.svg) || [])[1], [, , vw, vh] = vb ? vb.split(" ").map(Number) : [0, 0, 0, 0], cap = vw ? ` style="max-width:${Math.round(vw * 0.3)}mm;max-height:${Math.round(vh * 0.3)}mm"` : "";
+      return `<section class="sheet"><div class="shart">${f.svg.replace(/ width="\d+" height="\d+"/, cap)}</div><div class="shfoot"><p class="shnote">${note}</p>${cart}</div></section>`;
+    }).join("");
+  }
   function printTables(root) {
     // Une copie sans boutons ni champs : chaque champ devient son texte
     const c = root.cloneNode(true);
@@ -14523,7 +14652,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     plan: () => (planState().items.length ? planSvgMarkup(true) : ""),
     rackplan: () => rpState().cases.map((c) => `<div class="blk rpblk"><div class="rpimg">${rpCaseSvg(c, true).replace(/ width="\d+" height="\d+"/, ' style="width:100%;height:auto;max-height:170mm"')}</div><table><thead><tr>${rpHead().map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rpRows(c).map((r) => `<tr${r[1] === "libre" ? ' class="muted"' : ""}>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`).join(""),
     rackrear: () => { const rows = rrRows(); if (!rows.length) return ""; const svg = rrSvg(true); return `<div class="blk">${svg.replace(/ width="\d+" height="\d+"/, ' style="width:100%;height:auto;max-height:150mm"')}</div><h2>Câbles</h2><table><thead><tr>${RR_HEAD.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.cells.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`; },
-    syn: () => { const svg = synSvg(true); if (!svg || (!synState().links.length && state.racks.length < 2)) return ""; const rows = synLinkRows(); return `<div class="blk">${svg.replace(/ width="\d+" height="\d+"/, ' style="width:100%;height:auto;max-height:150mm"')}</div>${rows.length ? `<h2>Liaisons</h2><table><thead><tr>${SYN_HEAD.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""}<h2>Horloge</h2><table><thead><tr>${CLK_HEAD.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${synClockRows().map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`; },
+    syn: () => { if (!synState().links.length && state.racks.length < 2) return ""; const sh = synSheets(); if (!sh) return ""; const rows = synLinkRows(); return `${sh}${SHEET_END}${rows.length ? `<h2>Liaisons</h2><table><thead><tr>${SYN_HEAD.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""}<h2>Horloge</h2><table><thead><tr>${CLK_HEAD.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${synClockRows().map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`; },
     cond: () => cdPrint(),
     hfcab: () => { const svg = hcSvg(true); if (!svg) return ""; const rows = hcRows(), au = hcAudioRows(); return `<div class="blk">${svg.replace(/ width="\d+" height="\d+"/, ' style="width:100%;height:auto;max-height:150mm"')}</div>${rows.length ? `<h2>Câbles</h2><table><thead><tr>${HC_HEAD.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.cells.map((v, k) => `<td>${k ? esc(v) : `<b style="color:${r.col}">●</b> ${esc(v)}`}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""}${au.length ? `<h2>Audio depuis le patch</h2><table><thead><tr><th>Appareil</th><th>Connecteur</th><th>Patch</th></tr></thead><tbody>${au.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""}`; },
     charge: () => chPrint(),
@@ -14538,7 +14667,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const head = `<div class="prhead"><b>${esc(d.nom)}</b><span>${esc([d.type, d.version, d.lieu].filter(Boolean).join(" · "))} · imprimé le ${today}</span></div>`;
     const cov = coverCss(d.cover);
     let first = true;
-    const body = parts.map((k) => { const t = PRINT_PARTS.find((x) => x[0] === k)[1], h = PRINT_SRC[k](); if (!h) return ""; const band = first && cov ? `<div class="prcover" style="background-image:${esc(cov)};background-position:center ${d.cover.pos != null ? d.cover.pos : 50}%"></div>` : ""; first = false; return `<div class="part">${band}${head}<h1>${esc(t)}</h1>${h}</div>`; }).join("");
+    // Folios A3 (synoptique) : chaque page porte son cartouche, sans l'en-tête des autres parties ; la suite (tableaux) repart en A4
+    const body = parts.map((k) => { const t = PRINT_PARTS.find((x) => x[0] === k)[1], h0 = PRINT_SRC[k](); if (!h0) return ""; const [sh, h] = h0.includes(SHEET_END) ? h0.split(SHEET_END) : ["", h0];
+      const band = first && cov ? `<div class="prcover" style="background-image:${esc(cov)};background-position:center ${d.cover.pos != null ? d.cover.pos : 50}%"></div>` : ""; first = false; return (sh ? `<div class="sheets">${sh}</div>` : "") + (h ? `<div class="part">${band}${head}<h1>${esc(t)}${sh ? " · tableaux" : ""}</h1>${h}</div>` : ""); }).join("");
     render();
     return `<style>${PRINT_CSS}</style><div class="pr">${body}</div>`;
   }
