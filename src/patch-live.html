@@ -10907,7 +10907,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const { k } = r, P = PROTOS[k.pr] || PROTOS.Autre, c = k.col || rrCol(k.pr), hot = sel === k.l.id, w = P.w + (hot ? 2 : 0), pts = polys[i], hp = hops[i], dir = k.l.dir || "";
       on.set(k.A.key, c); on.set(k.B.key, c);
       const d = synPathD(pts, hp), fwd = dir === "ba" ? [...pts].reverse() : pts;
-      const flow = isPowProto(k.pr) ? "" : dir ? synFlow(fwd, c, dir === "ba" ? fwd.map((_, j) => hp[pts.length - 2 - j] || []) : hp) : synFlow2(pts, c, hp); // secteur : pas de flèche (demande d'Eddy)
+      const flow = isPowProto(k.pr) || synIsPowerLink(k.l) ? "" : dir ? synFlow(fwd, c, dir === "ba" ? fwd.map((_, j) => hp[pts.length - 2 - j] || []) : hp) : synFlow2(pts, c, hp); // secteur : pas de flèche (demande d'Eddy)
       const op = r.dim ? ' opacity="0.25"' : "", tip = [k.num, `${k.A.title} · ${k.A.c.p} → ${k.B.title} · ${k.B.c.p}`, k.pr === "Autre" ? "" : k.pr, k.l.cable].filter(Boolean).join(" · ");
       lines += `<g class="ln${hot ? " hot" : ""}" data-lk="${k.l.id}"${op}>${forExport ? "" : `<path d="${d}" stroke="transparent" stroke-width="14" fill="none"/>`}<title>${esc(tip)}</title><path d="${d}" stroke="#050607" stroke-width="${w + 3}" fill="none" stroke-linejoin="miter" opacity="0.9"/><path d="${d}" stroke="${c}" stroke-width="${w}"${P.d ? ` stroke-dasharray="${P.d}"` : ""} fill="none" stroke-linejoin="miter"/>${flow}${forExport ? "" : synNumTag(r.a, k.num, k.col || P.c) + synNumTag(r.b, k.num, k.col || P.c)}</g>`;
       pts.forEach((p, j) => (hp[j] || []).forEach((v) => { const H = synHopArc(p, pts[j + 1], v), a = `M${H.a[0].toFixed(1)} ${H.a[1].toFixed(1)} ${H.arc}`; over += `<g${op}><path d="${a}" stroke="#050607" stroke-width="${w + 3}" fill="none"/><path d="${a}" stroke="${c}" stroke-width="${w}" fill="none"/></g>`; }));
@@ -10915,7 +10915,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     });
     renv.forEach((r) => {
       const c = r.k.col || rrCol(r.k.pr), p = { x: r.o.x, y: r.o.y + r.o.r, vx: 0, vy: 1 }; on.set(r.o.key, c);
-      lines += `<g class="ln${sel === r.k.l.id ? " hot" : ""}" data-lk="${r.k.l.id}"${r.dim ? ' opacity="0.25"' : ""}><title>${esc(`${r.k.num} · ${r.o.title} · ${r.o.c.p} → ${r.other}${r.k.l.cable ? " · " + r.k.l.cable : ""}`)}</title>${synRenvoi(p, "→ " + r.other, c, (PROTOS[r.k.pr] || PROTOS.Autre).w, r.out).replace('fill="#fff"', 'fill="#111827"')}</g>`;
+      lines += `<g class="ln${sel === r.k.l.id ? " hot" : ""}" data-lk="${r.k.l.id}"${r.dim ? ' opacity="0.25"' : ""}><title>${esc(`${r.k.num} · ${r.o.title} · ${r.o.c.p} → ${r.other}${r.k.l.cable ? " · " + r.k.l.cable : ""}`)}</title>${synRenvoi(p, (isPowProto(r.k.pr) || synIsPowerLink(r.k.l) ? "" : "→ ") + r.other, c, (PROTOS[r.k.pr] || PROTOS.Autre).w, r.out, isPowProto(r.k.pr) || synIsPowerLink(r.k.l)).replace('fill="#fff"', 'fill="#111827"')}</g>`;
     });
     return { lines, over, on, hand };
   }
@@ -11438,9 +11438,13 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       return { fr, x, y, w: Math.max(...ns.map((n) => n.x + n.w)) + SYN_FR_PAD - x, h: Math.max(...ns.map((n) => n.y + n.h)) + SYN_FR_PAD - y };
     });
   }
+  // Cadre sous les câbles ; son nom (synFrameTag) par-dessus, pour qu'aucun câble ne le coupe
   function synFrameMarkup(f) {
+    return `<g class="frm" pointer-events="none"><rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="12" fill="${f.fr.col}" fill-opacity="0.06" stroke="${f.fr.col}" stroke-width="2"${f.fr.dash ? ' stroke-dasharray="8 6"' : ""}/></g>`;
+  }
+  function synFrameTag(f) {
     const t = "▤ " + f.fr.nom, w = synTextW(t, 13, 700) + 20;
-    return `<g class="frm" pointer-events="none"><rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="12" fill="${f.fr.col}" fill-opacity="0.06" stroke="${f.fr.col}" stroke-width="2"${f.fr.dash ? ' stroke-dasharray="8 6"' : ""}/><rect x="${f.x + 12}" y="${f.y - 11}" width="${w.toFixed(0)}" height="22" rx="11" fill="${f.fr.col}"/><text x="${f.x + 22}" y="${f.y + 4.5}" font-size="13" font-weight="700" fill="#fff" ${SYN_FONT}>${esc(t)}</text><title>Flight rack ${esc(f.fr.nom)}</title></g>`;
+    return `<g class="frt"><rect x="${f.x + 12}" y="${f.y - 11}" width="${w.toFixed(0)}" height="22" rx="11" fill="${f.fr.col}" stroke="#fff" stroke-width="2"/><text x="${f.x + 22}" y="${f.y + 4.5}" font-size="13" font-weight="700" fill="#fff" ${SYN_FONT}>${esc(t)}</text><title>Flight rack ${esc(f.fr.nom)}</title></g>`;
   }
   const SYN_FR_COLS = ["#0e7490", "#7c3aed", "#b45309", "#be185d", "#15803d", "#1d4ed8", "#a16207", "#4b5563"];
   // Éclair posé sur le câble secteur : au quart du plus long tronçon (la flèche de sens est au milieu)
@@ -11522,6 +11526,17 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       n.h = n.dy + (n.ports.length ? SYN_TOP + n.ports.length * SYN_ROW + 6 : 52); });
     return out;
   }
+  // Zones (emplacements) : un même nom quelle que soit l'écriture (PLATEAU, plateau ; Façade = FOH ; Mon, Retours = Monitor)
+  const SYN_ZORD = ["FOH", "Monitor", "Broadcast", "Com", "Régie", "HF", "Plateau", "Jardin", "Cour"];
+  const synZoneKey = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  function synZoneName(t, seen) {
+    t = String(t || "").trim().replace(/\s+/g, " "); if (!t) return "";
+    const k = synZoneKey(t);
+    if (/^(mon|retour)/.test(k)) return "Monitor"; if (/^(foh|facade|face)/.test(k)) return "FOH"; if (/^(hf|rf)\b/.test(k)) return "HF";
+    const o = SYN_ZORD.find((z) => synZoneKey(z) === k); if (o) return o;
+    const v = t.charAt(0).toUpperCase() + t.slice(1); if (!seen) return v;
+    if (!seen.has(k)) seen.set(k, v); return seen.get(k);
+  }
   // Disposition auto, dans le sens du signal (comme un synoptique dessiné à la main) : les consoles en haut, puis ce qui en dépend
   // étage par étage en suivant les liaisons et la loop (stage racks, M8, ponts, convertisseurs…), et les boîtiers du plateau tout en bas.
   // Dans chaque étage, les appareils sont rangés sous ceux auxquels ils sont reliés (ordre barycentrique, comme les logiciels de schéma),
@@ -11536,7 +11551,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     // Unités : un appareil seul, ou tous les appareils d'un flight rack (posés en rangée dans leur cadre)
     // Boîtiers câblés sur un même appareil : un groupe, en une rangée (jusqu'à 4) ou en rangées décalées d'un demi-pas, pour qu'un câble
     // de la 2e rangée descende entre deux boîtiers de la 1re ; les boîtiers câblés nulle part forment leur propre groupe, au bout
-    const units = [], uOf = new Map(), GX = 80, IN = 64, BG = 72;
+    // IN = GX : entre deux appareils, le couloir du milieu reste à plus de 36 px des prises (zone gardée devant chaque prise au routage)
+    const units = [], uOf = new Map(), GX = 80, IN = 80, BG = 72;
     const boxPar = (n) => { const l = S.links.find((q) => [q.a, q.b].some((e) => e && e.n === n.id) && [q.a, q.b].some((e) => e && e.n !== n.id && nodes.some((m) => m.id === e.n && m.kind !== "boite"))); return l ? [l.a, l.b].find((e) => e.n !== n.id).n : ""; };
     nodes.forEach((n) => {
       if (n.frIn) { let U = units.find((x) => x.fr === n.fr.k); if (!U) units.push((U = { fr: n.fr.k, ns: [] })); U.ns.push(n); uOf.set(n.id, U); }
@@ -11559,11 +11575,17 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       U.w = w; U.h = y - 56 + (fr ? SYN_FR_PAD : 0);
     });
     units.forEach((U, i) => { U.i0 = i; });
-    // Voisins : les liaisons, et la loop (chaque appareil de la loop est relié aux consoles qui y sont)
-    const nb = new Map(units.map((U) => [U, new Set()])), link = (A, B) => { if (A && B && A !== B) { nb.get(A).add(B); nb.get(B).add(A); } };
-    S.links.forEach((l) => link(uOf.get((l.a || {}).n), uOf.get((l.b || {}).n)));
+    // Voisins : les câbles (nbC), la loop (chaque appareil de la loop est relié aux consoles qui y sont) et le word clock.
+    // Le secteur ne compte pas (un PS63T relie tout le plateau : il mélangerait les étages et les zones), sauf pour poser une plaque
+    // reliée seulement par du secteur près de ce qu'elle alimente
+    const nb = new Map(units.map((U) => [U, new Set()])), nbC = new Map(units.map((U) => [U, new Set()]));
+    const link = (A, B, cab) => { if (!A || !B || A === B) return; nb.get(A).add(B); nb.get(B).add(A); if (cab) { nbC.get(A).add(B); nbC.get(B).add(A); } };
+    const pw = [];
+    S.links.forEach((l) => { const A = uOf.get((l.a || {}).n), B = uOf.get((l.b || {}).n); if (synIsPowerLink(l)) pw.push([A, B]); else link(A, B, true); });
     loops().forEach((lp) => { const ms = nodes.filter((n) => n.loop === lp), cs = ms.filter((n) => n.kind === "console"); (cs.length ? cs : ms.slice(0, 1)).forEach((c) => ms.forEach((m) => link(uOf.get(c.id), uOf.get(m.id)))); });
     synClock(nodes).edges.forEach(({ from, to }) => link(uOf.get(from.id), uOf.get(to.id)));
+    const iso = new Set(units.filter((U) => !nb.get(U).size));
+    pw.forEach(([A, B]) => { if (iso.has(A) || iso.has(B)) link(A, B, true); });
     // Étages : distance aux consoles ; un rack sans chemin vers sa console se range sous elle ; le reste part de son appareil le plus relié
     const lay = new Map(), q = [];
     units.filter((U) => U.cons).forEach((U) => { lay.set(U, 0); q.push(U); });
@@ -11572,18 +11594,27 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     units.forEach((U) => { if (lay.has(U) || U.box) return; const r = U.ns.find((n) => n.kind === "rack"), R = r && rackById(r.id), C = R && R.console && uOf.get("c:" + R.console); if (C && lay.has(C)) { lay.set(U, lay.get(C) + 1); q.push(U); } });
     bfs();
     for (;;) { const rest = units.filter((U) => !lay.has(U) && !U.box); if (!rest.length) break; const top = rest.sort((a, b) => nb.get(b).size - nb.get(a).size)[0]; lay.set(top, 0); q.push(top); bfs(); }
-    // Zone de chaque appareil : le « Lieu » de son flight rack (FOH, Monitor, Plateau, HF…), sinon sa console (FOH, monitor…),
-    // sinon celle de l'appareil relié le plus proche. Les zones sont posées en colonnes côte à côte et encadrées, plaques secteur comprises.
-    const cases = rpState().cases, ZORD = ["FOH", "Monitor", "Broadcast", "Com", "Régie", "HF", "Plateau", "Jardin", "Cour"];
-    const zNorm = (t) => { t = String(t || "").trim(); if (!t) return ""; const k = t.toLowerCase(); if (/^(mon|retour)/.test(k)) return "Monitor"; if (/^(foh|fa[cç]ade|face)/.test(k)) return "FOH"; if (/^(hf|rf)\b/.test(k)) return "HF"; return t.charAt(0).toUpperCase() + t.slice(1); };
-    const zOfNode = (n) => { const c = n.fr && cases[n.fr.k], z = zNorm(c && c.lieu); if (z) return z; if (n.kind === "console") return zNorm(consLabel(n.cons)); const R = n.kind === "rack" && rackById(n.id); return R && R.console && R.console !== "Partagé" ? zNorm(consLabel(R.console)) : ""; };
-    const wOf = new Map(), wq = [];
-    units.forEach((U) => { const z = U.ns.map(zOfNode).find(Boolean); if (z) { wOf.set(U, z); wq.push(U); } });
-    while (wq.length) { const U = wq.shift(); [...nb.get(U)].sort((a, b) => a.i0 - b.i0).forEach((V) => { if (!wOf.has(V)) { wOf.set(V, wOf.get(U)); wq.push(V); } }); }
+    // Zone de chaque appareil (emplacement) : le « Lieu » de son flight rack (FOH, Monitor, Plateau, HF…). Une console est à sa place
+    // (FOH, monitor), les boîtiers sont sur le plateau ; le reste prend la zone de ce à quoi il est câblé (les câbles d'abord, la loop
+    // ensuite : un stage rack câblé aux boîtiers est au plateau, même s'il dépend de la console FOH).
+    // Sans aucun lieu saisi au plan de rack, on regroupe par console (ce qui en dépend) mais sans cadre : ce ne serait pas un vrai emplacement.
+    const cases = rpState().cases, zSeen = new Map(), zNorm = (t) => synZoneName(t, zSeen);
+    const lieu = (n) => zNorm(n.fr && cases[n.fr.k] && cases[n.fr.k].lieu);
+    const places = new Set(nodes.map(lieu).filter(Boolean)), hasPl = places.size > 0;
+    const consZ = (k) => (k && k !== "ALL" && k !== "Partagé" ? zNorm(consLabel(k)) : "");
+    const zSeed = (n) => {
+      const z = lieu(n); if (z) return z;
+      if (n.kind === "console") { const c = consZ(n.cons); return !hasPl || places.has(c) || c === "FOH" || c === "Monitor" ? c : ""; }
+      if (!hasPl) { const R = n.kind === "rack" && rackById(n.id); return R ? consZ(R.console) : ""; }
+      return n.kind === "boite" && places.has("Plateau") ? "Plateau" : "";
+    };
+    const wOf = new Map();
+    units.forEach((U) => { const z = U.ns.map(zSeed).find(Boolean); if (z) wOf.set(U, z); });
+    [nbC, nb].forEach((M) => { const wq = units.filter((U) => wOf.has(U)); while (wq.length) { const U = wq.shift(); [...M.get(U)].sort((a, b) => a.i0 - b.i0).forEach((V) => { if (!wOf.has(V)) { wOf.set(V, wOf.get(U)); wq.push(V); } }); } });
     units.forEach((U) => { if (!wOf.has(U)) wOf.set(U, ""); });
-    const zList = [...new Set(units.map((U) => wOf.get(U)))].sort((a, b) => (a === "") - (b === "") || ((ZORD.indexOf(a) + 1 || 99) - (ZORD.indexOf(b) + 1 || 99)) || a.localeCompare(b, "fr"));
+    const zList = [...new Set(units.map((U) => wOf.get(U)))].sort((a, b) => (a === "") - (b === "") || ((SYN_ZORD.indexOf(a) + 1 || 99) - (SYN_ZORD.indexOf(b) + 1 || 99)) || a.localeCompare(b, "fr"));
     const zRank = new Map(zList.map((z, i) => [z, i]));
-    units.forEach((U) => U.ns.forEach((n) => { n.zone = wOf.get(U); }));
+    units.forEach((U) => U.ns.forEach((n) => { n.zone = hasPl ? wOf.get(U) : ""; n.man = !!S.pos[n.id]; }));
     // Boîtiers du plateau : juste sous l'appareil où ils sont câblés (le câble descend sans traverser le reste) ; ceux câblés nulle part tout en bas
     const maxL = Math.max(0, ...lay.values());
     units.filter((U) => U.box).forEach((U) => { const P = U.bpar && uOf.get(U.bpar); lay.set(U, P && lay.has(P) ? lay.get(P) + 1 : maxL + 1); });
@@ -11602,15 +11633,22 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     // Chaque zone est un bloc : ses étages de haut en bas, chaque appareil sous ceux de sa zone auxquels il est relié, sans chevauchement.
     // Puis les blocs sont posés côte à côte, avec retour à la ligne quand le schéma devient trop large (FOH et monitor en haut, HF, plateau dessous…)
     const X = new Map(), cx = (U) => X.get(U) + U.w / 2, ZG = 170, ZV = 150;
+    // Chaque appareil au plus près de l'abscisse voulue, dans l'ordre et sans chevauchement (moindres carrés sous contrainte d'ordre,
+    // regroupement des voisins en conflit) : un groupe serré se centre sur ce qu'il veut au lieu d'être tout poussé à droite
     const settle = (L, want) => {
-      const xs = L.map((U) => want.get(U) - U.w / 2);
-      for (let i = 1; i < L.length; i++) xs[i] = Math.max(xs[i], xs[i - 1] + L[i - 1].w + GX);
-      for (let i = L.length - 2; i >= 0; i--) xs[i] = Math.min(xs[i], xs[i + 1] - L[i].w - GX, Math.max(xs[i], want.get(L[i]) - L[i].w / 2));
-      for (let i = 1; i < L.length; i++) xs[i] = Math.max(xs[i], xs[i - 1] + L[i - 1].w + GX);
-      L.forEach((U, i) => X.set(U, xs[i]));
+      const bl = []; let off = 0;
+      L.forEach((U) => {
+        bl.push({ s: want.get(U) - U.w / 2 - off, n: 1 }); off += U.w + GX;
+        while (bl.length > 1 && bl[bl.length - 2].s / bl[bl.length - 2].n > bl[bl.length - 1].s / bl[bl.length - 1].n) { const b = bl.pop(); bl[bl.length - 1].s += b.s; bl[bl.length - 1].n += b.n; }
+      });
+      let i = 0; off = 0;
+      bl.forEach((b) => { for (let j = 0; j < b.n; j++, i++) { X.set(L[i], b.s / b.n + off); off += L[i].w + GX; } });
     };
+    // Ce qui n'est relié à rien et n'a pas de zone (boîtiers pas encore câblés…) : sur une étagère tout en bas, pas en tête d'un bloc
+    const shelf = units.filter((U) => !nb.get(U).size && !wOf.get(U)), onShelf = new Set(shelf);
     const blocks = zList.map((z) => {
-      const ls = layers.map((L) => L.filter((U) => wOf.get(U) === z)).filter((L) => L.length), li = new Map(); ls.forEach((L, i) => L.forEach((U) => li.set(U, i)));
+      const ls = layers.map((L) => L.filter((U) => wOf.get(U) === z && !onShelf.has(U))).filter((L) => L.length), li = new Map(); ls.forEach((L, i) => L.forEach((U) => li.set(U, i)));
+      if (!ls.length) return null;
       ls.forEach((L) => { let x = 0; L.forEach((U) => { X.set(U, x); x += U.w + GX; }); });
       for (let it = 0; it < 8; it++) {
         const dir = it % 2 ? 1 : -1, order = dir < 0 ? ls.map((_, i) => i).slice(1) : ls.map((_, i) => i).reverse().slice(1);
@@ -11619,13 +11657,19 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const us = ls.flat(), lo = Math.min(...us.map((U) => X.get(U))), Y = new Map(); let y = 0;
       ls.forEach((L) => { L.forEach((U) => { X.set(U, X.get(U) - lo); Y.set(U, y); }); y += Math.max(...L.map((U) => U.h)) + 110; });
       return { us, Y, w: Math.max(...us.map((U) => X.get(U) + U.w)), h: y - 110 };
-    });
+    }).filter(Boolean);
     const WMAX = Math.max(3200, ...blocks.map((B) => B.w));
     let bx = 0, by = 0, rowH = 0;
     blocks.forEach((B) => {
       if (bx > 0 && bx + B.w > WMAX) { bx = 0; by += rowH + ZV; rowH = 0; }
       B.us.forEach((U) => U.ns.forEach((n, i) => { auto[n.id] = { x: Math.round(bx + X.get(U) + U.off[i][0]), y: Math.round(by + B.Y.get(U) + U.off[i][1]) }; }));
       bx += B.w + ZG; rowH = Math.max(rowH, B.h);
+    });
+    let sx = 0, sy = blocks.length ? by + rowH + ZV : 0, sh = 0;
+    shelf.forEach((U) => {
+      if (sx > 0 && sx + U.w > WMAX) { sx = 0; sy += sh + 60; sh = 0; }
+      U.ns.forEach((n, i) => { auto[n.id] = { x: Math.round(sx + U.off[i][0]), y: Math.round(sy + U.off[i][1]) }; });
+      sx += U.w + GX; sh = Math.max(sh, U.h);
     });
     nodes.forEach((n) => { const p = S.pos[n.id] || auto[n.id] || { x: 0, y: 0 }; n.x = p.x; n.y = p.y; });
     return nodes;
@@ -11650,6 +11694,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   const synStroke = (proto, extra) => { const P = PROTOS[proto] || PROTOS.Autre; return `stroke="${P.c}" stroke-width="${P.w + (extra || 0)}"${P.d ? ` stroke-dasharray="${P.d}"` : ""} fill="none" stroke-linecap="round"`; };
   // Étiquettes des liaisons : posées au-dessus des appareils, dans un espace libre le long du câble (pas sur un appareil ni sur une autre étiquette)
   let synLabQ = [], synLabSegs = []; // tronçons des câbles (tracé à angle droit), que les étiquettes évitent de couvrir
+  let synLabObs = []; // titres et bords des cadres (flight racks, zones)
+  const synRectEdges = (f) => [{ x: f.x - 3, y: f.y - 3, w: f.w + 6, h: 6 }, { x: f.x - 3, y: f.y + f.h - 3, w: f.w + 6, h: 6 }, { x: f.x - 3, y: f.y - 3, w: 6, h: f.h + 6 }, { x: f.x + f.w - 3, y: f.y - 3, w: 6, h: f.h + 6 }];
   const synLabel = (pts, t, col, lk) => { synLabQ.push({ pts, ls: [t], col: col || "#374151", lk }); return ""; };
   function synLabMarkup(nodes) {
     const ov = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
@@ -11659,7 +11705,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const w = Math.max(...L.ls.map((t, k) => planTextW(t, sz[k], wt[k]))) + 8;
       let best = null;
       const pts = [...L.pts, ...[-16, 16, -32, 32].flatMap((d) => L.pts.slice(0, 5).map(([x, y]) => [x, y + d]))]; // le long du câble, puis un peu au-dessus ou en dessous
-      pts.forEach(([x, y], k) => { const r = { x: x - w / 2, y: y - h / 2, w, h }; let c = k * 0.15; rects.forEach((o) => { c += ov(r, o) / 25; }); placed.forEach((o) => { c += ov(r, o) / 10; }); synLabSegs.forEach((o) => { if (o.k !== L.lk || !L.lk) c += ov(r, o) / 8; }); if (!best || c < best.c) best = { c, r }; });
+      pts.forEach(([x, y], k) => { const r = { x: x - w / 2, y: y - h / 2, w, h }; let c = k * 0.15; rects.forEach((o) => { c += ov(r, o) / 25; }); placed.forEach((o) => { c += ov(r, o) / 10; }); synLabObs.forEach((o) => { c += ov(r, o) / (o.k ? 10 : 6); }); synLabSegs.forEach((o) => { if (o.k !== L.lk || !L.lk) c += ov(r, o) / 8; }); if (!best || c < best.c) best = { c, r }; });
       placed.push(best.r);
       let y = best.r.y; const cx = best.r.x + w / 2;
       const box = L.tag ? `<rect x="${(best.r.x - 2).toFixed(1)}" y="${(best.r.y - 1).toFixed(1)}" width="${(w + 4).toFixed(1)}" height="${(h + 2).toFixed(1)}" rx="2" fill="#fff" stroke="${L.col}" stroke-width="1.2"/>` : "";
@@ -11711,18 +11757,24 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const g = new Map(), M = SYN_M;
     reqs.forEach((r) => { if (r.ring || r.wc) return; [[r.a, r.b], [r.b, r.a]].forEach(([p, q]) => { if (!p.free || !q.free || p.vy !== 1 || q.vy !== -1 || q.y < p.y + 2 * SYN_STUB) return; g.set(p.free.id, [...(g.get(p.free.id) || []), { r, p, q, rev: p === r.b }]); }); });
     const hit = (pts) => nodes.some((n) => pts.slice(1).some((b, i) => { const a = pts[i], x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]); return x1 > n.x - M + 1 && x0 < n.x + n.w + M - 1 && y1 > n.y - M + 1 && y0 < n.y + n.h + M - 1 && !(a === pts[0] && n === pts.from) && !(b === pts[pts.length - 1] && n === pts.to); }));
+    const tops = reqs.flatMap((r) => [r.a, r.b]).filter((p) => p.free && p.vy === -1); // arrivées posées sur le haut des appareils
     g.forEach((fs) => {
       let yTop = fs[0].p.y + SYN_STUB; const yBot = Math.min(...fs.map((f) => f.q.y)) - SYN_STUB;
       // Paliers sous tout appareil voisin qui descend plus bas que le départ (une plaque plus haute à côté dans le même flight rack)
       const x0 = Math.min(...fs.map((f) => Math.min(f.p.x, f.q.x))), x1 = Math.max(...fs.map((f) => Math.max(f.p.x, f.q.x)));
       nodes.forEach((n) => { if (n.y < yBot && n.y + n.h + M > yTop && n.x < x1 + M && n.x + n.w > x0 - M && n.y + n.h < yBot) yTop = Math.max(yTop, n.y + n.h + M + 6); });
-      // Départ au-dessus du boîtier d'arrivée : le câble y descend tout droit (l'arrivée glisse sur le haut du boîtier)
-      fs.forEach((f) => { const c = f.q.free; if (f.p.x >= c.x + 18 && f.p.x <= c.x + c.w - 18) f.q.x = f.p.x; });
-      const L = fs.filter((f) => f.q.x < f.p.x - 1).sort((a, b) => a.q.x - b.q.x), R = fs.filter((f) => f.q.x > f.p.x + 1).sort((a, b) => b.q.x - a.q.x);
+      // Départ au-dessus du boîtier d'arrivée : le câble y descend tout droit (l'arrivée glissera sur le haut du boîtier si le peigne est retenu
+      // et qu'aucune autre arrivée n'y est déjà)
+      fs.forEach((f) => { const c = f.q.free; f.qx = f.p.x >= c.x + 18 && f.p.x <= c.x + c.w - 18 && !tops.some((t) => t !== f.q && t.free === c && Math.abs(t.x - f.p.x) < 16) ? f.p.x : f.q.x; });
+      const L = fs.filter((f) => f.qx < f.p.x - 1).sort((a, b) => a.qx - b.qx), R = fs.filter((f) => f.qx > f.p.x + 1).sort((a, b) => b.qx - a.qx);
       const lanes = Math.max(L.length, R.length, 1), sp = Math.min(22, (yBot - yTop) / lanes);
       if (sp < 8) return;
       const y0 = (yTop + yBot) / 2 - ((lanes - 1) * sp) / 2;
-      const put = (f, y) => { let pts = y == null ? [[f.p.x, f.p.y], [f.p.x, f.q.y]] : [[f.p.x, f.p.y], [f.p.x, y], [f.q.x, y], [f.q.x, f.q.y]]; pts.from = f.p.free; pts.to = f.q.free; if (hit(pts)) return; pts = pts.map((v) => [v[0], v[1]]); f.r.fix = f.rev ? pts.reverse() : pts; };
+      const put = (f, y) => {
+        const qx = y == null ? f.p.x : f.qx; let pts = y == null ? [[f.p.x, f.p.y], [f.p.x, f.q.y]] : [[f.p.x, f.p.y], [f.p.x, y], [qx, y], [qx, f.q.y]];
+        pts.from = f.p.free; pts.to = f.q.free; if (hit(pts)) return;
+        f.q.x = qx; pts = pts.map((v) => [v[0], v[1]]); f.r.fix = f.rev ? pts.reverse() : pts;
+      };
       L.forEach((f, i) => put(f, Math.round(y0 + i * sp)));
       R.forEach((f, i) => put(f, Math.round(y0 + i * sp)));
       fs.filter((f) => !L.includes(f) && !R.includes(f)).forEach((f) => put(f, null)); // juste en dessous : tout droit
@@ -11757,62 +11809,90 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) ok[id(i, j)] = inside(xs[i], ys[j]) ? 0 : 1;
     // 0 droite, 1 gauche, 2 bas, 3 haut
     const DX = [1, -1, 0, 0], DY = [0, 0, 1, -1];
-    const edgeOk = new Map();
+    // Tronçon de la grille entre p et son voisin q : numéro 2 × le plus petit + 1 s'il est vertical (tableaux typés, sans clés texte : bien plus rapide)
+    const NE = NX * NY * 2, eIdx = (p, q) => (p < q ? p : q) * 2 + ((p - q) % NX === 0 && Math.abs(p - q) !== 1 ? 1 : 0), edgeOk = new Int8Array(NE);
     // Devant chaque port : le bout de câble qui en sort est réservé (aucun autre câble ne passe dessus), et un peu plus loin on évite d'y passer
     const zone = (e, extra, half) => { const len = Math.abs(e.sx - e.x) + Math.abs(e.sy - e.y) + extra, tx = e.x + e.vx * len, ty = e.y + e.vy * len; return e.vx ? { x0: Math.min(e.x, tx), x1: Math.max(e.x, tx), y0: e.y - half, y1: e.y + half } : { x0: e.x - half, x1: e.x + half, y0: Math.min(e.y, ty), y1: Math.max(e.y, ty) }; };
     const keep = reqs.map((r) => [r.a, r.b].map((e) => ({ hard: zone(e, HARD, 5), soft: zone(e, SOFT, 11) })));
-    const portZ = ((opt && opt.ports) || []).map((P) => ({ p: P, z: { x0: Math.min(P.x, P.x + P.vx * 40), x1: Math.max(P.x, P.x + P.vx * 40), y0: P.y - 8, y1: P.y + 8 } }));
+    const portZ = ((opt && opt.ports) || []).map((P) => ({ p: P, z: { x0: Math.min(P.x, P.x + P.vx * 36), x1: Math.max(P.x, P.x + P.vx * 36), y0: P.y - 8, y1: P.y + 8 } }));
     const segIn = (x1, y1, x2, y2, o) => (Math.abs(y1 - y2) < 0.01 ? y1 > o.y0 && y1 < o.y1 && Math.max(x1, x2) > o.x0 && Math.min(x1, x2) < o.x1 : x1 > o.x0 && x1 < o.x1 && Math.max(y1, y2) > o.y0 && Math.min(y1, y2) < o.y1);
+    // Tracés déjà fixés (peignes de synFan) : les autres câbles évitent de les longer ou de les couper (ils ne sont pas dans la grille)
+    const fixS = reqs.flatMap((r) => (r.fix ? r.fix.slice(1).map((q, i) => { const p = r.fix[i], h = Math.abs(p[1] - q[1]) < 0.01; return { h, c: h ? p[1] : p[0], lo: h ? Math.min(p[0], q[0]) : Math.min(p[1], q[1]), hi: h ? Math.max(p[0], q[0]) : Math.max(p[1], q[1]) }; }) : []));
+    // Ce que touche chaque tronçon de la grille (zones des ports, tracés fixés), calculé une seule fois pour tous les câbles
+    const Z = keep.flatMap((kz, k) => kz.map((z) => ({ hard: z.hard, soft: z.soft, k }))), statC = [], NO = [];
+    // Chaque zone marque d'avance les tronçons de la grille qu'elle touche (mêmes règles que segIn), au lieu de tester chaque zone à chaque tronçon
+    const firstAbove = (a, v) => { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] <= v) lo = m + 1; else hi = m; } return lo; };
+    const zHard = [], zSoft = [], zPort = [];
+    const mark = (o, L, idx) => {
+      const put = (e) => { (L[e] || (L[e] = [])).push(idx); };
+      for (let j = firstAbove(ys, o.y0); j < NY && ys[j] < o.y1; j++) for (let i = Math.max(0, firstAbove(xs, o.x0) - 1); i + 1 < NX && xs[i] < o.x1; i++) if (xs[i + 1] > o.x0) put(id(i, j) * 2);
+      for (let i = firstAbove(xs, o.x0); i < NX && xs[i] < o.x1; i++) for (let j = Math.max(0, firstAbove(ys, o.y0) - 1); j + 1 < NY && ys[j] < o.y1; j++) if (ys[j + 1] > o.y0) put(id(i, j) * 2 + 1);
+    };
+    Z.forEach((z, zi) => { mark(z.hard, zHard, zi); mark(z.soft, zSoft, zi); });
+    portZ.forEach((P, pi) => mark(P.z, zPort, pi));
+    const stat = (ek, px, py, qx, qy) => {
+      let v = statC[ek]; if (v) return v;
+      const h = Math.abs(py - qy) < 0.01, c = h ? py : px, lo = h ? Math.min(px, qx) : Math.min(py, qy), hi = h ? Math.max(px, qx) : Math.max(py, qy);
+      let fx = 0;
+      fixS.forEach((s) => { if (s.h === h) { if (Math.abs(s.c - c) < 11 && Math.min(s.hi, hi) - Math.max(s.lo, lo) > 2) fx += 80 + (hi - lo) * 3; } else if (s.c > lo && s.c < hi && c > s.lo && c < s.hi) fx += 45; });
+      v = { hard: zHard[ek] || NO, soft: zSoft[ek] || NO, pz: zPort[ek] || NO, fx };
+      statC[ek] = v; return v;
+    };
     const step = (p, d) => {
       const i = p % NX, j = (p - i) / NX, ni = i + DX[d], nj = j + DY[d];
       if (ni < 0 || nj < 0 || ni >= NX || nj >= NY) return -1;
       const q = id(ni, nj); if (!ok[q]) return -1;
-      const k = p < q ? p + "," + q : q + "," + p; let v = edgeOk.get(k);
-      if (v === undefined) { v = !inside((xs[i] + xs[ni]) / 2, (ys[j] + ys[nj]) / 2); edgeOk.set(k, v); }
-      return v ? q : -1;
+      const k = eIdx(p, q); let v = edgeOk[k];
+      if (!v) { v = inside((xs[i] + xs[ni]) / 2, (ys[j] + ys[nj]) / 2) ? 2 : 1; edgeOk[k] = v; }
+      return v === 1 ? q : -1;
     };
     const near = (x, y) => { const i = xs.findIndex((v) => Math.abs(v - x) < 0.6), j = ys.findIndex((v) => Math.abs(v - y) < 0.6); return i < 0 || j < 0 ? -1 : id(i, j); };
-    const usedE = new Map(), usedN = new Map(); // tronçons et nœuds déjà pris (h = horizontal, v = vertical)
+    const usedE = new Int32Array(NE), usedN = new Uint8Array(NX * NY); // tronçons et nœuds déjà pris (nœud : 1 = horizontal, 2 = vertical)
+    // A* : coûts, provenance et tas binaire dans des tableaux réutilisés d'un câble à l'autre (tampon = numéro du câble)
+    const NK = NX * NY * 4, G = new Float64Array(NK), FR = new Int32Array(NK), ST = new Int32Array(NK), hk = [], hf = [];
     const dirOf = (vx, vy) => (vx > 0 ? 0 : vx < 0 ? 1 : vy > 0 ? 2 : 3);
     const out = reqs.map((r, ri) => {
       if (r.fix) { const f = r.fix.map((v) => [v[0], v[1]]); f.fixed = true; return f; } // éventail déjà tracé (synFan), que synNudge ne décale pas
       // Deux ports face à face dans un passage étroit : leurs zones se chevauchent forcément, on n'interdit alors que ce qui ne gêne pas le départ
       const mine = [[r.a.sx, r.a.sy], [r.b.sx, r.b.sy]], hits = (o) => mine.some(([x, y]) => x >= o.x0 && x <= o.x1 && y >= o.y0 && y <= o.y1);
-      const others = keep.filter((_, k) => k !== ri).flat().map((z) => (hits(z.hard) ? { hard: { x0: 0, x1: 0, y0: 0, y1: 0 }, soft: z.soft } : z));
+      const nullH = new Set(); Z.forEach((z, zi) => { if (z.k !== ri && hits(z.hard)) nullH.add(zi); });
       const mineP = (P) => [r.a, r.b].some((e) => Math.abs(e.x - P.x) < 2 && Math.abs(e.y - P.y) < SYN_ROW / 2);
-      const pz = portZ.filter((z) => !mineP(z.p));
+      const myP = new Set(); portZ.forEach((z, pi) => { if (mineP(z.p)) myP.add(pi); });
       const s = near(r.a.sx, r.a.sy), t = near(r.b.sx, r.b.sy), d0 = dirOf(r.a.vx, r.a.vy), dEnd = dirOf(-r.b.vx, -r.b.vy);
       let path = null;
       if (s >= 0 && t >= 0 && ok[s] && ok[t]) {
         const tx = xs[t % NX], ty = ys[(t - (t % NX)) / NX], H = (p) => Math.abs(xs[p % NX] - tx) + Math.abs(ys[(p - (p % NX)) / NX] - ty);
-        const g = new Map(), from = new Map(), heap = [];
-        const push = (k, f) => { heap.push([f, k]); let c = heap.length - 1; while (c) { const pa = (c - 1) >> 1; if (heap[pa][0] <= heap[c][0]) break; [heap[pa], heap[c]] = [heap[c], heap[pa]]; c = pa; } };
-        const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = 2 * c + 1, rr = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (rr < heap.length && heap[rr][0] < heap[m][0]) m = rr; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
-        const k0 = s * 4 + d0; g.set(k0, 0); push(k0, H(s));
+        const stamp = ri + 1; hk.length = 0; hf.length = 0;
+        const sw = (a, b) => { let t = hk[a]; hk[a] = hk[b]; hk[b] = t; t = hf[a]; hf[a] = hf[b]; hf[b] = t; };
+        const push = (k, f) => { hk.push(k); hf.push(f); let c = hk.length - 1; while (c) { const pa = (c - 1) >> 1; if (hf[pa] <= hf[c]) break; sw(pa, c); c = pa; } };
+        let topF = 0;
+        const pop = () => { const top = hk[0]; topF = hf[0]; const lk = hk.pop(), lf = hf.pop(); if (hk.length) { hk[0] = lk; hf[0] = lf; let c = 0; for (;;) { const l = 2 * c + 1, rr = l + 1; let m = c; if (l < hk.length && hf[l] < hf[m]) m = l; if (rr < hk.length && hf[rr] < hf[m]) m = rr; if (m === c) break; sw(m, c); c = m; } } return top; };
+        const k0 = s * 4 + d0; G[k0] = 0; FR[k0] = -1; ST[k0] = stamp; push(k0, H(s));
         let goal = -1, n = 0;
-        while (heap.length && n++ < 60000) {
-          const [f, k] = pop(), p = k >> 2, d = k & 3, gk = g.get(k);
+        while (hk.length && n++ < 60000) {
+          const k = pop(), f = topF, p = k >> 2, d = k & 3, gk = G[k];
           if (f - H(p) > gk + 0.01) continue;
           if (p === t) { goal = k; break; }
           for (let nd = 0; nd < 4; nd++) {
             if (nd === (d ^ 1)) continue;
             const q = step(p, nd); if (q < 0) continue;
             const px = xs[p % NX], py = ys[(p - (p % NX)) / NX], qx = xs[q % NX], qy = ys[(q - (q % NX)) / NX];
-            if (others.some((z) => segIn(px, py, qx, qy, z.hard))) continue;
-            const crowd = (others.some((z) => segIn(px, py, qx, qy, z.soft)) ? 70 : 0) + (pz.some((z) => segIn(px, py, qx, qy, z.z)) ? 220 : 0);
-            const len = Math.abs(xs[q % NX] - xs[p % NX]) + Math.abs(ys[(q - (q % NX)) / NX] - ys[(p - (p % NX)) / NX]);
-            const ek = p < q ? p + "," + q : q + "," + p, ori = nd < 2 ? "h" : "v", un = usedN.get(q) || {};
-            let c = len + crowd + (nd !== d ? 34 : 0) + (usedE.get(ek) ? 80 + len * 3 : 0) + (un[ori === "h" ? "v" : "h"] ? 45 : 0) + (un[ori] && !usedE.get(ek) ? 30 : 0);
+            const ek = eIdx(p, q), st = stat(ek, px, py, qx, qy);
+            if (st.hard.some((zi) => Z[zi].k !== ri && !nullH.has(zi))) continue;
+            const crowd = (st.soft.some((zi) => Z[zi].k !== ri) ? 70 : 0) + (st.pz.some((pi) => !myP.has(pi)) ? 220 : 0) + st.fx;
+            const len = Math.abs(qx - px) + Math.abs(qy - py);
+            const ori = nd < 2 ? 1 : 2, un = usedN[q], ue = usedE[ek];
+            let c = len + crowd + (nd !== d ? 34 : 0) + (ue ? 80 + len * 3 : 0) + (un & (3 - ori) ? 45 : 0) + (un & ori && !ue ? 30 : 0);
             if (q === t && nd !== dEnd) c += 34;
             const nk = q * 4 + nd, ng = gk + c;
-            if (ng < (g.has(nk) ? g.get(nk) : Infinity)) { g.set(nk, ng); from.set(nk, k); push(nk, ng + H(q)); }
+            if (ST[nk] !== stamp || ng < G[nk]) { G[nk] = ng; FR[nk] = k; ST[nk] = stamp; push(nk, ng + H(q)); }
           }
         }
         if (goal >= 0) {
-          path = []; for (let k = goal; k !== undefined; k = from.get(k)) path.unshift(k >> 2);
+          path = []; for (let k = goal; k !== -1; k = FR[k]) path.unshift(k >> 2);
           for (let i = 0; i < path.length; i++) {
             const p = path[i], q = path[i + 1];
-            if (q !== undefined) { const ek = p < q ? p + "," + q : q + "," + p; usedE.set(ek, (usedE.get(ek) || 0) + 1); const ori = p % NX === q % NX ? "v" : "h"; [p, q].forEach((z) => { const u = usedN.get(z) || {}; u[ori] = 1; usedN.set(z, u); }); }
+            if (q !== undefined) { usedE[eIdx(p, q)]++; const ori = p % NX === q % NX ? 2 : 1; usedN[p] |= ori; usedN[q] |= ori; }
           }
         }
       }
@@ -11827,12 +11907,14 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       pts.forEach((p) => { const L = clean.length; if (L && Math.abs(clean[L - 1][0] - p[0]) < 0.01 && Math.abs(clean[L - 1][1] - p[1]) < 0.01) return; if (L >= 2) { const [a, b] = [clean[L - 2], clean[L - 1]]; if ((Math.abs(a[0] - b[0]) < 0.01 && Math.abs(b[0] - p[0]) < 0.01) || (Math.abs(a[1] - b[1]) < 0.01 && Math.abs(b[1] - p[1]) < 0.01)) { clean[L - 1] = p; return; } } clean.push(p); });
       return clean;
     });
-    return synNudge(out, (opt && opt.sp) || 8);
+    return synNudge(out, (opt && opt.sp) || 8, opt && opt.ports ? { nodes, ports: portZ.map((z) => z.z) } : null);
   }
   // Câbles côte à côte : quand plusieurs tracés empruntent le même couloir (tronçons alignés qui se recouvrent), on les écarte
   // en voies parallèles espacées de sp, rangées dans l'ordre de leurs départs et arrivées pour ne pas se croiser inutilement.
   // Les tronçons qui touchent un port ne bougent pas (le câble doit sortir du connecteur) ; décaler un tronçon allonge simplement ses voisins.
-  function synNudge(polys, sp) {
+  // env (synoptique) : appareils et zones devant les prises ; un câble écarté ne doit ni entrer dans un appareil ni longer des prises :
+  // on essaie des voies plus serrées ou décalées et on garde la meilleure
+  function synNudge(polys, sp, env) {
     const segs = [];
     polys.forEach((pts, k) => { if (pts.fixed) return; for (let i = 1; i + 2 < pts.length; i++) { const p = pts[i], q = pts[i + 1], h = Math.abs(p[1] - q[1]) < 0.01, v = Math.abs(p[0] - q[0]) < 0.01; if (h === v) continue; segs.push({ k, i, h, c: h ? p[1] : p[0], lo: h ? Math.min(p[0], q[0]) : Math.min(p[1], q[1]), hi: h ? Math.max(p[0], q[0]) : Math.max(p[1], q[1]) }); } });
     const groups = [], seen = new Set();
@@ -11848,7 +11930,22 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const side = (z) => { const P = polys[z.k], a = P[z.i - 1], b = P[z.i + 2], ax = z.h ? 1 : 0; return ((a ? a[ax] : z.c) + (b ? b[ax] : z.c)) / 2 - z.c; };
       // Tronçons voisins trop proches (moins de sp, même s'ils ne sont pas alignés) : on les range aussi en voies autour de leur milieu
       const mid = one.reduce((t, z) => t + z.c, 0) / one.length;
-      one.sort((x, y) => side(x) - side(y) || x.c - y.c || x.k - y.k).forEach((z, j) => shift.set(z.k + ":" + z.i, mid + (j - (one.length - 1) / 2) * sp - z.c));
+      one.sort((x, y) => side(x) - side(y) || x.c - y.c || x.k - y.k);
+      let best = { s: sp, o: 0 };
+      if (env) {
+        const inN = (h, c, lo, hi) => env.nodes.some((n) => (h ? c > n.y + 1 && c < n.y + n.h - 1 && hi > n.x + 1 && lo < n.x + n.w - 1 : c > n.x + 1 && c < n.x + n.w - 1 && hi > n.y + 1 && lo < n.y + n.h - 1));
+        const inP = (h, c, lo, hi) => env.ports.filter((o) => (h ? c > o.y0 && c < o.y1 && hi > o.x0 && lo < o.x1 : c > o.x0 && c < o.x1 && hi > o.y0 && lo < o.y1)).length;
+        const cost = (s, o) => one.reduce((t, z, j) => {
+          const c = mid + o + (j - (one.length - 1) / 2) * s, P = polys[z.k], ax = z.h ? 0 : 1, a = P[z.i - 1], b = P[z.i + 2];
+          // le tronçon déplacé, et ses deux voisins qui s'allongent ou raccourcissent jusqu'à lui
+          let v = (inN(z.h, c, z.lo, z.hi) ? 1000 : 0) + inP(z.h, c, z.lo, z.hi) * 15;
+          [[a, P[z.i]], [b, P[z.i + 1]]].forEach(([e, f]) => { if (!e) return; const lo = Math.min(e[1 - ax], c), hi = Math.max(e[1 - ax], c); if (hi - lo > 2) v += (inN(!z.h, f[ax], lo, hi) ? 1000 : 0) + inP(!z.h, f[ax], lo, hi) * 15; if (hi - lo > 0.5 && hi - lo < 10) v += 20; }); // pas de minuscule décroché
+          return t + v;
+        }, 0) + (Math.abs(o) / sp) * 2 + ((sp - s) / sp) * 3;
+        let bc = Infinity;
+        [sp, sp * 0.7, sp * 0.5].forEach((s) => [0, -sp / 2, sp / 2, -sp, sp].forEach((o) => { const c = cost(s, o); if (c < bc - 0.01) { bc = c; best = { s, o }; } }));
+      }
+      one.forEach((z, j) => shift.set(z.k + ":" + z.i, mid + best.o + (j - (one.length - 1) / 2) * best.s - z.c));
     });
     return polys.map((pts, k) => {
       const P = pts.map((p) => [p[0], p[1]]);
@@ -11930,8 +12027,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return `<g class="cnum" ${SYN_FONT}><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h}" rx="2" fill="${c}"/><text x="${(x + w / 2).toFixed(1)}" y="${(y + h / 2 + 0.5).toFixed(1)}" dominant-baseline="central" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">${esc(t)}</text></g>`;
   }
   // Renvoi : petit bout de câble qui sort du port et finit sur une flèche étiquetée « vers tel appareil · tel port » (connecteur hors schéma)
-  function synRenvoi(p, txt, c, w0, out) {
-    const L = 22, ex = p.x + p.vx * L, ey = p.y + p.vy * L, fs = 11, tw = synTextW(txt, fs, 600) + 14, h = 20, tip = 9;
+  // neutral : étiquette sans pointe (secteur, dont on ne dessine pas le sens)
+  function synRenvoi(p, txt, c, w0, out, neutral) {
+    const L = 22, ex = p.x + p.vx * L, ey = p.y + p.vy * L, fs = 11, tw = synTextW(txt, fs, 600) + 14, h = 20, tip = neutral ? 0 : 9;
     // la flèche pointe vers l'extérieur si le signal part, vers le port s'il arrive
     let x0, y0;
     if (p.vx) { x0 = p.vx > 0 ? ex : ex - tw - tip; y0 = ey - h / 2; } else { x0 = ex - (tw + tip) / 2; y0 = p.vy > 0 ? ey : ey - h; }
@@ -11940,19 +12038,25 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const tx = x0 + (pt ? tw / 2 : tip + tw / 2);
     return `<g class="renvoi"><line x1="${p.x}" y1="${p.y}" x2="${p.vx ? x0 + (p.vx > 0 ? 0 : W) : ex}" y2="${p.vx ? ey : p.vy > 0 ? y0 : y0 + h}" stroke="${c}" stroke-width="${w0}"/><path d="${shape}" fill="#fff" stroke="${c}" stroke-width="1.6"/><text x="${tx.toFixed(1)}" y="${(y0 + h / 2 + 0.5).toFixed(1)}" dominant-baseline="central" text-anchor="middle" font-size="${fs}" font-weight="600" fill="${c}" ${SYN_FONT}>${esc(txt)}</text></g>`;
   }
+  // Anneau Optocore dans l'ordre où les appareils sont posés (tour autour du centre) : il ne se recoupe pas
+  function synRingOrder(ns) {
+    if (ns.length < 3) return ns;
+    const mx = ns.reduce((t, n) => t + synCenter(n)[0], 0) / ns.length, my = ns.reduce((t, n) => t + synCenter(n)[1], 0) / ns.length, ang = (n) => Math.atan2(synCenter(n)[1] - my, synCenter(n)[0] - mx);
+    return [...ns].sort((a, b) => ang(a) - ang(b));
+  }
   function synEdgesOrtho(nodes, forExport) {
     const S = synState(), byId = new Map(nodes.map((n) => [n.id, n])), sel = forExport ? null : synSel;
     synLabQ = [];
     const reqs = [];
     // 1. Anneau Optocore
-    loops().forEach((lp) => {
-      const ns = nodes.filter((n) => n.loop === lp); if (!ns.length) return;
-      // Anneau dessiné dans l'ordre où les appareils sont posés (tour autour du centre) : il ne se recoupe pas
-      if (ns.length > 2) { const mx = ns.reduce((t, n) => t + synCenter(n)[0], 0) / ns.length, my = ns.reduce((t, n) => t + synCenter(n)[1], 0) / ns.length, ang = (n) => Math.atan2(synCenter(n)[1] - my, synCenter(n)[0] - mx); ns.sort((a, b) => ang(a) - ang(b)); }
-      if (ns.length > 1) (ns.length === 2 ? [[ns[0], ns[1]]] : ns.map((n, i) => [n, ns[(i + 1) % ns.length]])).forEach(([a, b]) => reqs.push({ a: synSide(a, b), b: synSide(b, a), pr: "Optocore", ring: true, ids: [a.id, b.id] }));
+    const ringLab = [];
+    loops().forEach((lp, li) => {
+      const ns = synRingOrder(nodes.filter((n) => n.loop === lp)); if (!ns.length) return;
+      if (ns.length > 1) (ns.length === 2 ? [[ns[0], ns[1]]] : ns.map((n, i) => [n, ns[(i + 1) % ns.length]])).forEach(([a, b]) => reqs.push({ a: synSide(a, b), b: synSide(b, a), pr: "Optocore", ring: true, lk: "ring" + li, ids: [a.id, b.id] }));
       const tot = loopUse(lp).tot, max = Number(lp.max) || 0;
       const cx = ns.reduce((t, n) => t + synCenter(n)[0], 0) / ns.length, cy = ns.reduce((t, n) => t + synCenter(n)[1], 0) / ns.length;
-      if (ns.length > 2) synLabQ.push({ pts: [[cx, cy + 5], [cx, cy - 30], [cx, cy + 40], [cx - 60, cy + 5], [cx + 60, cy + 5]], ls: [lp.nom || "Loop", `Optocore · ${lp.freq === "96" ? "96" : "48"} kHz · ${tot}${max ? " / " + max : ""} canaux`], sizes: [15, 12], wts: [700, 400], cols: ["#b45309", "#4b5563"] });
+      // Nom de la loop : au centre de l'anneau si la place est libre, sinon le long de son câble (points ajoutés une fois l'anneau tracé)
+      if (ns.length > 2) { const L = { pts: [[cx, cy + 5], [cx, cy - 30], [cx, cy + 40], [cx - 60, cy + 5], [cx + 60, cy + 5]], ls: [lp.nom || "Loop", `Optocore · ${lp.freq === "96" ? "96" : "48"} kHz · ${tot}${max ? " / " + max : ""} canaux`], sizes: [15, 12], wts: [700, 400], cols: ["#b45309", "#4b5563"], lk: "ring" + li }; synLabQ.push(L); ringLab.push(L); }
     });
     // 2. Liaisons du tableau (sur le port nommé, sinon sur le côté qui fait face)
     const share = new Map();
@@ -11960,14 +12064,18 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const nudge = (e, id) => { const L = (e && e.p && share.get(e.n + "|" + portKey(e.p))) || []; return L.length > 1 ? (L.indexOf(id) - (L.length - 1) / 2) * 6 : 0; };
     const end = (n, port, other, e, id) => { const a = synAnchor(n, port, other); if (!a.dir) return synSide(n, other); return { x: a.x, y: a.y + nudge(e, id), vx: a.dir, vy: 0 }; };
     let renv = "";
+    const showPow = synPowerGet();
     S.links.forEach((l0, li) => {
+      // Secteur caché (case « Secteur ») : ses câbles aussi, même entre deux appareils restés visibles
+      const isPow = synIsPowerLink(l0); if (isPow && !showPow) return;
       // Secteur : toujours un seul sens, de la sortie vers l'arrivée (même pour un câble enregistré sans sens) : jamais de double flèche
-      const l = synIsPowerLink(l0) ? Object.assign(synPowerOrient({ ...l0 }), { id: l0.id }) : l0;
+      const l = isPow ? Object.assign(synPowerOrient({ ...l0 }), { id: l0.id }) : l0;
       const A = byId.get((l.a || {}).n), B = byId.get((l.b || {}).n); if (!A || !B || A === B) return;
       const r = { a: end(A, l.a.p, B, l.a, l.id), b: end(B, l.b.p, A, l.b, l.id), pr: synLinkProto(l, nodes), l, num: synNum(l0, li), ids: [A.id, B.id], hot: sel && (sel === A.id || sel === B.id) };
+      r.pow = isPow || isPowProto(r.pr);
       if (l.aff === "renvoi") {
-        const P = PROTOS[r.pr] || PROTOS.Autre, dim = sel && !r.hot && !synMulti.size ? ' opacity="0.25"' : "", lab = (n, e) => `→ ${n.title}${e.p ? " · " + e.p : ""}`;
-        renv += `<g class="ln${r.hot ? " hot" : ""}" data-lk="${l.id}"${dim}>${synRenvoi(r.a, lab(B, l.b), P.c, P.w, l.dir !== "ba")}${synRenvoi(r.b, lab(A, l.a), P.c, P.w, l.dir === "ba" || !l.dir)}</g>`;
+        const P = PROTOS[r.pr] || PROTOS.Autre, dim = sel && !r.hot && !synMulti.size ? ' opacity="0.25"' : "", lab = (n, e) => `${r.pow ? "" : "→ "}${n.title}${e.p ? " · " + e.p : ""}`;
+        renv += `<g class="ln${r.hot ? " hot" : ""}" data-lk="${l.id}"${dim}>${synRenvoi(r.a, lab(B, l.b), P.c, P.w, l.dir !== "ba", r.pow)}${synRenvoi(r.b, lab(A, l.a), P.c, P.w, l.dir === "ba" || !l.dir, r.pow)}</g>`;
         return;
       }
       reqs.push(r);
@@ -11987,27 +12095,34 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     // sinon on le croit relié (un MADI qui longe les prises d'un switch Dante)
     const ports = nodes.flatMap((n) => n.ports.flatMap((pp, k) => (pp.sum ? [] : [-1, 1].map((vx) => ({ x: vx > 0 ? n.x + n.w : n.x, y: n.y + (n.dy || 0) + SYN_TOP + k * SYN_ROW + SYN_ROW / 2, vx })))));
     const polys = synRouteAll(nodes, reqs, { sp: 22, ports }), hops = synHops(polys);
-    synLabSegs = polys.flatMap((pts, k) => pts.slice(1).map((q, i) => { const p = pts[i]; return { x: Math.min(p[0], q[0]) - 3, y: Math.min(p[1], q[1]) - 3, w: Math.abs(q[0] - p[0]) + 6, h: Math.abs(q[1] - p[1]) + 6, k: reqs[k].l ? reqs[k].l.id : "r" + k }; }));
+    synLabSegs = polys.flatMap((pts, k) => pts.slice(1).map((q, i) => { const p = pts[i]; return { x: Math.min(p[0], q[0]) - 3, y: Math.min(p[1], q[1]) - 3, w: Math.abs(q[0] - p[0]) + 6, h: Math.abs(q[1] - p[1]) + 6, k: reqs[k].l ? reqs[k].l.id : reqs[k].lk || "r" + k }; }));
+    // Le nom ne flotte pas loin de son anneau : les points du centre trop loin du câble sont écartés
+    ringLab.forEach((L) => {
+      const segs = reqs.flatMap((r, k) => (r.lk === L.lk ? polys[k].slice(1).map((q, i) => [polys[k][i], q]) : []));
+      const dist = ([x, y]) => Math.min(...segs.map(([a, b]) => Math.hypot(x - Math.max(Math.min(a[0], b[0]), Math.min(x, Math.max(a[0], b[0]))), y - Math.max(Math.min(a[1], b[1]), Math.min(y, Math.max(a[1], b[1]))))));
+      const near = segs.length ? L.pts.filter((p) => dist(p) < 120) : L.pts;
+      L.pts = [...near, ...reqs.flatMap((r, k) => (r.lk === L.lk ? synLabPts(polys[k]) : []))];
+    });
     let lines = "", over = "";
     reqs.forEach((r, k) => {
       const P = PROTOS[r.pr] || PROTOS.Autre, extra = r.hot ? 2 : 0;
       let pts = polys[k], hp = hops[k];
       // Secteur : ni flèche ni point de départ (demande d'Eddy : un câble secteur n'a pas besoin de sens dessiné)
-      const pow = isPowProto(r.pr), dir = pow ? "" : r.wc ? "ab" : r.l ? r.l.dir || "" : "";
+      const pow = !!r.pow, dir = pow ? "" : r.wc ? "ab" : r.l ? r.l.dir || "" : "";
       const d = synPathD(pts, hp), casing = `<path d="${d}" stroke="#fff" stroke-width="${P.w + extra + 5}" fill="none" stroke-linejoin="miter"/>`;
       const fwd = dir === "ba" ? [...pts].reverse() : pts;
       // Aller-retour : une double flèche au milieu du plus long tronçon (plus de flèches serrées contre les ports)
       const flow = dir ? synFlow(fwd, P.c, dir === "ba" ? fwd.map((_, i) => hp[pts.length - 2 - i] || []) : hp) : r.ring || pow ? "" : synFlow2(pts, P.c, hp);
       const mk = `marker-${dir === "ba" ? "start" : "end"}="url(#ar${synMk(P.c)})"`, both = "";
       const src = dir ? fwd[0] : null, dot = src ? `<circle cx="${src[0].toFixed(1)}" cy="${src[1].toFixed(1)}" r="3.5" fill="${P.c}"/>` : "";
-      const body = `${casing}<path d="${d}" ${synStroke(r.pr, extra).replace('stroke-linecap="round"', 'stroke-linecap="butt" stroke-linejoin="miter"')}${dir ? " " + mk : both}/>${flow}${dot}${isPowProto(r.pr) ? synBolt(pts, P.c) : ""}`;
+      const body = `${casing}<path d="${d}" ${synStroke(r.pr, extra).replace('stroke-linecap="round"', 'stroke-linecap="butt" stroke-linejoin="miter"')}${dir ? " " + mk : both}/>${flow}${dot}${pow ? synBolt(pts, P.c) : ""}`;
       // Appareil sélectionné : ses câbles ressortent, les autres s'effacent (comme le surlignage d'un circuit)
       const dim = sel && !synMulti.size && !(r.ids || []).includes(sel) ? ' opacity="0.25"' : "";
       const nums = r.l && !forExport ? synNumTag(r.a, r.num, P.c) + synNumTag(r.b, r.num, P.c) : "";
       lines += r.l ? `<g class="ln${r.hot ? " hot" : ""}" data-lk="${r.l.id}"${dim}>${forExport ? "" : `<path d="${d}" stroke="transparent" stroke-width="16" fill="none"/>`}<title>${esc([r.num, r.pr === "Autre" ? "" : r.pr, r.l.cable].filter(Boolean).join(" · "))}</title>${body}${nums}</g>` : `<g class="${r.wc ? "wc" : "ring"}"${dim}>${body}</g>`;
       // Le pont du saut redessiné par-dessus, pour qu'un câble tracé après ne le recouvre pas
       pts.forEach((p, i) => (hp[i] || []).forEach((v) => { const H = synHopArc(p, pts[i + 1], v), a = `M${H.a[0].toFixed(1)} ${H.a[1].toFixed(1)} ${H.arc}`; over += `<g${dim}><path d="${a}" stroke="#fff" stroke-width="${P.w + 5}" fill="none"/><path d="${a}" stroke="${P.c}" stroke-width="${P.w + extra}" fill="none"/></g>`; }));
-      const lab = r.l ? [r.pr === "Autre" || isPowProto(r.pr) ? "" : synProtoLab(r.pr), r.l.cable].filter(Boolean).join(" · ") : r.wc ? "WC" : "";
+      const lab = r.l ? [r.pr === "Autre" || pow ? "" : synProtoLab(r.pr), r.l.cable].filter(Boolean).join(" · ") : r.wc ? "WC" : "";
       if (lab) synLabQ.push({ pts: synLabPts(pts), ls: [lab], col: r.wc ? "#0f172a" : P.c, lk: r.l ? r.l.id : "", tag: true, dim: !!dim });
     });
     return lines + `<g class="hops" pointer-events="none">${over}</g>` + renv;
@@ -12017,7 +12132,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const S = synState(), byId = new Map(nodes.map((n) => [n.id, n])), sel = forExport ? null : synSel;
     let ring = "", labels = ""; synLabQ = []; synLabSegs = [];
     loops().forEach((lp) => {
-      const ns = nodes.filter((n) => n.loop === lp); if (!ns.length) return;
+      const ns = synRingOrder(nodes.filter((n) => n.loop === lp)); if (!ns.length) return;
       if (ns.length > 1) {
         const pairs = ns.length === 2 ? [[ns[0], ns[1]]] : ns.map((n, i) => [n, ns[(i + 1) % ns.length]]);
         pairs.forEach(([a, b]) => { const [bx, by] = synCenter(b), [ax, ay] = synCenter(a), p = synClip(a, bx, by), q = synClip(b, ax, ay); ring += `<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" ${synStroke("Optocore")}/>`; });
@@ -12030,21 +12145,22 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const share = new Map();
     S.links.forEach((l) => [l.a, l.b].forEach((e) => { if (!e || !e.n || !e.p) return; const k = e.n + "|" + portKey(e.p); share.set(k, [...(share.get(k) || []), l.id]); }));
     const nudge = (e, id) => { const L = (e && e.p && share.get(e.n + "|" + portKey(e.p))) || []; return L.length > 1 ? (L.indexOf(id) - (L.length - 1) / 2) * 8 : 0; };
-    const pairSeen = new Map();
+    const pairSeen = new Map(), showPow = synPowerGet();
     const links = S.links.map((l0) => {
-      const l = synIsPowerLink(l0) ? Object.assign(synPowerOrient({ ...l0 }), { id: l0.id }) : l0; // secteur : un seul sens
+      const isPow = synIsPowerLink(l0); if (isPow && !showPow) return ""; // secteur caché : ses câbles aussi
+      const l = isPow ? Object.assign(synPowerOrient({ ...l0 }), { id: l0.id }) : l0; // secteur : un seul sens
       const A = byId.get((l.a || {}).n), B = byId.get((l.b || {}).n); if (!A || !B || A === B) return "";
       if (l.aff === "renvoi") { // renvoi : même dessin qu'en tracé à angle droit
-        const pr0 = synLinkProto(l, nodes), P0 = PROTOS[pr0] || PROTOS.Autre, num = synNum(l0, -1), at = (n, e, o) => { const q = synAnchor(n, e.p, o); return q.dir ? { x: q.x, y: q.y, vx: q.dir, vy: 0 } : synSide(n, o); }, lab = (n, e) => `→ ${n.title}${e.p ? " · " + e.p : ""}`;
-        return `<g class="ln" data-lk="${l.id}">${synRenvoi(at(A, l.a, B), lab(B, l.b), P0.c, P0.w, l.dir !== "ba")}${synRenvoi(at(B, l.b, A), lab(A, l.a), P0.c, P0.w, l.dir === "ba" || !l.dir)}</g>`;
+        const pr0 = synLinkProto(l, nodes), P0 = PROTOS[pr0] || PROTOS.Autre, pw0 = isPow || isPowProto(pr0), at = (n, e, o) => { const q = synAnchor(n, e.p, o); return q.dir ? { x: q.x, y: q.y, vx: q.dir, vy: 0 } : synSide(n, o); }, lab = (n, e) => `${pw0 ? "" : "→ "}${n.title}${e.p ? " · " + e.p : ""}`;
+        return `<g class="ln" data-lk="${l.id}">${synRenvoi(at(A, l.a, B), lab(B, l.b), P0.c, P0.w, l.dir !== "ba", pw0)}${synRenvoi(at(B, l.b, A), lab(A, l.a), P0.c, P0.w, l.dir === "ba" || !l.dir, pw0)}</g>`;
       }
-      const pa = synAnchor(A, l.a.p, B), pb = synAnchor(B, l.b.p, A), pr = synLinkProto(l, nodes), P = PROTOS[pr] || PROTOS.Autre;
+      const pa = synAnchor(A, l.a.p, B), pb = synAnchor(B, l.b.p, A), pr = synLinkProto(l, nodes), P = PROTOS[pr] || PROTOS.Autre, pow = isPow || isPowProto(pr);
       if (pa.dir) pa.y += nudge(l.a, l.id); if (pb.dir) pb.y += nudge(l.b, l.id);
-      const arrow = isPowProto(pr) ? "" : l.dir === "ab" ? ` marker-end="url(#ar${synMk(P.c)})"` : l.dir === "ba" ? ` marker-start="url(#ar${synMk(P.c)})"` : "";
+      const arrow = pow ? "" : l.dir === "ab" ? ` marker-end="url(#ar${synMk(P.c)})"` : l.dir === "ba" ? ` marker-start="url(#ar${synMk(P.c)})"` : "";
       const pk = [A.id, B.id].sort().join("|"), pi = pairSeen.get(pk) || 0; pairSeen.set(pk, pi + 1);
       const d = Math.max(50, Math.abs(pb.x - pa.x) / 3) + pi * 30, c1 = [pa.x + pa.dir * d, pa.y + pi * 26], c2 = [pb.x + pb.dir * d, pb.y + pi * 26];
       const hot = sel && (sel === A.id || sel === B.id);
-      const lab = [pr === "Autre" || isPowProto(pr) ? "" : synProtoLab(pr), l.cable].filter(Boolean).join(" · ");
+      const lab = [pr === "Autre" || pow ? "" : synProtoLab(pr), l.cable].filter(Boolean).join(" · ");
       const bz = (t) => { const u = 1 - t; return [u * u * u * pa.x + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * pb.x, u * u * u * pa.y + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * pb.y + pi * 15]; };
       if (lab) synLabel([0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82].map(bz), lab, P.c, l.id);
       return `<g class="ln${hot ? " hot" : ""}" data-lk="${l.id}"><path d="M${pa.x.toFixed(1)} ${pa.y.toFixed(1)} C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${pb.x.toFixed(1)} ${pb.y.toFixed(1)}" ${synStroke(pr, hot ? 2 : 0)}${arrow}/></g>`;
@@ -12081,15 +12197,21 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return `<g class="zn${on ? " on" : ""}" data-zid="${esc(z.id)}" transform="translate(${z.x} ${z.y})"><rect width="${z.w}" height="${z.h}" rx="14" fill="#64748b" fill-opacity="0.05" stroke="${on ? "#111827" : "#64748b"}" stroke-width="${on ? 2 : 1.5}" stroke-dasharray="9 6"/><text x="16" y="26" font-size="15" font-weight="800" letter-spacing="1.5" fill="#475569" ${SYN_FONT}>${esc(String(z.nom || "Zone").toUpperCase())}</text>${on ? `<rect class="zrs" x="${z.w - 16}" y="${z.h - 16}" width="16" height="16" rx="4" fill="#111827"><title>Glisser pour redimensionner</title></rect>` : ""}</g>`;
   }
   // Zones automatiques (emplacement : FOH, Monitor, Plateau…) : un cadre léger autour des appareils de chaque zone, dès qu'il y en a deux
-  function synAutoZones(nodes, frames) {
+  // Une zone déjà encadrée à la main (même nom) n'est pas redessinée ; un appareil déplacé à la main n'étire pas le cadre (il n'y entre que s'il est posé dedans)
+  function synAutoZones(nodes, frames, manual) {
     const zs = [...new Set(nodes.map((n) => n.zone).filter(Boolean))]; if (zs.length < 2) return [];
-    return zs.map((z) => {
-      const ns = nodes.filter((n) => n.zone === z), fs = frames.filter((f) => ns.some((n) => n.fr && n.frIn && n.fr.k === f.fr.k)), bx = [...ns, ...fs], P = 22;
-      const x = Math.min(...bx.map((b) => b.x)) - P, y = Math.min(...bx.map((b) => b.y)) - P - 26;
+    const mine = new Set((manual || []).map((z) => synZoneKey(synZoneName(z.nom))));
+    return zs.filter((z) => !mine.has(synZoneKey(z))).map((z) => {
+      const all = nodes.filter((n) => n.zone === z), au = all.filter((n) => !n.man); if (!au.length) return null;
+      const x0 = Math.min(...au.map((n) => n.x)), y0 = Math.min(...au.map((n) => n.y)), x1 = Math.max(...au.map((n) => n.x + n.w)), y1 = Math.max(...au.map((n) => n.y + n.h));
+      const ns = all.filter((n) => !n.man || (n.x + n.w / 2 > x0 && n.x + n.w / 2 < x1 && n.y + n.h / 2 > y0 && n.y + n.h / 2 < y1));
+      const fs = frames.filter((f) => { const m = nodes.filter((n) => n.frIn && n.fr.k === f.fr.k); return m.length && m.every((n) => ns.includes(n)); });
+      const bx = [...ns, ...fs], P = 22, x = Math.min(...bx.map((b) => b.x)) - P, y = Math.min(...bx.map((b) => b.y)) - P - 26;
       return { auto: true, nom: z, x, y, w: Math.max(...bx.map((b) => b.x + b.w)) + P - x, h: Math.max(...bx.map((b) => b.y + b.h)) + P - y };
-    });
+    }).filter(Boolean);
   }
-  const synAutoZoneMarkup = (z) => `<g class="zna" pointer-events="none" transform="translate(${z.x} ${z.y})"><rect width="${z.w}" height="${z.h}" rx="16" fill="#64748b" fill-opacity="0.035" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3 5"/><text x="16" y="22" font-size="13" font-weight="800" letter-spacing="2" fill="#64748b" ${SYN_FONT}>${esc(String(z.nom).toUpperCase())}</text></g>`;
+  const synAutoZoneMarkup = (z) => `<g class="zna" pointer-events="none" transform="translate(${z.x} ${z.y})"><rect width="${z.w}" height="${z.h}" rx="16" fill="#64748b" fill-opacity="0.035" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3 5"/></g>`;
+  const synAutoZoneTag = (z) => `<text x="${z.x + 16}" y="${z.y + 22}" font-size="13" font-weight="800" letter-spacing="2" fill="#64748b" stroke="#fff" stroke-width="4" paint-order="stroke" stroke-linejoin="round" ${SYN_FONT}>${esc(String(z.nom).toUpperCase())}</text>`;
   function synSvg(forExport) {
     const nodes = synPlace(synNodes()); if (!nodes.length) return "";
     // Prise multipaire reliée (directement ou par une autre plaque) à un boîtier de patch : son nom sur la prise, son contenu au survol
@@ -12097,15 +12219,17 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     nodes.forEach((n) => { if (n.kind !== "plaque") return; const mp = n.ports.find((p) => p.proto === "Multipaire"), b = mp && synMultiBox(n.id, mp.nom, nodes); if (!b) return; const occ = occupancy();
       n.ports.forEach((p) => { const m = /^(?:XLR [FM]|Combo) (\d+)$/.exec(p.nom); if (!m) return; const l = occ.box.get(`${b.id}:${m[1]}`); p.via = l ? synFit(label(l), n.w * 0.55, 11, 700) : "—"; p.tip = `${boxName(b)} → ${m[1]} : ${l ? label(l) + (!isOut(l) && l.micro ? " (" + l.micro + ")" : "") : "libre"}`; }); });
     nodes.forEach((n) => n.ports.forEach((p) => { if (p.proto !== "Multipaire") return; const b = synMultiBox(n.id, p.nom, nodes); if (b) { p.tip = synBoxContent(b); p.via = n.kind === "boite" ? "" : "← " + boxName(b); } }));
-    const zones = synState().zones || [], frames = synFrames(nodes), az = synAutoZones(nodes, frames), boxes = [...nodes, ...zones, ...az, ...frames.map((f) => ({ ...f, y: f.y - 12, h: f.h + 12 }))];
+    const zones = synState().zones || [], frames = synFrames(nodes), az = synAutoZones(nodes, frames, zones), boxes = [...nodes, ...zones, ...az, ...frames.map((f) => ({ ...f, y: f.y - 12, h: f.h + 12 }))];
     const pad = 24, x0 = Math.min(...boxes.map((n) => n.x)) - pad, x1 = Math.max(...boxes.map((n) => n.x + n.w)) + pad;
     const y1 = Math.max(...boxes.map((n) => n.y + n.h)) + pad;
     // Légende : seulement les protocoles présents
     const used = new Set(); nodes.forEach((n) => n.ports.forEach((p) => used.add(p.proto)));
     if (loops().some((lp) => nodes.filter((n) => n.loop === lp).length > 1)) used.add("Optocore");
-    synState().links.forEach((l) => used.add(synLinkProto(l, nodes)));
+    synState().links.forEach((l) => { if (synPowerGet() || !synIsPowerLink(l)) used.add(synLinkProto(l, nodes)); });
     if (synClock(nodes).edges.length) used.add("Word clock");
     const leg = Object.keys(PROTOS).filter((k) => used.has(k));
+    // Les étiquettes (nom de la loop…) évitent aussi les titres et les bords des cadres
+    synLabObs = [...frames.flatMap((f) => [{ x: f.x + 12, y: f.y - 11, w: synTextW("▤ " + f.fr.nom, 13, 700) + 20, h: 22, k: 1 }, ...synRectEdges(f)]), ...az.flatMap((z) => [{ x: z.x + 10, y: z.y + 6, w: synTextW(z.nom, 13, 800) + 30, h: 22, k: 1 }, ...synRectEdges(z)]), ...zones.flatMap(synRectEdges)];
     const ly = Math.min(...boxes.map((n) => n.y)) - 40, top = ly - 18;
     let lx = x0 + pad;
     const legend = leg.map((k) => { const s = `<line x1="${lx}" y1="${ly}" x2="${lx + 30}" y2="${ly}" ${synStroke(k)}/>${isPowProto(k) ? synBolt([[lx - 3, ly], [lx + 33, ly]], (PROTOS[k] || PROTOS.Autre).c).replace("0.28", "0.5") : ""}<text x="${lx + 36}" y="${ly + 4}" font-size="12" fill="#374151" ${SYN_FONT}>${esc(synProtoLab(k))}</text>`; lx += 52 + synTextW(synProtoLab(k), 12); return s; }).join("");
@@ -12120,7 +12244,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     })();
     const W = Math.max(x1 - x0, lx - x0), H = y1 - top;
     const size = forExport ? `width="${Math.round(W * 1.5)}" height="${Math.round(H * 1.5)}"` : `width="${Math.round(W * synZoom)}" height="${Math.round(H * synZoom)}"`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${legend}${legX}<g id="synZones">${az.map(synAutoZoneMarkup).join("")}${zones.map((z) => synZoneMarkup(z, forExport)).join("")}${frames.map(synFrameMarkup).join("")}</g><g id="synEdges">${synEdges(nodes, forExport)}</g><g id="synNodes">${nodes.map((n) => synNodeMarkup(n, forExport)).join("")}</g><g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${legend}${legX}<g id="synZones">${az.map(synAutoZoneMarkup).join("")}${zones.map((z) => synZoneMarkup(z, forExport)).join("")}${frames.map(synFrameMarkup).join("")}</g><g id="synEdges">${synEdges(nodes, forExport)}</g><g id="synTags" pointer-events="none">${az.map(synAutoZoneTag).join("")}${frames.map(synFrameTag).join("")}</g><g id="synNodes">${nodes.map((n) => synNodeMarkup(n, forExport)).join("")}</g><g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
   }
   const SYN_ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
   let synPick = null, synPickPort = null;
