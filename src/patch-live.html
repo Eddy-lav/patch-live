@@ -11459,7 +11459,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     while (todo.length) {
       const [n, p] = todo.pop(), k = n + "|" + portKey(p || ""); if (seen.has(k)) continue; seen.add(k);
       if (/^bx:/.test(n)) { const b = boxById(n.slice(3)); if (b) return b; continue; }
-      const N = nodes.find((x) => x.id === n); if (!N) continue;
+      // On ne traverse que des plaques (le multi passe de prise en prise) : un stage rack ou un appareil n'est pas un passage,
+      // sinon une plaque reliée à un SD Rack prenait le nom d'un des boîtiers branchés sur ce rack
+      const N = nodes.find((x) => x.id === n); if (!N || (N.kind !== "plaque" && n !== nid)) continue;
       if (N.kind === "plaque") N.ports.forEach((q) => { if (q.proto === "Multipaire") todo.push([n, q.nom]); });
       S.links.forEach((l) => { [[l.a, l.b], [l.b, l.a]].forEach(([e, f]) => { if (e && f && e.n === n && portKey(e.p || "") === portKey(p || "") && (multi(n, p) || /^bx:/.test(f.n))) todo.push([f.n, f.p]); }); });
     }
@@ -11710,7 +11712,10 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     reqs.forEach((r) => { if (r.ring || r.wc) return; [[r.a, r.b], [r.b, r.a]].forEach(([p, q]) => { if (!p.free || !q.free || p.vy !== 1 || q.vy !== -1 || q.y < p.y + 2 * SYN_STUB) return; g.set(p.free.id, [...(g.get(p.free.id) || []), { r, p, q, rev: p === r.b }]); }); });
     const hit = (pts) => nodes.some((n) => pts.slice(1).some((b, i) => { const a = pts[i], x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]); return x1 > n.x - M + 1 && x0 < n.x + n.w + M - 1 && y1 > n.y - M + 1 && y0 < n.y + n.h + M - 1 && !(a === pts[0] && n === pts.from) && !(b === pts[pts.length - 1] && n === pts.to); }));
     g.forEach((fs) => {
-      const yTop = fs[0].p.y + SYN_STUB, yBot = Math.min(...fs.map((f) => f.q.y)) - SYN_STUB;
+      let yTop = fs[0].p.y + SYN_STUB; const yBot = Math.min(...fs.map((f) => f.q.y)) - SYN_STUB;
+      // Paliers sous tout appareil voisin qui descend plus bas que le départ (une plaque plus haute à côté dans le même flight rack)
+      const x0 = Math.min(...fs.map((f) => Math.min(f.p.x, f.q.x))), x1 = Math.max(...fs.map((f) => Math.max(f.p.x, f.q.x)));
+      nodes.forEach((n) => { if (n.y < yBot && n.y + n.h + M > yTop && n.x < x1 + M && n.x + n.w > x0 - M && n.y + n.h < yBot) yTop = Math.max(yTop, n.y + n.h + M + 6); });
       // Départ au-dessus du boîtier d'arrivée : le câble y descend tout droit (l'arrivée glisse sur le haut du boîtier)
       fs.forEach((f) => { const c = f.q.free; if (f.p.x >= c.x + 18 && f.p.x <= c.x + c.w - 18) f.q.x = f.p.x; });
       const L = fs.filter((f) => f.q.x < f.p.x - 1).sort((a, b) => a.q.x - b.q.x), R = fs.filter((f) => f.q.x > f.p.x + 1).sort((a, b) => b.q.x - a.q.x);
