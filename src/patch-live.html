@@ -12062,7 +12062,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const share = new Map();
     S.links.forEach((l) => [l.a, l.b].forEach((e) => { if (!e || !e.n || !e.p) return; const k = e.n + "|" + portKey(e.p); share.set(k, [...(share.get(k) || []), l.id]); }));
     const nudge = (e, id) => { const L = (e && e.p && share.get(e.n + "|" + portKey(e.p))) || []; return L.length > 1 ? (L.indexOf(id) - (L.length - 1) / 2) * 6 : 0; };
-    const end = (n, port, other, e, id) => { const a = synAnchor(n, port, other); if (!a.dir) return synSide(n, other); return { x: a.x, y: a.y + nudge(e, id), vx: a.dir, vy: 0 }; };
+    const end = (n, port, other, e, id) => { const a = synAnchor(n, port, other); if (!a.dir) return synSide(n, other); synPortMark(n.id, port, a.dir); return { x: a.x, y: a.y + nudge(e, id), vx: a.dir, vy: 0 }; };
     let renv = "";
     const showPow = synPowerGet();
     S.links.forEach((l0, li) => {
@@ -12127,7 +12127,11 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     });
     return lines + `<g class="hops" pointer-events="none">${over}</g>` + renv;
   }
+  // Côté où chaque prise reçoit son câble (1 gauche, 2 droite), rempli au tracé : la boîte ne dessine la marque que de ce côté
+  let synPortSide = new Map();
+  const synPortMark = (nid, port, dir) => { if (!port || !dir) return; const k = nid + "|" + portKey(port); synPortSide.set(k, (synPortSide.get(k) || 0) | (dir > 0 ? 2 : 1)); };
   function synEdges(nodes, forExport) {
+    synPortSide = new Map();
     if (synOrtho()) return synEdgesOrtho(nodes, forExport);
     const S = synState(), byId = new Map(nodes.map((n) => [n.id, n])), sel = forExport ? null : synSel;
     let ring = "", labels = ""; synLabQ = []; synLabSegs = [];
@@ -12151,10 +12155,11 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const l = isPow ? Object.assign(synPowerOrient({ ...l0 }), { id: l0.id }) : l0; // secteur : un seul sens
       const A = byId.get((l.a || {}).n), B = byId.get((l.b || {}).n); if (!A || !B || A === B) return "";
       if (l.aff === "renvoi") { // renvoi : même dessin qu'en tracé à angle droit
-        const pr0 = synLinkProto(l, nodes), P0 = PROTOS[pr0] || PROTOS.Autre, pw0 = isPow || isPowProto(pr0), at = (n, e, o) => { const q = synAnchor(n, e.p, o); return q.dir ? { x: q.x, y: q.y, vx: q.dir, vy: 0 } : synSide(n, o); }, lab = (n, e) => `${pw0 ? "" : "→ "}${n.title}${e.p ? " · " + e.p : ""}`;
+        const pr0 = synLinkProto(l, nodes), P0 = PROTOS[pr0] || PROTOS.Autre, pw0 = isPow || isPowProto(pr0), at = (n, e, o) => { const q = synAnchor(n, e.p, o); synPortMark(n.id, e.p, q.dir); return q.dir ? { x: q.x, y: q.y, vx: q.dir, vy: 0 } : synSide(n, o); }, lab = (n, e) => `${pw0 ? "" : "→ "}${n.title}${e.p ? " · " + e.p : ""}`;
         return `<g class="ln" data-lk="${l.id}">${synRenvoi(at(A, l.a, B), lab(B, l.b), P0.c, P0.w, l.dir !== "ba", pw0)}${synRenvoi(at(B, l.b, A), lab(A, l.a), P0.c, P0.w, l.dir === "ba" || !l.dir, pw0)}</g>`;
       }
       const pa = synAnchor(A, l.a.p, B), pb = synAnchor(B, l.b.p, A), pr = synLinkProto(l, nodes), P = PROTOS[pr] || PROTOS.Autre, pow = isPow || isPowProto(pr);
+      synPortMark(A.id, l.a.p, pa.dir); synPortMark(B.id, l.b.p, pb.dir);
       if (pa.dir) pa.y += nudge(l.a, l.id); if (pb.dir) pb.y += nudge(l.b, l.id);
       const arrow = pow ? "" : l.dir === "ab" ? ` marker-end="url(#ar${synMk(P.c)})"` : l.dir === "ba" ? ` marker-start="url(#ar${synMk(P.c)})"` : "";
       const pk = [A.id, B.id].sort().join("|"), pi = pairSeen.get(pk) || 0; pairSeen.set(pk, pi + 1);
@@ -12176,7 +12181,10 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       // Prise : on tire un câble depuis ses bouts (gauche / droite), on le lâche sur la prise d'arrivée
       if (p.sum) return `<g class="eclx" data-eclx style="cursor:pointer"><rect x="0" y="${y}" width="${n.w}" height="${SYN_ROW}" fill="${k % 2 ? "transparent" : "#f6f8f9"}"/><text x="12" y="${y + 13}" font-size="12" font-weight="700" fill="#0e7490">${esc(p.nom)}</text><text x="${n.w - 12}" y="${y + 13}" font-size="11" text-anchor="end" fill="${sub}">${/▴/.test(p.nom) ? "" : "détail"}</text><title>${/▴/.test(p.nom) ? "Replier le détail des XLR" : "Afficher le détail des XLR et leur patch"}</title></g>`;
       const pick = !forExport && synPickPort && synPickPort.n === n.id && portKey(synPickPort.p) === portKey(p.nom);
-      return `<g class="prt" data-port="${esc(p.nom)}">${p.tip && !forExport ? `<title>${esc(p.tip)}</title>` : ""}<rect x="0" y="${y}" width="${n.w}" height="${SYN_ROW}" fill="${pick ? "#fce694" : k % 2 ? "transparent" : con ? "#424242" : "#f6f8f9"}"/><rect x="0" y="${y + 3}" width="5" height="${SYN_ROW - 6}" fill="${P.c}"/><rect x="${n.w - 5}" y="${y + 3}" width="5" height="${SYN_ROW - 6}" fill="${P.c}"/>
+      // Une prise = une marque, du côté où son câble est branché (avant : une à gauche et une à droite, comme deux prises).
+      // Prise libre : une marque à gauche (à droite pour une sortie secteur) ; prise de la loop : aucune, l'anneau part du bord de la boîte
+      const side = synPortSide.get(n.id + "|" + portKey(p.nom)) || (n.loop && p.proto === "Optocore" ? 0 : isPowProto(p.proto) && !/arriv|^\s*secteur(\s*\d+)?\s*$/i.test(p.nom) ? 2 : 1);
+      return `<g class="prt" data-port="${esc(p.nom)}">${p.tip && !forExport ? `<title>${esc(p.tip)}</title>` : ""}<rect x="0" y="${y}" width="${n.w}" height="${SYN_ROW}" fill="${pick ? "#fce694" : k % 2 ? "transparent" : con ? "#424242" : "#f6f8f9"}"/>${side & 1 ? `<rect x="0" y="${y + 3}" width="5" height="${SYN_ROW - 6}" fill="${P.c}"/>` : ""}${side & 2 ? `<rect x="${n.w - 5}" y="${y + 3}" width="5" height="${SYN_ROW - 6}" fill="${P.c}"/>` : ""}
         <text x="12" y="${y + 13}" font-size="12" fill="${ink}">${esc(p.nom)}</text><text x="${n.w - 12}" y="${y + 13}" font-size="11" text-anchor="end" fill="${p.via ? (con ? "#fce694" : "#0e7490") : sub}"${p.via ? ' font-weight="700"' : ""}>${esc(p.via ? [p.via] : [isPowProto(p.proto) ? "⚡" : p.proto !== "Autre" && !portKey(p.nom).includes(portKey(p.proto)) ? p.proto : "", p.n].filter(Boolean).join(" · "))}</text>${forExport ? "" : `<rect class="prth" x="-8" y="${y}" width="16" height="${SYN_ROW}" rx="3"><title>Tirer un câble depuis ${esc(p.nom)}</title></rect><rect class="prth" x="${n.w - 8}" y="${y}" width="16" height="${SYN_ROW}" rx="3"><title>Tirer un câble depuis ${esc(p.nom)}</title></rect>`}</g>`;
     }).join("");
     const title = synFit(n.title, n.w - SYN_IX - (n.loop ? 82 : 66), 14, 700), s = synFit(n.sub, n.w - SYN_IX - 12, 11, 400);
