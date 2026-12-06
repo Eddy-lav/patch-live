@@ -11520,61 +11520,111 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       n.h = n.dy + (n.ports.length ? SYN_TOP + n.ports.length * SYN_ROW + 6 : 52); });
     return out;
   }
-  // Disposition auto : chaque loop en ellipse, les appareils hors loop en rangées dessous ; un appareil déplacé garde sa place
+  // Disposition auto, dans le sens du signal (comme un synoptique dessiné à la main) : les consoles en haut, puis ce qui en dépend
+  // étage par étage en suivant les liaisons et la loop (stage racks, M8, ponts, convertisseurs…), et les boîtiers du plateau tout en bas.
+  // Dans chaque étage, les appareils sont rangés sous ceux auxquels ils sont reliés (ordre barycentrique, comme les logiciels de schéma),
+  // ce qui supprime la plupart des croisements. Les appareils d'un même flight rack restent côte à côte dans leur cadre.
+  // Un appareil déplacé à la main garde sa place.
   function synPlace(nodes) {
     const S = synState(), auto = {};
-    let x0 = 0, hLoops = 0;
-    // Un appareil de loop rangé dans un flight rack avec d'autres appareils va dans le cadre de ce rack (le câble Optocore le suit)
     const frCount = new Map(); nodes.forEach((n) => { if (n.fr) frCount.set(n.fr.k, (frCount.get(n.fr.k) || 0) + 1); });
     nodes.forEach((n) => { n.frIn = !!(n.fr && (!n.loop || frCount.get(n.fr.k) > 1)); });
-    loops().forEach((lp) => {
-      const ns = nodes.filter((n) => n.loop === lp && !n.frIn); if (!ns.length) return;
-      const k = ns.length, rx = k < 2 ? 0 : Math.max(210, k * 64), ry = k < 2 ? 0 : Math.max(130, k * 36), tall = Math.max(...ns.map((n) => n.h));
-      const wide = Math.max(...ns.map((n) => n.w));
-      ns.forEach((n, i) => { const a = -Math.PI / 2 + (2 * Math.PI * i) / k; auto[n.id] = { x: x0 + rx + rx * Math.cos(a) + (wide - n.w) / 2, y: tall / 2 + ry + ry * Math.sin(a) - n.h / 2 }; });
-      x0 += 2 * rx + wide + 90; hLoops = Math.max(hLoops, 2 * ry + tall);
-    });
-    // Hors loop : les appareils, puis les plaques audio, puis l'alimentation, chacun sur ses rangées, avec un couloir large entre deux appareils
-    // (un câble qui passe entre deux boîtes ne frôle pas les prises d'à côté : on croirait qu'il y est branché)
-    const rest = nodes.filter((n) => !n.loop || n.frIn), RW = Math.max(SYN_W, ...rest.map((n) => n.w)), GX = 120, per = Math.max(3, Math.floor(Math.max(x0 - 90, 900) / (RW + GX)));
     const isPow = (n) => n.kind === "plaque" && n.ports.every((p) => isPowProto(p.proto));
-    // Ordre dans un flight rack : le secteur d'abord (il entre à gauche), puis l'onduleur, les plaques audio, les appareils
     const rank = (n) => (isPow(n) ? 0 : n.kind === "plaque" && n.face === "ups" ? 1 : n.kind === "plaque" ? 2 : 3);
-    let y = hLoops ? hLoops + 90 : 0;
-    const frs = [...new Set(rest.filter((n) => n.frIn).map((n) => n.fr.k))].sort((a, b) => a - b);
-    const byFr = frs.map((k) => rest.filter((n) => n.frIn && n.fr.k === k).sort((a, b) => rank(a) - rank(b)));
-    const loose = rest.filter((n) => !n.frIn && n.kind !== "boite"), boxes = rest.filter((n) => n.kind === "boite");
-    [loose, ...byFr].forEach((grp, gi) => {
-      if (!grp.length) return;
-      if (gi > 0) y += SYN_FR_TOP; // place pour le titre du cadre du flight rack
-      for (let i = 0; i < grp.length; i += per) {
-        const row = grp.slice(i, i + per);
-        row.forEach((n, j) => { auto[n.id] = { x: j * (RW + GX), y }; });
-        y += Math.max(...row.map((n) => n.h)) + 80;
-      }
-      if (gi > 0) y += SYN_FR_PAD;
+    // Unités : un appareil seul, ou tous les appareils d'un flight rack (posés en rangée dans leur cadre)
+    // Boîtiers câblés sur un même appareil : un groupe, en une rangée (jusqu'à 4) ou en rangées décalées d'un demi-pas, pour qu'un câble
+    // de la 2e rangée descende entre deux boîtiers de la 1re ; les boîtiers câblés nulle part forment leur propre groupe, au bout
+    const units = [], uOf = new Map(), GX = 80, IN = 40, BG = 72;
+    const boxPar = (n) => { const l = S.links.find((q) => [q.a, q.b].some((e) => e && e.n === n.id) && [q.a, q.b].some((e) => e && e.n !== n.id && nodes.some((m) => m.id === e.n && m.kind !== "boite"))); return l ? [l.a, l.b].find((e) => e.n !== n.id).n : ""; };
+    nodes.forEach((n) => {
+      if (n.frIn) { let U = units.find((x) => x.fr === n.fr.k); if (!U) units.push((U = { fr: n.fr.k, ns: [] })); U.ns.push(n); uOf.set(n.id, U); }
+      else if (n.kind === "boite") { const k = boxPar(n); let U = units.find((x) => x.bpar === k); if (!U) units.push((U = { bpar: k, ns: [] })); U.ns.push(n); uOf.set(n.id, U); }
+      else { const U = { ns: [n] }; units.push(U); uOf.set(n.id, U); }
     });
-    // Boîtiers du plateau : tout en bas (c'est la scène), rangés sous l'appareil où ils sont câblés (SD-Mini Rack…), centrés sur lui
-    // et dans l'ordre de l'onglet Boîtiers. Au-delà de 4, deux rangées décalées (ou plus) : un câble de la 2e rangée descend dans l'espace entre deux boîtiers de la 1re.
-    if (boxes.length) {
-      const at = (id) => { const n = nodes.find((x) => x.id === id), p = n && (S.pos[id] || auto[id]); return p ? p.x + n.w / 2 : null; };
-      const par = new Map();
-      boxes.forEach((b) => { const l = S.links.find((q) => [q.a, q.b].some((e) => e && e.n === b.id) && [q.a, q.b].some((e) => e && e.n !== b.id && !/^bx:/.test(e.n || ""))); const o = l && [l.a, l.b].find((e) => e.n !== b.id), cx = o && at(o.n); const k = cx == null ? "" : o.n; if (!par.has(k)) par.set(k, { cx: cx == null ? Infinity : cx, ns: [] }); par.get(k).ns.push(b); });
-      const BW = Math.max(...boxes.map((n) => n.w)), BG = 72, pitch = BW + BG;
-      let cur = -Infinity, yMax = y;
-      [...par.values()].sort((a, b) => a.cx - b.cx).forEach((G) => {
-        const k = G.ns.length, rows = Math.ceil(k / 4), per2 = Math.ceil(k / rows), wRow = per2 * pitch - BG + (rows > 1 ? pitch / 2 : 0);
-        const x0 = Math.max(cur, (G.cx === Infinity ? Math.max(cur, 0) : G.cx) - wRow / 2);
-        let yy = y;
-        for (let r = 0; r < rows; r++) {
-          const row = G.ns.slice(r * per2, (r + 1) * per2);
-          row.forEach((n, j) => { auto[n.id] = { x: Math.round(x0 + (r % 2 ? pitch / 2 : 0) + j * pitch + (BW - n.w) / 2), y: yy }; });
-          yy += Math.max(...row.map((n) => n.h)) + 90;
-        }
-        cur = x0 + wRow + BG; yMax = Math.max(yMax, yy);
-      });
-      y = yMax;
+    units.forEach((U) => {
+      U.box = U.ns.every((n) => n.kind === "boite"); U.cons = U.ns.some((n) => n.kind === "console");
+      if (U.box) {
+        const BW = Math.max(...U.ns.map((n) => n.w)), BH = Math.max(...U.ns.map((n) => n.h)), pitch = BW + BG, k = U.ns.length, rows = Math.ceil(k / 4), per = Math.ceil(k / rows);
+        U.off = U.ns.map((n, i) => { const r = Math.floor(i / per), j = i % per; return [(r % 2 ? pitch / 2 : 0) + j * pitch + (BW - n.w) / 2, r * (BH + 90)]; });
+        U.w = per * pitch - BG + (rows > 1 ? pitch / 2 : 0); U.h = rows * (BH + 90) - 90; return;
+      }
+      U.ns.sort((a, b) => rank(a) - rank(b));
+      // Flight rack : ses appareils en rangées de 3 au plus (le secteur et l'onduleur d'abord), pour que le cadre reste compact
+      const fr = U.fr != null, pad = fr ? SYN_FR_PAD : 0, per = U.ns.length > 4 ? 3 : U.ns.length, rowsN = [];
+      for (let i = 0; i < U.ns.length; i += per) rowsN.push(U.ns.slice(i, i + per));
+      let y = fr ? SYN_FR_TOP : 0, w = 0; U.off = [];
+      rowsN.forEach((R) => { let x = pad; R.forEach((n) => { U.off.push([x, y]); x += n.w + IN; }); w = Math.max(w, x - IN + pad); y += Math.max(...R.map((n) => n.h)) + 56; });
+      U.w = w; U.h = y - 56 + (fr ? SYN_FR_PAD : 0);
+    });
+    units.forEach((U, i) => { U.i0 = i; });
+    // Voisins : les liaisons, et la loop (chaque appareil de la loop est relié aux consoles qui y sont)
+    const nb = new Map(units.map((U) => [U, new Set()])), link = (A, B) => { if (A && B && A !== B) { nb.get(A).add(B); nb.get(B).add(A); } };
+    S.links.forEach((l) => link(uOf.get((l.a || {}).n), uOf.get((l.b || {}).n)));
+    loops().forEach((lp) => { const ms = nodes.filter((n) => n.loop === lp), cs = ms.filter((n) => n.kind === "console"); (cs.length ? cs : ms.slice(0, 1)).forEach((c) => ms.forEach((m) => link(uOf.get(c.id), uOf.get(m.id)))); });
+    synClock(nodes).edges.forEach(({ from, to }) => link(uOf.get(from.id), uOf.get(to.id)));
+    // Étages : distance aux consoles ; un rack sans chemin vers sa console se range sous elle ; le reste part de son appareil le plus relié
+    const lay = new Map(), q = [];
+    units.filter((U) => U.cons).forEach((U) => { lay.set(U, 0); q.push(U); });
+    const bfs = () => { while (q.length) { const U = q.shift(); nb.get(U).forEach((V) => { if (!lay.has(V) && !V.box) { lay.set(V, lay.get(U) + 1); q.push(V); } }); } };
+    bfs();
+    units.forEach((U) => { if (lay.has(U) || U.box) return; const r = U.ns.find((n) => n.kind === "rack"), R = r && rackById(r.id), C = R && R.console && uOf.get("c:" + R.console); if (C && lay.has(C)) { lay.set(U, lay.get(C) + 1); q.push(U); } });
+    bfs();
+    for (;;) { const rest = units.filter((U) => !lay.has(U) && !U.box); if (!rest.length) break; const top = rest.sort((a, b) => nb.get(b).size - nb.get(a).size)[0]; lay.set(top, 0); q.push(top); bfs(); }
+    // Zone de chaque appareil : le « Lieu » de son flight rack (FOH, Monitor, Plateau, HF…), sinon sa console (FOH, monitor…),
+    // sinon celle de l'appareil relié le plus proche. Les zones sont posées en colonnes côte à côte et encadrées, plaques secteur comprises.
+    const cases = rpState().cases, ZORD = ["FOH", "Monitor", "Broadcast", "Com", "Régie", "HF", "Plateau", "Jardin", "Cour"];
+    const zNorm = (t) => { t = String(t || "").trim(); if (!t) return ""; const k = t.toLowerCase(); if (/^(mon|retour)/.test(k)) return "Monitor"; if (/^(foh|fa[cç]ade|face)/.test(k)) return "FOH"; if (/^(hf|rf)\b/.test(k)) return "HF"; return t.charAt(0).toUpperCase() + t.slice(1); };
+    const zOfNode = (n) => { const c = n.fr && cases[n.fr.k], z = zNorm(c && c.lieu); if (z) return z; if (n.kind === "console") return zNorm(consLabel(n.cons)); const R = n.kind === "rack" && rackById(n.id); return R && R.console && R.console !== "Partagé" ? zNorm(consLabel(R.console)) : ""; };
+    const wOf = new Map(), wq = [];
+    units.forEach((U) => { const z = U.ns.map(zOfNode).find(Boolean); if (z) { wOf.set(U, z); wq.push(U); } });
+    while (wq.length) { const U = wq.shift(); [...nb.get(U)].sort((a, b) => a.i0 - b.i0).forEach((V) => { if (!wOf.has(V)) { wOf.set(V, wOf.get(U)); wq.push(V); } }); }
+    units.forEach((U) => { if (!wOf.has(U)) wOf.set(U, ""); });
+    const zList = [...new Set(units.map((U) => wOf.get(U)))].sort((a, b) => (a === "") - (b === "") || ((ZORD.indexOf(a) + 1 || 99) - (ZORD.indexOf(b) + 1 || 99)) || a.localeCompare(b, "fr"));
+    const zRank = new Map(zList.map((z, i) => [z, i]));
+    units.forEach((U) => U.ns.forEach((n) => { n.zone = wOf.get(U); }));
+    // Boîtiers du plateau : juste sous l'appareil où ils sont câblés (le câble descend sans traverser le reste) ; ceux câblés nulle part tout en bas
+    const maxL = Math.max(0, ...lay.values());
+    units.filter((U) => U.box).forEach((U) => { const P = U.bpar && uOf.get(U.bpar); lay.set(U, P && lay.has(P) ? lay.get(P) + 1 : maxL + 1); });
+    const nL = Math.max(...lay.values()) + 1, layers = Array.from({ length: nL }, () => []);
+    // Ordre de départ : consoles dans l'ordre FOH, monitor…, puis l'ordre des onglets (racks par ID, boîtiers comme dans Boîtiers)
+    units.forEach((U) => layers[lay.get(U)].push(U));
+    layers.forEach((L) => L.sort((a, b) => zRank.get(wOf.get(a)) - zRank.get(wOf.get(b)) || a.i0 - b.i0));
+    const pos = new Map(); const reindex = () => layers.forEach((L) => L.forEach((U, i) => pos.set(U, i)));
+    reindex();
+    const bary = (U, dir) => { const vs = [...nb.get(U)].filter((V) => lay.get(V) === lay.get(U) + dir || (dir < 0 ? lay.get(V) < lay.get(U) : lay.get(V) > lay.get(U))); return vs.length ? vs.reduce((t, V) => t + pos.get(V), 0) / vs.length : null; };
+    for (let it = 0; it < 6; it++) {
+      const dir = it % 2 ? 1 : -1, order = dir < 0 ? layers.map((_, i) => i).slice(1) : layers.map((_, i) => i).reverse().slice(1);
+      order.forEach((li) => { const L = layers[li]; const k = new Map(L.map((U) => { const b = bary(U, dir); return [U, b == null ? pos.get(U) : b]; })); L.sort((a, b) => zRank.get(wOf.get(a)) - zRank.get(wOf.get(b)) || k.get(a) - k.get(b) || pos.get(a) - pos.get(b)); L.forEach((U, i) => pos.set(U, i)); });
     }
+    // Abscisses : chaque appareil au-dessus / en dessous de ceux auxquels il est relié, sans chevauchement, l'ordre gardé
+    // Chaque zone est un bloc : ses étages de haut en bas, chaque appareil sous ceux de sa zone auxquels il est relié, sans chevauchement.
+    // Puis les blocs sont posés côte à côte, avec retour à la ligne quand le schéma devient trop large (FOH et monitor en haut, HF, plateau dessous…)
+    const X = new Map(), cx = (U) => X.get(U) + U.w / 2, ZG = 170, ZV = 150;
+    const settle = (L, want) => {
+      const xs = L.map((U) => want.get(U) - U.w / 2);
+      for (let i = 1; i < L.length; i++) xs[i] = Math.max(xs[i], xs[i - 1] + L[i - 1].w + GX);
+      for (let i = L.length - 2; i >= 0; i--) xs[i] = Math.min(xs[i], xs[i + 1] - L[i].w - GX, Math.max(xs[i], want.get(L[i]) - L[i].w / 2));
+      for (let i = 1; i < L.length; i++) xs[i] = Math.max(xs[i], xs[i - 1] + L[i - 1].w + GX);
+      L.forEach((U, i) => X.set(U, xs[i]));
+    };
+    const blocks = zList.map((z) => {
+      const ls = layers.map((L) => L.filter((U) => wOf.get(U) === z)).filter((L) => L.length), li = new Map(); ls.forEach((L, i) => L.forEach((U) => li.set(U, i)));
+      ls.forEach((L) => { let x = 0; L.forEach((U) => { X.set(U, x); x += U.w + GX; }); });
+      for (let it = 0; it < 8; it++) {
+        const dir = it % 2 ? 1 : -1, order = dir < 0 ? ls.map((_, i) => i).slice(1) : ls.map((_, i) => i).reverse().slice(1);
+        order.forEach((i) => { const L = ls[i]; const want = new Map(L.map((U) => { const vs = [...nb.get(U)].filter((V) => li.has(V) && (dir < 0 ? li.get(V) < i : li.get(V) > i)); return [U, vs.length ? vs.reduce((t, V) => t + cx(V), 0) / vs.length : cx(U)]; })); settle(L, want); });
+      }
+      const us = ls.flat(), lo = Math.min(...us.map((U) => X.get(U))), Y = new Map(); let y = 0;
+      ls.forEach((L) => { L.forEach((U) => { X.set(U, X.get(U) - lo); Y.set(U, y); }); y += Math.max(...L.map((U) => U.h)) + 110; });
+      return { us, Y, w: Math.max(...us.map((U) => X.get(U) + U.w)), h: y - 110 };
+    });
+    const WMAX = Math.max(3200, ...blocks.map((B) => B.w));
+    let bx = 0, by = 0, rowH = 0;
+    blocks.forEach((B) => {
+      if (bx > 0 && bx + B.w > WMAX) { bx = 0; by += rowH + ZV; rowH = 0; }
+      B.us.forEach((U) => U.ns.forEach((n, i) => { auto[n.id] = { x: Math.round(bx + X.get(U) + U.off[i][0]), y: Math.round(by + B.Y.get(U) + U.off[i][1]) }; }));
+      bx += B.w + ZG; rowH = Math.max(rowH, B.h);
+    });
     nodes.forEach((n) => { const p = S.pos[n.id] || auto[n.id] || { x: 0, y: 0 }; n.x = p.x; n.y = p.y; });
     return nodes;
   }
@@ -11661,6 +11711,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const hit = (pts) => nodes.some((n) => pts.slice(1).some((b, i) => { const a = pts[i], x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]); return x1 > n.x - M + 1 && x0 < n.x + n.w + M - 1 && y1 > n.y - M + 1 && y0 < n.y + n.h + M - 1 && !(a === pts[0] && n === pts.from) && !(b === pts[pts.length - 1] && n === pts.to); }));
     g.forEach((fs) => {
       const yTop = fs[0].p.y + SYN_STUB, yBot = Math.min(...fs.map((f) => f.q.y)) - SYN_STUB;
+      // Départ au-dessus du boîtier d'arrivée : le câble y descend tout droit (l'arrivée glisse sur le haut du boîtier)
+      fs.forEach((f) => { const c = f.q.free; if (f.p.x >= c.x + 18 && f.p.x <= c.x + c.w - 18) f.q.x = f.p.x; });
       const L = fs.filter((f) => f.q.x < f.p.x - 1).sort((a, b) => a.q.x - b.q.x), R = fs.filter((f) => f.q.x > f.p.x + 1).sort((a, b) => b.q.x - a.q.x);
       const lanes = Math.max(L.length, R.length, 1), sp = Math.min(22, (yBot - yTop) / lanes);
       if (sp < 8) return;
@@ -11887,6 +11939,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     // 1. Anneau Optocore
     loops().forEach((lp) => {
       const ns = nodes.filter((n) => n.loop === lp); if (!ns.length) return;
+      // Anneau dessiné dans l'ordre où les appareils sont posés (tour autour du centre) : il ne se recoupe pas
+      if (ns.length > 2) { const mx = ns.reduce((t, n) => t + synCenter(n)[0], 0) / ns.length, my = ns.reduce((t, n) => t + synCenter(n)[1], 0) / ns.length, ang = (n) => Math.atan2(synCenter(n)[1] - my, synCenter(n)[0] - mx); ns.sort((a, b) => ang(a) - ang(b)); }
       if (ns.length > 1) (ns.length === 2 ? [[ns[0], ns[1]]] : ns.map((n, i) => [n, ns[(i + 1) % ns.length]])).forEach(([a, b]) => reqs.push({ a: synSide(a, b), b: synSide(b, a), pr: "Optocore", ring: true, ids: [a.id, b.id] }));
       const tot = loopUse(lp).tot, max = Number(lp.max) || 0;
       const cx = ns.reduce((t, n) => t + synCenter(n)[0], 0) / ns.length, cy = ns.reduce((t, n) => t + synCenter(n)[1], 0) / ns.length;
@@ -12011,6 +12065,16 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const on = !forExport && synSel === "z:" + z.id;
     return `<g class="zn${on ? " on" : ""}" data-zid="${esc(z.id)}" transform="translate(${z.x} ${z.y})"><rect width="${z.w}" height="${z.h}" rx="14" fill="#64748b" fill-opacity="0.05" stroke="${on ? "#111827" : "#64748b"}" stroke-width="${on ? 2 : 1.5}" stroke-dasharray="9 6"/><text x="16" y="26" font-size="15" font-weight="800" letter-spacing="1.5" fill="#475569" ${SYN_FONT}>${esc(String(z.nom || "Zone").toUpperCase())}</text>${on ? `<rect class="zrs" x="${z.w - 16}" y="${z.h - 16}" width="16" height="16" rx="4" fill="#111827"><title>Glisser pour redimensionner</title></rect>` : ""}</g>`;
   }
+  // Zones automatiques (emplacement : FOH, Monitor, Plateau…) : un cadre léger autour des appareils de chaque zone, dès qu'il y en a deux
+  function synAutoZones(nodes, frames) {
+    const zs = [...new Set(nodes.map((n) => n.zone).filter(Boolean))]; if (zs.length < 2) return [];
+    return zs.map((z) => {
+      const ns = nodes.filter((n) => n.zone === z), fs = frames.filter((f) => ns.some((n) => n.fr && n.frIn && n.fr.k === f.fr.k)), bx = [...ns, ...fs], P = 22;
+      const x = Math.min(...bx.map((b) => b.x)) - P, y = Math.min(...bx.map((b) => b.y)) - P - 26;
+      return { auto: true, nom: z, x, y, w: Math.max(...bx.map((b) => b.x + b.w)) + P - x, h: Math.max(...bx.map((b) => b.y + b.h)) + P - y };
+    });
+  }
+  const synAutoZoneMarkup = (z) => `<g class="zna" pointer-events="none" transform="translate(${z.x} ${z.y})"><rect width="${z.w}" height="${z.h}" rx="16" fill="#64748b" fill-opacity="0.035" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3 5"/><text x="16" y="22" font-size="13" font-weight="800" letter-spacing="2" fill="#64748b" ${SYN_FONT}>${esc(String(z.nom).toUpperCase())}</text></g>`;
   function synSvg(forExport) {
     const nodes = synPlace(synNodes()); if (!nodes.length) return "";
     // Prise multipaire reliée (directement ou par une autre plaque) à un boîtier de patch : son nom sur la prise, son contenu au survol
@@ -12018,7 +12082,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     nodes.forEach((n) => { if (n.kind !== "plaque") return; const mp = n.ports.find((p) => p.proto === "Multipaire"), b = mp && synMultiBox(n.id, mp.nom, nodes); if (!b) return; const occ = occupancy();
       n.ports.forEach((p) => { const m = /^(?:XLR [FM]|Combo) (\d+)$/.exec(p.nom); if (!m) return; const l = occ.box.get(`${b.id}:${m[1]}`); p.via = l ? synFit(label(l), n.w * 0.55, 11, 700) : "—"; p.tip = `${boxName(b)} → ${m[1]} : ${l ? label(l) + (!isOut(l) && l.micro ? " (" + l.micro + ")" : "") : "libre"}`; }); });
     nodes.forEach((n) => n.ports.forEach((p) => { if (p.proto !== "Multipaire") return; const b = synMultiBox(n.id, p.nom, nodes); if (b) { p.tip = synBoxContent(b); p.via = n.kind === "boite" ? "" : "← " + boxName(b); } }));
-    const zones = synState().zones || [], frames = synFrames(nodes), boxes = [...nodes, ...zones, ...frames.map((f) => ({ ...f, y: f.y - 12, h: f.h + 12 }))];
+    const zones = synState().zones || [], frames = synFrames(nodes), az = synAutoZones(nodes, frames), boxes = [...nodes, ...zones, ...az, ...frames.map((f) => ({ ...f, y: f.y - 12, h: f.h + 12 }))];
     const pad = 24, x0 = Math.min(...boxes.map((n) => n.x)) - pad, x1 = Math.max(...boxes.map((n) => n.x + n.w)) + pad;
     const y1 = Math.max(...boxes.map((n) => n.y + n.h)) + pad;
     // Légende : seulement les protocoles présents
@@ -12041,7 +12105,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     })();
     const W = Math.max(x1 - x0, lx - x0), H = y1 - top;
     const size = forExport ? `width="${Math.round(W * 1.5)}" height="${Math.round(H * 1.5)}"` : `width="${Math.round(W * synZoom)}" height="${Math.round(H * synZoom)}"`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${legend}${legX}<g id="synZones">${zones.map((z) => synZoneMarkup(z, forExport)).join("")}${frames.map(synFrameMarkup).join("")}</g><g id="synEdges">${synEdges(nodes, forExport)}</g><g id="synNodes">${nodes.map((n) => synNodeMarkup(n, forExport)).join("")}</g><g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${legend}${legX}<g id="synZones">${az.map(synAutoZoneMarkup).join("")}${zones.map((z) => synZoneMarkup(z, forExport)).join("")}${frames.map(synFrameMarkup).join("")}</g><g id="synEdges">${synEdges(nodes, forExport)}</g><g id="synNodes">${nodes.map((n) => synNodeMarkup(n, forExport)).join("")}</g><g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
   }
   const SYN_ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
   let synPick = null, synPickPort = null;
