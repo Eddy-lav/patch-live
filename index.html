@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "4240596299";</script>
+<script>window.PL_VER = "d09011d7c9";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -10921,7 +10921,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const { k } = r, P = PROTOS[k.pr] || PROTOS.Autre, c = k.col || rrCol(k.pr), hot = sel === k.l.id, w = P.w + (hot ? 2 : 0), pts = polys[i], hp = hops[i], dir = k.l.dir || "";
       on.set(k.A.key, c); on.set(k.B.key, c);
       const d = synPathD(pts, hp), fwd = dir === "ba" ? [...pts].reverse() : pts;
-      const flow = dir ? synFlow(fwd, c, dir === "ba" ? fwd.map((_, j) => hp[pts.length - 2 - j] || []) : hp) : synFlow2(pts, c, hp);
+      const flow = isPowProto(k.pr) ? "" : dir ? synFlow(fwd, c, dir === "ba" ? fwd.map((_, j) => hp[pts.length - 2 - j] || []) : hp) : synFlow2(pts, c, hp); // secteur : pas de flèche (demande d'Eddy)
       const op = r.dim ? ' opacity="0.25"' : "", tip = [k.num, `${k.A.title} · ${k.A.c.p} → ${k.B.title} · ${k.B.c.p}`, k.pr === "Autre" ? "" : k.pr, k.l.cable].filter(Boolean).join(" · ");
       lines += `<g class="ln${hot ? " hot" : ""}" data-lk="${k.l.id}"${op}>${forExport ? "" : `<path d="${d}" stroke="transparent" stroke-width="14" fill="none"/>`}<title>${esc(tip)}</title><path d="${d}" stroke="#050607" stroke-width="${w + 3}" fill="none" stroke-linejoin="miter" opacity="0.9"/><path d="${d}" stroke="${c}" stroke-width="${w}"${P.d ? ` stroke-dasharray="${P.d}"` : ""} fill="none" stroke-linejoin="miter"/>${flow}${forExport ? "" : synNumTag(r.a, k.num, k.col || P.c) + synNumTag(r.b, k.num, k.col || P.c)}</g>`;
       pts.forEach((p, j) => (hp[j] || []).forEach((v) => { const H = synHopArc(p, pts[j + 1], v), a = `M${H.a[0].toFixed(1)} ${H.a[1].toFixed(1)} ${H.arc}`; over += `<g${op}><path d="${a}" stroke="#050607" stroke-width="${w + 3}" fill="none"/><path d="${a}" stroke="${c}" stroke-width="${w}" fill="none"/></g>`; }));
@@ -11969,9 +11969,11 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const nudge = (e, id) => { const L = (e && e.p && share.get(e.n + "|" + portKey(e.p))) || []; return L.length > 1 ? (L.indexOf(id) - (L.length - 1) / 2) * 6 : 0; };
     const end = (n, port, other, e, id) => { const a = synAnchor(n, port, other); if (!a.dir) return synSide(n, other); return { x: a.x, y: a.y + nudge(e, id), vx: a.dir, vy: 0 }; };
     let renv = "";
-    S.links.forEach((l, li) => {
+    S.links.forEach((l0, li) => {
+      // Secteur : toujours un seul sens, de la sortie vers l'arrivée (même pour un câble enregistré sans sens) : jamais de double flèche
+      const l = synIsPowerLink(l0) ? Object.assign(synPowerOrient({ ...l0 }), { id: l0.id }) : l0;
       const A = byId.get((l.a || {}).n), B = byId.get((l.b || {}).n); if (!A || !B || A === B) return;
-      const r = { a: end(A, l.a.p, B, l.a, l.id), b: end(B, l.b.p, A, l.b, l.id), pr: synLinkProto(l, nodes), l, num: synNum(l, li), ids: [A.id, B.id], hot: sel && (sel === A.id || sel === B.id) };
+      const r = { a: end(A, l.a.p, B, l.a, l.id), b: end(B, l.b.p, A, l.b, l.id), pr: synLinkProto(l, nodes), l, num: synNum(l0, li), ids: [A.id, B.id], hot: sel && (sel === A.id || sel === B.id) };
       if (l.aff === "renvoi") {
         const P = PROTOS[r.pr] || PROTOS.Autre, dim = sel && !r.hot && !synMulti.size ? ' opacity="0.25"' : "", lab = (n, e) => `→ ${n.title}${e.p ? " · " + e.p : ""}`;
         renv += `<g class="ln${r.hot ? " hot" : ""}" data-lk="${l.id}"${dim}>${synRenvoi(r.a, lab(B, l.b), P.c, P.w, l.dir !== "ba")}${synRenvoi(r.b, lab(A, l.a), P.c, P.w, l.dir === "ba" || !l.dir)}</g>`;
@@ -11999,11 +12001,12 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     reqs.forEach((r, k) => {
       const P = PROTOS[r.pr] || PROTOS.Autre, extra = r.hot ? 2 : 0;
       let pts = polys[k], hp = hops[k];
-      const dir = r.wc ? "ab" : r.l ? r.l.dir || "" : "";
+      // Secteur : ni flèche ni point de départ (demande d'Eddy : un câble secteur n'a pas besoin de sens dessiné)
+      const pow = isPowProto(r.pr), dir = pow ? "" : r.wc ? "ab" : r.l ? r.l.dir || "" : "";
       const d = synPathD(pts, hp), casing = `<path d="${d}" stroke="#fff" stroke-width="${P.w + extra + 5}" fill="none" stroke-linejoin="miter"/>`;
       const fwd = dir === "ba" ? [...pts].reverse() : pts;
       // Aller-retour : une double flèche au milieu du plus long tronçon (plus de flèches serrées contre les ports)
-      const flow = dir ? synFlow(fwd, P.c, dir === "ba" ? fwd.map((_, i) => hp[pts.length - 2 - i] || []) : hp) : r.ring ? "" : synFlow2(pts, P.c, hp);
+      const flow = dir ? synFlow(fwd, P.c, dir === "ba" ? fwd.map((_, i) => hp[pts.length - 2 - i] || []) : hp) : r.ring || pow ? "" : synFlow2(pts, P.c, hp);
       const mk = `marker-${dir === "ba" ? "start" : "end"}="url(#ar${synMk(P.c)})"`, both = "";
       const src = dir ? fwd[0] : null, dot = src ? `<circle cx="${src[0].toFixed(1)}" cy="${src[1].toFixed(1)}" r="3.5" fill="${P.c}"/>` : "";
       const body = `${casing}<path d="${d}" ${synStroke(r.pr, extra).replace('stroke-linecap="round"', 'stroke-linecap="butt" stroke-linejoin="miter"')}${dir ? " " + mk : both}/>${flow}${dot}${isPowProto(r.pr) ? synBolt(pts, P.c) : ""}`;
@@ -12037,15 +12040,16 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     S.links.forEach((l) => [l.a, l.b].forEach((e) => { if (!e || !e.n || !e.p) return; const k = e.n + "|" + portKey(e.p); share.set(k, [...(share.get(k) || []), l.id]); }));
     const nudge = (e, id) => { const L = (e && e.p && share.get(e.n + "|" + portKey(e.p))) || []; return L.length > 1 ? (L.indexOf(id) - (L.length - 1) / 2) * 8 : 0; };
     const pairSeen = new Map();
-    const links = S.links.map((l) => {
+    const links = S.links.map((l0) => {
+      const l = synIsPowerLink(l0) ? Object.assign(synPowerOrient({ ...l0 }), { id: l0.id }) : l0; // secteur : un seul sens
       const A = byId.get((l.a || {}).n), B = byId.get((l.b || {}).n); if (!A || !B || A === B) return "";
       if (l.aff === "renvoi") { // renvoi : même dessin qu'en tracé à angle droit
-        const pr0 = synLinkProto(l, nodes), P0 = PROTOS[pr0] || PROTOS.Autre, num = synNum(l, -1), at = (n, e, o) => { const q = synAnchor(n, e.p, o); return q.dir ? { x: q.x, y: q.y, vx: q.dir, vy: 0 } : synSide(n, o); }, lab = (n, e) => `→ ${n.title}${e.p ? " · " + e.p : ""}`;
+        const pr0 = synLinkProto(l, nodes), P0 = PROTOS[pr0] || PROTOS.Autre, num = synNum(l0, -1), at = (n, e, o) => { const q = synAnchor(n, e.p, o); return q.dir ? { x: q.x, y: q.y, vx: q.dir, vy: 0 } : synSide(n, o); }, lab = (n, e) => `→ ${n.title}${e.p ? " · " + e.p : ""}`;
         return `<g class="ln" data-lk="${l.id}">${synRenvoi(at(A, l.a, B), lab(B, l.b), P0.c, P0.w, l.dir !== "ba")}${synRenvoi(at(B, l.b, A), lab(A, l.a), P0.c, P0.w, l.dir === "ba" || !l.dir)}</g>`;
       }
       const pa = synAnchor(A, l.a.p, B), pb = synAnchor(B, l.b.p, A), pr = synLinkProto(l, nodes), P = PROTOS[pr] || PROTOS.Autre;
       if (pa.dir) pa.y += nudge(l.a, l.id); if (pb.dir) pb.y += nudge(l.b, l.id);
-      const arrow = l.dir === "ab" ? ` marker-end="url(#ar${synMk(P.c)})"` : l.dir === "ba" ? ` marker-start="url(#ar${synMk(P.c)})"` : "";
+      const arrow = isPowProto(pr) ? "" : l.dir === "ab" ? ` marker-end="url(#ar${synMk(P.c)})"` : l.dir === "ba" ? ` marker-start="url(#ar${synMk(P.c)})"` : "";
       const pk = [A.id, B.id].sort().join("|"), pi = pairSeen.get(pk) || 0; pairSeen.set(pk, pi + 1);
       const d = Math.max(50, Math.abs(pb.x - pa.x) / 3) + pi * 30, c1 = [pa.x + pa.dir * d, pa.y + pi * 26], c2 = [pb.x + pb.dir * d, pb.y + pi * 26];
       const hot = sel && (sel === A.id || sel === B.id);
