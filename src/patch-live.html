@@ -349,6 +349,8 @@ table.master td.ch { font-family: var(--font-mono); font-weight: 600; width: 58p
 table.master td.src input { font-weight: 600; }
 table.master select.addr { font-family: var(--font-mono); font-size: var(--fs-sm); }
 table.master select.addr.empty { color: var(--muted); }
+/* Entrée d'un rack split changée à la main : un trait à gauche, le split ne la suit plus */
+select.addr[data-split="main"] { box-shadow: inset 3px 0 0 var(--warn); }
 table.master tr.hit td { background: var(--accent-soft); }
 table.master td.ch { cursor: pointer; user-select: none; -webkit-user-select: none; }
 table.master td.ch:hover { color: var(--accent); }
@@ -3756,17 +3758,26 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   const splitSrc = (r) => { const s = r && r.split ? rackById(r.split) : null; return s && s !== r && !s.split && !s.ports && !r.ports && s.console !== "Partagé" && r.console !== "Partagé" && s.console !== r.console && consoleKeys().includes(r.console) ? s : null; };
   const splitPairs = (src, r) => { const A = rackInputs(src), B = rackInputs(r); return A.slice(0, B.length).map((z, k) => [z, B[k]]); };
   const splitFrom = (src, r, c, i) => { const p = splitPairs(src, r).find(([, y]) => y.c === c && y.i === i); return p ? p[0] : null; };
-  // L'entrée de cette colonne est recopiée d'un split : on ne la choisit pas ici, elle suit le rack recopié
-  const srLock = (l, col) => { const a = lineSr(l, col), r = a && rackById(a.r), s = r && splitSrc(r); return s && splitFrom(s, r, a.c, a.i) ? s : null; };
-  const srLockAttr = (l, col) => { const s = srLock(l, col); return s ? ` disabled title="${esc(`Split : suit l'entrée sur ${rackTitle(s)}. On la change sur ${rackTag(s)}.`)}"` : ""; };
+  // Rack split d'une colonne (console) du master, s'il y en a un ; l'entrée d'une source peut y être changée à la main (r.splitHand[id] : le split ne la suit plus)
+  const splitOfCol = (col) => (col && col !== "ALL" ? state.racks.find((x) => x.console === col && splitSrc(x)) || null : null);
+  const splitAttr = (l, col) => {
+    const r = splitOfCol(col); if (!r) return "";
+    const s = splitSrc(r), a = lineSr(l, col);
+    if ((r.splitHand || {})[l.id]) return ` data-split="main" title="${esc(`Changée à la main : le split ne la suit plus. « Suivre le split » dans la liste pour la remettre comme ${rackTag(s)}.`)}"`;
+    return a && a.r === r.id && splitFrom(s, r, a.c, a.i) ? ` data-split="copie" title="${esc(`Recopiée de ${rackTitle(s)} (split). Tu peux la changer à la main.`)}"` : "";
+  };
   function splitFix() {
     state.racks.forEach((r) => {
-      if (r.split && !rackById(r.split)) delete r.split;
+      if (r.split && !rackById(r.split)) { delete r.split; delete r.splitHand; }
       const src = splitSrc(r); if (!src) return;
       const k = r.console, P = splitPairs(src, r), map = new Map(P.map(([z, y]) => [z.c + ":" + z.i, y])), inR = new Set(P.map(([, y]) => y.c + ":" + y.i));
+      const H = r.splitHand || {}, ids = new Set(state.lignes.map((l) => l.id));
+      Object.keys(H).forEach((id) => { if (!ids.has(id)) delete H[id]; }); if (r.splitHand && !Object.keys(H).length) delete r.splitHand;
+      const taken = new Set(state.lignes.filter((l) => H[l.id] && l.sr && l.sr[k] && l.sr[k].r === r.id).map((l) => l.sr[k].c + ":" + l.sr[k].i));
       state.lignes.forEach((l) => {
+        if (H[l.id]) return; // changée à la main : le split ne la touche plus
         if (!l.sr) l.sr = {};
-        const a = Object.values(l.sr).find((x) => x && x.r === src.id), y = a && map.get(a.c + ":" + a.i), cur = l.sr[k];
+        const a = Object.values(l.sr).find((x) => x && x.r === src.id), y0 = a && map.get(a.c + ":" + a.i), y = y0 && !taken.has(y0.c + ":" + y0.i) ? y0 : null, cur = l.sr[k];
         if (y) { if (!cur || (cur.r === r.id && (cur.c !== y.c || cur.i !== y.i))) l.sr[k] = { r: r.id, c: y.c, i: y.i }; }
         else if (cur && cur.r === r.id && inR.has(cur.c + ":" + cur.i)) l.sr[k] = null;
       });
@@ -3774,7 +3785,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   // Choix « Split de » d'un rack (Réglages racks, Racks et I/O). Rien pour un rack partagé, à ports nommés, ou déjà recopié par un autre
   function splitSelect(r, attr) {
-    if (r.ports || r.console === "Partagé" || state.racks.some((x) => x.split === r.id)) return "";
+    if (r.ports || r.console === "Partagé" || state.racks.some((x) => x.split === r.id) || (!r.split && state.racks.some((x) => x !== r && x.split && x.console === r.console))) return "";
     const cands = state.racks.filter((s) => s !== r && !s.split && !s.ports && s.console !== "Partagé" && s.console !== r.console && rackInputs(s).length), cur = r.split && rackById(r.split);
     if (!cands.length && !cur) return "";
     const opts = [["", "Pas un split"], ...cands.map((s) => [s.id, "Split de " + rackTitle(s)]), ...(cur && !cands.includes(cur) ? [[cur.id, "Split de " + rackTitle(cur) + " (inactif)"]] : [])];
@@ -3785,10 +3796,12 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (copies.length) return `<p class="m8go splitbar"><span class="hint">Plateau splitté : ${copies.map((x) => esc(rackTitle(x))).join(", ")} ${copies.length > 1 ? "reçoivent" : "reçoit"} les mêmes entrées, dans le même ordre.</span></p>`;
     const sel = splitSelect(r, `data-rsplit="${esc(r.id)}"`), used = state.lignes.some((l) => Object.values(l.sr || {}).some((a) => a && a.r === r.id));
     if (!sel || (!r.split && used)) return "";
-    return `<p class="m8go splitbar">${sel}<span class="hint">${src ? `Ses entrées suivent celles de ${esc(rackTitle(src))}, dans le même ordre : on patche sur ${esc(rackTag(src))}, celui-ci se remplit tout seul.` : r.split ? "Inactif : ce rack doit être sur une autre console que celui qu'il recopie." : "Même plateau qu'un autre stage rack (split) ? Choisis lequel : ses entrées se recopient ici."}</span></p>`;
+    const nh = src ? Object.keys(r.splitHand || {}).length : 0;
+    return `<p class="m8go splitbar">${sel}<span class="hint">${src ? `Ses entrées suivent celles de ${esc(rackTitle(src))}, dans le même ordre : on patche sur ${esc(rackTag(src))}, celui-ci se remplit tout seul. Une entrée changée ici à la main reste comme tu l'as mise.` : r.split ? "Inactif : ce rack doit être sur une autre console que celui qu'il recopie." : "Même plateau qu'un autre stage rack (split) ? Choisis lequel : ses entrées se recopient ici."}</span>${nh ? `<span class="hint"><b>${nh}</b> changée${nh > 1 ? "s" : ""} à la main</span><button class="btn small" type="button" data-splitreset="${esc(r.id)}">Tout remettre comme ${esc(rackTag(src))}</button>` : ""}</p>`;
   }
   function setRackSplit(r, v) {
     const k = r.console, mine = (l) => { const a = l.sr && l.sr[k]; return a && a.r === r.id; }, had = state.lignes.filter(mine);
+    if (v !== (r.split || "")) delete r.splitHand;
     if (v) r.split = v; else delete r.split;
     splitFix();
     const src = splitSrc(r);
@@ -4088,8 +4101,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     notice(`Boîtier ${esc(boxTitle(b))} créé${l ? `, ${esc(label(l))} est sur ${esc(boxAddr(l.box))}` : ""}.`);
   }
   function rackOptions(l, col, occ) {
-    const cur = lineSr(l, col);
-    let h = `<option value="">—</option>`;
+    const cur = lineSr(l, col), spc = splitOfCol(col);
+    let h = `<option value="">—</option>${spc && (spc.splitHand || {})[l.id] ? `<option value="__split">↺ Suivre le split (comme ${esc(rackTag(splitSrc(spc)))})</option>` : ""}`;
     racksFor(col).forEach((r) => {
       let opts = "";
       const sp = splitSrc(r);
@@ -4097,7 +4110,6 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         const k = `${r.id}:${c}:${i}`, who = occ.rack.get(k);
         const mine = cur && kRack(cur) === k;
         if (who && who !== l) return;
-        if (sp && !mine && splitFrom(sp, r, c, i)) return;
         const lbl = `${rackTag(r)} - ${rackShort(r, c, i)}`;
         opts += `<option value="${k}"${mine ? " selected" : ""}>${esc(lbl)}</option>`;
       });
@@ -4139,7 +4151,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       pad: `<td class="more c-pad${l.pad || hasPad(l.micro) ? "" : " nopad"}" data-l="Pad dB"><input type="text" inputmode="numeric" data-f="pad" value="${l.pad ? "-" + Math.abs(l.pad) : ""}" placeholder="${hasPad(l.micro) ? "0" : ""}" aria-label="Pad en dB" title="${hasPad(l.micro) || l.pad ? "Pad en dB" : "Ce micro n'a pas de pad (tu peux quand même en saisir un)"}" style="min-width:64px"></td>`,
       48: `<td class="col-48 more c-48" data-l="48V"><label class="p48"><input type="checkbox" data-f="p48"${l.p48 ? " checked" : ""} aria-label="48V"><span>48V</span></label></td>`,
       box: `<td class="wide" data-l="Boîtier → entrée"><select class="addr${l.box ? "" : " empty"}" data-f="box" aria-label="Boîtier et entrée">${boxOptions(l, occ)}</select></td>`,
-      sr: cols.map((c) => `<td data-l="${esc(c.label)}"><select class="addr${lineSr(l, c.k) ? "" : " empty"}" data-f="sr" data-col="${esc(c.k)}" aria-label="${esc(c.label)}"${srLockAttr(l, c.k)}>${rackOptions(l, c.k, occ)}</select></td>`).join(""),
+      sr: cols.map((c) => `<td data-l="${esc(c.label)}"><select class="addr${lineSr(l, c.k) ? "" : " empty"}" data-f="sr" data-col="${esc(c.k)}" aria-label="${esc(c.label)}"${splitAttr(l, c.k)}>${rackOptions(l, c.k, occ)}</select></td>`).join(""),
       prov: `<td class="more c-prov" data-l="Provenance"><input type="text" data-f="prov" value="${esc(l.prov)}" aria-label="Provenance" autocomplete="off" data-suggest="dlProv" placeholder="—"></td>`,
       notes: `<td class="wide more c-notes" data-l="Notes"><input type="text" data-f="notes" value="${esc(l.notes)}" aria-label="Notes"></td>`
     })}
@@ -4290,6 +4302,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return true;
   }
   function setSr(l, col, val, occ) {
+    const sp = splitOfCol(col);
+    if (val === "__split") { if (sp && sp.splitHand) delete sp.splitHand[l.id]; splitFix(); return true; }
     const before = rackAddr(lineSr(l, col));
     let a = null;
     if (val) {
@@ -4308,6 +4322,10 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     }
     const after = rackAddr(lineSr(l, col));
     if (before && before !== after) log(`${l.source} : ${before} déplacé vers ${after || "aucune entrée"} (${col === "ALL" ? "stage rack" : consLabel(col)}).`);
+    // Colonne d'un split changée à la main : le split ne suit plus cette source (sauf si on remet exactement la recopie)
+    if (sp) { const s = splitSrc(sp), a1 = Object.values(l.sr).find((x) => x && x.r === s.id), y = a1 && splitPairs(s, sp).find(([z]) => z.c === a1.c && z.i === a1.i), now = l.sr[col];
+      const same = y ? now && now.r === sp.id && now.c === y[1].c && now.i === y[1].i : !now;
+      if (same) { if (sp.splitHand) delete sp.splitHand[l.id]; } else sp.splitHand = { ...(sp.splitHand || {}), [l.id]: true }; }
     return true;
   }
   // Paire stéréo : la droite suit la gauche sur l'entrée suivante si elle est libre
@@ -5002,7 +5020,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const out = isOut(l), mus = out ? l.dest : l.musicien, mc = musColorOf(mus);
     const sr = !boxShowSr ? "" : out
       ? `<select class="addr bsr${l.out || l.rxv ? "" : " empty"}" data-f="out" style="grid-column: span ${cols.length}" aria-label="Départ de ${esc(l.mix)}" title="Départ (sortie de rack)">${outOptions(l, occ)}</select>`
-      : cols.map((c) => `<select class="addr bsr${lineSr(l, c.k) ? "" : " empty"}" data-f="sr" data-col="${esc(c.k)}" aria-label="${esc(c.label)} de ${esc(l.source)}"${srLockAttr(l, c.k) || ` title="${esc(c.label)}"`}>${rackOptions(l, c.k, occ)}</select>`).join("");
+      : cols.map((c) => `<select class="addr bsr${lineSr(l, c.k) ? "" : " empty"}" data-f="sr" data-col="${esc(c.k)}" aria-label="${esc(c.label)} de ${esc(l.source)}"${splitAttr(l, c.k) || ` title="${esc(c.label)}"`}>${rackOptions(l, c.k, occ)}</select>`).join("");
     return `<li class="occ${hit ? " hit" : ""}${mc ? " mc" : ""}" data-id="${l.id}"${mc ? ` style="--mc:${mc}"` : ""}><span class="n">${i}</span><input type="text" class="bname" data-f="${out ? "mix" : "source"}" value="${esc(label(l))}" aria-label="${out ? "Mix" : "Source"} sur ${esc(boxName(b))} → ${i}">${out ? (l.rxv ? `<span class="m bmic bretw"><button type="button" class="bret" data-gorx="${l.id}" title="Renvoi plateau de la voie ${esc(rxvAddr(l.rxv))} (récepteur HF, ne passe pas par la console) · OUT ${esc(l.type)}. Clic : voir le récepteur dans HF" aria-label="Renvoi HF de ${esc(rxvAddr(l.rxv))} : voir le récepteur dans HF">↪ HF</button></span>` : `<span class="m bmic">OUT · ${esc(l.type)}</span>`) : `<input type="text" class="bmic" data-f="micro" value="${esc(l.micro)}" placeholder="micro" aria-label="Micro de ${esc(l.source)}" autocomplete="off" data-suggest="dlMic">`}${sr}<span class="bact"><button type="button" class="bgo" data-goto="${l.id}" title="${out ? "Voir dans Sorties" : "Voir dans le master"}" aria-label="Voir ${esc(label(l))} ${out ? "dans Sorties" : "dans le master"}">↗</button><button type="button" class="bun" data-bunpatch="${l.id}" title="Dépatcher cette entrée (la ${out ? "sortie" : "source"} reste)" aria-label="Dépatcher ${esc(label(l))}">×</button></span></li>`;
   }
   // En-tête des colonnes d'un boîtier quand les stage racks sont affichés
@@ -5083,7 +5101,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       state.sorties.push(o);
     } else {
       // Case d'un split (plateau splitté) : la source se met sur le rack recopié, le split suit
-      const ks = consoleKeys(), [, qc, qi] = key.split(":"), sp = splitSrc(r), z = sp && splitFrom(sp, r, +qc, +qi), rk = z ? sp : r, k2 = z ? kRack({ r: sp.id, c: z.c, i: z.i }) : key;
+      const ks = consoleKeys(), [, qc, qi] = key.split(":"), sp = splitSrc(r), z0 = sp && splitFrom(sp, r, +qc, +qi), z = z0 && !occ.rack.get(kRack({ r: sp.id, c: z0.c, i: z0.i })) ? z0 : null, rk = z ? sp : r, k2 = z ? kRack({ r: sp.id, c: z.c, i: z.i }) : key;
       const col = !ks.length ? "ALL" : rk.console === "Partagé" ? ks[0] : rk.console;
       let l = state.lignes.find((x) => x.source.toLowerCase() === name.toLowerCase() && !lineSr(x, col));
       const created = !l;
@@ -7941,7 +7959,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     r.console = val;
     // Un split qui n'a plus de sens (même console, partagé) s'arrête : ses entrées recopiées partent ; il reprend si on revient à deux consoles
     const stop = was.filter(([x]) => !splitSrc(x));
-    stop.forEach(([x, s]) => { const inR = new Set(splitPairs(s, x).map(([, y]) => y.c + ":" + y.i)); state.lignes.forEach((l) => Object.keys(l.sr || {}).forEach((k) => { const a = l.sr[k]; if (a && a.r === x.id && inR.has(a.c + ":" + a.i)) l.sr[k] = null; })); });
+    stop.forEach(([x, s]) => { const inR = new Set(splitPairs(s, x).map(([, y]) => y.c + ":" + y.i)), H = x.splitHand || {}; state.lignes.forEach((l) => Object.keys(l.sr || {}).forEach((k) => { const a = l.sr[k]; if (a && a.r === x.id && inR.has(a.c + ":" + a.i) && !H[l.id]) l.sr[k] = null; })); });
     const bad = rebuildSr();
     if (bad.length) {
       r.console = old; JSON.parse(snap).forEach((sr, k) => { state.lignes[k].sr = sr; });
@@ -17028,7 +17046,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     $("#addStereo").addEventListener("click", () => addLines(true));
     // Les tableaux de la vue racks se modifient comme le master et les sorties
     const inOut = (e) => !!(e.target.closest && e.target.closest("table.outm"));
-    $("#rackOut").addEventListener("click", (e) => { if (inOut(e)) onOutClick(e); else onMasterClick(e); });
+    $("#rackOut").addEventListener("click", (e) => { const rs = e.target.closest("[data-splitreset]"); if (rs) { const r = rackById(rs.dataset.splitreset); if (r) { const n = Object.keys(r.splitHand || {}).length; delete r.splitHand; commit(true); notice(`${n} entrée${n > 1 ? "s" : ""} de ${esc(rackTitle(r))} ${n > 1 ? "remises" : "remise"} comme ${esc(rackTitle(splitSrc(r) || r))}.`); } return; } if (inOut(e)) onOutClick(e); else onMasterClick(e); });
     $("#rackOut").addEventListener("change", (e) => { if (e.target.dataset.rsplit) { const r = rackById(e.target.dataset.rsplit); if (r) setRackSplit(r, e.target.value); return; } if (e.target.classList.contains("quick")) return onQuickRack(e); if (inOut(e)) onOutChange(e); else onMasterChange(e); });
     $("#rackOut").addEventListener("keydown", onMasterKey);
     $("#rackOut").addEventListener("toggle", (e) => { const d = e.target.closest && e.target.closest("details[data-rd]"); if (!d) return; if (d.open) closedRacks.delete(d.dataset.rd); else closedRacks.add(d.dataset.rd); try { localStorage.setItem("patch-live-closedRacks", JSON.stringify([...closedRacks])); } catch (err) { /* ignore */ } }, true);
