@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "b19ff14211";</script>
+<script>window.PL_VER = "90fc8fb43f";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -681,6 +681,8 @@ g.rhd[data-o="v"] { cursor: ew-resize; }
 .consm { display: flex; flex-direction: column; gap: 6px; }
 .consrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--line, #e5e7eb); }
 .consrow b { min-width: 170px; }
+.consrow .consnm { display: inline-flex; align-items: center; gap: 6px; min-width: 170px; font-weight: 700; }
+.consrow .consnm input[type="text"] { flex: 0 1 130px; min-width: 96px; width: 130px; font-weight: 700; }
 .consrow input[type="text"] { flex: 0 1 260px; min-width: 160px; }
 .consmadi { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; flex-basis: 100%; justify-content: flex-start; padding-left: 76px; font-size: var(--fs-sm, 13px); }
 .consrow .consmadi .hint { flex: 0 0 auto; margin: 0; }
@@ -3745,7 +3747,10 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // Colonnes de stage rack selon les consoles
   // FOH, monitor, broadcast ou console nommée à la main ; « Partagé » sert à toutes les consoles
   const STD_CONS = [["FOH", "FOH"], ["MON", "monitor"], ["BC", "broadcast"], ["COM", "com"]];
-  const consLabel = (k) => (STD_CONS.find((x) => x[0] === k) || [, k])[1];
+  // Nom d'une console : celui donné par l'utilisateur (state.syn.cons[k].nom), sinon le nom par défaut de sa clé. La clé (FOH, MON…) ne change jamais :
+  // elle range les entrées (l.sr), les racks (r.console), le synoptique ; renommer ne touche que l'affichage, le PDF et l'Excel
+  const consLabel0 = (k) => (STD_CONS.find((x) => x[0] === k) || [, k])[1];
+  const consLabel = (k) => { const c = ((state.syn && state.syn.cons) || {})[k], n = c && String(c.nom || "").trim(); return n || consLabel0(k); };
   function consoleKeys() {
     const rank = (c) => { const i = STD_CONS.findIndex((x) => x[0] === c); return i < 0 ? 9 : i; };
     const C = (state.syn && state.syn.cons) || {}, added = Object.keys(C).filter((k) => k !== "ALL" && C[k] && C[k].added);
@@ -4127,7 +4132,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         const lbl = `${rackTag(r)} - ${rackShort(r, c, i)}`;
         opts += `<option value="${k}"${mine ? " selected" : ""}>${esc(lbl)}</option>`;
       });
-      if (opts) h += `<optgroup label="${esc(rackTitle(r) + " (" + r.console + ")" + (sp ? " · split de " + rackTag(sp) : ""))}">${opts}</optgroup>`;
+      if (opts) h += `<optgroup label="${esc(rackTitle(r) + " (" + consLabel(r.console) + ")" + (sp ? " · split de " + rackTag(sp) : ""))}">${opts}</optgroup>`;
     });
     return h;
   }
@@ -4675,7 +4680,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         if (who && who !== o) return;
         opts += `<option value="${k}"${mine ? " selected" : ""}>${esc(`${rackTag(r)} out ${rackShort(r, c, i)}`)}</option>`;
       });
-      if (opts) h += `<optgroup label="${esc(rackTitle(r) + " (" + r.console + ")")}">${opts}</optgroup>`;
+      if (opts) h += `<optgroup label="${esc(rackTitle(r) + " (" + consLabel(r.console) + ")")}">${opts}</optgroup>`;
     });
     // Voies de récepteur HF : le signal part du récepteur sans passer par la console (renvoi plateau vers un ampli, un pedalboard…)
     const ret = hfRxUsed();
@@ -7896,7 +7901,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const row = (k) => {
         const own = k === "ALL" ? state.racks.length : nR(k), what = k === "ALL" ? `${own} appareil${own > 1 ? "s" : ""}` : `${own ? `${own} appareil${own > 1 ? "s" : ""} à elle` : "aucun appareil à elle"}${nSh ? ` + ${nSh} partagé${nSh > 1 ? "s" : ""}` : ""}`;
         return `<div class="consrow">${devImg({ kind: "console", cons: k, id: "c:" + k }, 66, 30)}
-          <b>${esc(k === "ALL" ? "Console" : "Console " + consLabel(k))}</b>
+          ${k === "ALL" ? `<b>Console</b>` : `<label class="consnm" title="Nom de la console (affiché partout : master, synoptique, PDF, Excel)"><span>Console</span><input type="text" data-cnom="${esc(k)}" value="${esc(consLabel(k))}" placeholder="${esc(consLabel0(k))}" aria-label="Nom de la console" autocomplete="off"></label>`}
           <input type="text" data-cmodel="${esc(k)}" value="${esc((S.cons[k] || {}).model || "")}" placeholder="Modèle (ex. DiGiCo SD7)" data-suggest="dlConsModel" autocomplete="off" aria-label="Modèle de la console">
           <label class="inl" title="Loop (boucle Optocore) de la console : par défaut celle de ses stage racks">Loop <select data-cloop="${esc(k)}" aria-label="Loop de la console ${esc(k === "ALL" ? "" : consLabel(k))}">${[["", "Hors loop"], ...loops().map((L) => [L.id, L.nom])].map(([v, t]) => `<option value="${esc(v)}"${((consLoop(k) || {}).id || "") === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
           <span class="hint">${what}</span>
@@ -7948,16 +7953,16 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (isSdMini(r)) {
         const nIn = Number(r.n) || 0, slots = [];
         for (let k = SDMINI_SLOTS; k >= 1; k--) { const out = k > nIn, c = out ? k - nIn : k; slots.push(k > nIn + (Number(r.out) || 0) ? `<div class="occ-row occ-blank"><span class="lbl">${k}</span><span class="occ-vide">slot vide</span></div>` : `<div class="occ-row${out ? " out" : ""}" role="group" aria-label="Slot ${k} : carte ${out ? "de sorties" : "d'entrées"} ${c}"><span class="lbl">${k}</span>${Array.from({ length: 8 }, (_, j) => { const i = j + 1, x = out ? gOut(c, i) : gIn(c, i); return `<span role="img" class="occ-cell${out ? " out" : ""}${x ? " on" : ""}" data-tip="${esc(out ? tipOut(r, c, i, x) : tipIn(r, c, i, x))}" aria-label="${esc(rackShort(r, c, i))}${x ? " : " + esc(out ? x.mix : x.source) : " : libre"}"></span>`; }).join("")}</div>`); }
-        return `<div class="occ-mini"><h3>${esc(rackTitle(r))} <span class="count">${esc(r.console)}</span></h3>
+        return `<div class="occ-mini"><h3>${esc(rackTitle(r))} <span class="count">${esc(consLabel(r.console))}</span></h3>
         <div class="occ-legend" title="Vu de face : slot 4 en haut, slot 1 en bas, voies 1 à 8 de gauche à droite">${ins.length ? `<span class="occ-sub">Entrées ${uIn}/${ins.length}</span>` : ""}${outs.length ? `<span class="occ-sub out">Sorties ${uOut}/${outs.length}</span>` : ""}</div>
         <div class="occ">${slots.join("")}</div></div>`;
       }
-      if (rFmt(r) === "cartes") return `<div class="occ-sd${ins.length + outs.length > 48 ? " big" : ""}"><h3>${esc(rackTitle(r))} <span class="count">${esc(r.console)}</span></h3>
+      if (rFmt(r) === "cartes") return `<div class="occ-sd${ins.length + outs.length > 48 ? " big" : ""}"><h3>${esc(rackTitle(r))} <span class="count">${esc(consLabel(r.console))}</span></h3>
         <div class="occ-rear" title="Vu de l'arrière : cartes de gauche à droite, voies 1 à 8 de haut en bas">
           <div class="occ-legend">${ins.length ? `<span class="occ-sub">Entrées ${uIn}/${ins.length}</span>` : ""}${outs.length ? `<span class="occ-sub out">Sorties ${uOut}/${outs.length}</span>` : ""}</div>
           <div class="occ-cards">${rear(r, ins, gIn, false, true)}${rear(r, outs, gOut, true, !ins.length)}</div>
         </div></div>`;
-      return `<div><h3>${esc(rackTitle(r))} <span class="count">${esc(r.console)}</span></h3>
+      return `<div><h3>${esc(rackTitle(r))} <span class="count">${esc(consLabel(r.console))}</span></h3>
         ${ins.length ? `<div class="occ-sub">Entrées ${uIn}/${ins.length}</div><div class="occ${r.ports ? " wide" : ""}">${grid(r, ins, gIn, false)}</div>` : ""}
         ${outs.length ? `<div class="occ-sub out">Sorties ${uOut}/${outs.length}</div><div class="occ${r.ports ? " wide" : ""}">${grid(r, outs, gOut, true)}</div>` : ""}</div>`;
     }).join("") : `<div class="hint">Aucun stage rack.</div>`;
@@ -7965,7 +7970,16 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   let armedSetup = null;
   function consoleSelect(r) {
     const std = [["FOH", "FOH"], ["MON", "Monitor"], ["BC", "Broadcast"], ...consoleKeys().filter((k) => !STD_CONS.some((x) => x[0] === k) && k !== r.console).map((k) => [k, k]), ["Partagé", "Partagé (toutes)"]], custom = r.console && !std.some(([v]) => v === r.console);
-    return `<select data-rf="console" aria-label="Console">${std.map(([v, t]) => `<option value="${v}"${r.console === v ? " selected" : ""}>${t}</option>`).join("")}<option value="__autre"${custom ? " selected" : ""}>Autre…</option></select>${custom ? `<input type="text" data-rf="consname" value="${esc(r.console)}" aria-label="Nom de la console" placeholder="Nom de la console" style="margin-top:4px">` : ""}`;
+    const nm = (v, t) => (v !== "Partagé" && consLabel(v) !== consLabel0(v) ? consLabel(v) : t);
+    return `<select data-rf="console" aria-label="Console">${std.map(([v, t]) => `<option value="${esc(v)}"${r.console === v ? " selected" : ""}>${esc(nm(v, t))}</option>`).join("")}<option value="__autre"${custom ? " selected" : ""}>Autre…</option></select>${custom ? `<input type="text" data-rf="consname" value="${esc(r.console)}" aria-label="Nom de la console" placeholder="Nom de la console" style="margin-top:4px">` : ""}`;
+  }
+  // Renommer une console : seulement son nom affiché (la clé reste) ; vide = nom par défaut
+  function setConsName(k, v) {
+    const S = synState(), t = String(v || "").replace(/^console\s+/i, "").trim(), old = consLabel(k);
+    if (t && consoleKeys().some((x) => x !== k && consLabel(x).toLowerCase() === t.toLowerCase())) { notice(`Une autre console s'appelle déjà « ${esc(t)} ».`, true); render(); return; }
+    const c = { ...(S.cons[k] || {}) }; if (!t || t === consLabel0(k)) delete c.nom; else c.nom = t; S.cons[k] = c;
+    if (consLabel(k) !== old) log(`Console ${old} renommée ${consLabel(k)}.`);
+    commit(true);
   }
   // Change la console d'un rack et range les entrées des sources sous la bonne colonne du master
   function setRackConsole(r, val) {
@@ -7990,6 +8004,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (t.id === "consAddSel") { $("#consAddName").hidden = t.value !== "__autre"; if (t.value === "__autre") $("#consAddName").focus(); return; }
     if (t.dataset.cmadi !== undefined) { const S = synState(), k = t.dataset.cmadi, c = { ...(S.cons[k] || {}) }; c.madi = { ...(c.madi || {}), [t.dataset.slot]: t.checked }; if (!t.checked) delete c.madi[t.dataset.slot]; S.cons[k] = c; commit(true); return; }
     if (t.dataset.cloop !== undefined) { const S = synState(), k = t.dataset.cloop; S.cons[k] = { ...(S.cons[k] || {}), loopId: t.value }; commit(true); return; }
+    if (t.dataset.cnom !== undefined) { setConsName(t.dataset.cnom, t.value); return; }
     if (t.dataset.cmodel !== undefined) { const S = synState(), k = t.dataset.cmodel; S.cons[k] = { ...(S.cons[k] || {}), model: t.value.trim() }; commit(true); return; }
     const rr = t.closest("tr[data-rid]"), br = t.closest("tr[data-bid]");
     if (rr) {
@@ -8494,7 +8509,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       extra = (n ? `<p class="hint plink">Recopie (link) : mêmes liaisons que le boîtier, recopiées à un autre endroit de la scène. Elle ne compte qu'une fois dans le patch et les listes. <button class="btn small" type="button" data-porig>Voir l'original</button> <button class="btn small" type="button" data-pmkorig>En faire l'original</button></p>`
         : nb > 1 ? `<p class="hint plink">${nb - 1} recopie${nb > 2 ? "s" : ""} (link) sur le plan, en pointillé.</p>` : "") + extra;
     } else if (it.kind === "rack") {
-      const r = rackById(it.ref); if (r) extra = `<p class="hint">${esc(r.console)} · ${rackInputs(r).length} in / ${rackOutputs(r).length} out</p>`;
+      const r = rackById(it.ref); if (r) extra = `<p class="hint">${esc(consLabel(r.console))} · ${rackInputs(r).length} in / ${rackOutputs(r).length} out</p>`;
     } else if (K.inst) {
       const ls = it.mus ? state.lignes.filter((l) => l.musicien && musKey(l.musicien) === musKey(it.mus)) : [];
       extra = (ls.length ? `<p class="hint" style="margin:0">Sources (${ls.length}) :</p><ul>${ls.map((l) => `<li>${canal(l)} · ${esc(l.source)}${l.micro ? ` <span class="hint">${esc(l.micro)}</span>` : ""}</li>`).join("")}</ul>` : "");
@@ -11741,7 +11756,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const cases = rpState().cases, zSeen = new Map(), zNorm = (t) => synZoneName(t, zSeen);
     const lieu = (n) => zNorm(n.fr && cases[n.fr.k] && cases[n.fr.k].lieu);
     const places = new Set(nodes.map(lieu).filter(Boolean)), hasPl = places.size > 0;
-    const consZ = (k) => (k && k !== "ALL" && k !== "Partagé" ? zNorm(consLabel(k)) : "");
+    // Le nom par défaut (clé) range la console : la renommer ne change pas la disposition ; avec des lieux, son nouveau nom peut désigner un lieu
+    const consZ = (k) => { if (!k || k === "ALL" || k === "Partagé") return ""; const c0 = zNorm(consLabel0(k)); if (!hasPl) return c0; const c = zNorm(consLabel(k)); return places.has(c) ? c : c0; };
     const zSeed = (n) => {
       const z = lieu(n); if (z) return z;
       if (n.kind === "console") { const c = consZ(n.cons); return !hasPl || places.has(c) || c === "FOH" || c === "Monitor" ? c : ""; }
@@ -12630,7 +12646,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     synVia(all);
     const S = synState(), showPow = synPowerGet(), byId = new Map(all.map((n) => [n.id, n])), hasPl = all.some((n) => n.zone), key = (n) => n.blk || "";
     const zr = (z) => SYN_ZORD.indexOf(z) + 1 || 99, keys = [...new Set(all.map(key))].sort((a, b) => (a === "") - (b === "") || zr(a) - zr(b) || a.localeCompare(b, "fr"));
-    const name = (k) => (k ? (hasPl ? k : `Console ${k}`) : hasPl ? "Hors zone" : "Autres appareils");
+    // Sans lieu, un folio par console : il porte le nom de la console (renommée ou non) quand elle est seule dans son bloc
+    const name = (k) => { if (!k) return hasPl ? "Hors zone" : "Autres appareils"; if (hasPl) return k; const cs = all.filter((n) => key(n) === k && n.kind === "console"); const L = cs.length === 1 && cs[0].cons !== "ALL" ? consLabel(cs[0].cons) : ""; return L ? `Console ${L.charAt(0).toUpperCase()}${L.slice(1)}` : `Console ${k}`; };
     // Ce qui n'est relié à rien (boîtiers pas encore câblés…) reste sur la vue d'ensemble : pas de folio pour lui seul
     const wired = new Set(); S.links.forEach((l) => { if (!synIsPowerLink(l) || showPow) [l.a, l.b].forEach((e) => e && wired.add(e.n)); });
     all.forEach((n) => { if (n.loop && all.filter((m) => m.loop === n.loop).length > 1) wired.add(n.id); }); synClock(all).edges.forEach(({ from, to }) => { wired.add(from.id); wired.add(to.id); });
@@ -12771,7 +12788,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const loopSel = (cur) => `<label>Loop<select data-sp="loop"><option value="">Hors loop</option>${loops().map((L) => `<option value="${L.id}"${cur && cur.id === L.id ? " selected" : ""}>${esc(L.nom)}</option>`).join("")}</select></label>`;
     side.innerHTML = `<h3>${esc(n.title)}</h3>${n.sub ? `<p class="hint" style="margin:0 0 8px">${esc(n.sub)}</p>` : ""}
       ${n.kind === "extra" ? `<label>Nom<input type="text" data-sp="nom" value="${esc(n.ref.nom || "")}" autocomplete="off" data-suggest="dlBqSyn"></label>${n.ref.gen ? `<label>Modèle<select data-sp="gmodel">${CLK_GENS.map(([k, t]) => `<option value="${k}"${n.ref.gen.model === k ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label><div class="row2"><label>Fréquence<select data-sp="gfreq">${["44.1", "48", "88.2", "96"].map((f) => `<option${String(n.ref.gen.freq) === f ? " selected" : ""}>${f}</option>`).join("")}</select></label><label>Sorties WC<input type="number" min="1" max="64" data-sp="gouts" value="${n.ref.gen.outs || ""}"></label></div><p class="hint" style="margin:0 0 8px">${n.wcUsed || 0} départ${(n.wcUsed || 0) > 1 ? "s" : ""} word clock utilisé${(n.wcUsed || 0) > 1 ? "s" : ""}. Choisis « Word clock depuis ${esc(n.title)} » dans le tableau Horloge pour chaque appareil branché dessus.</p>` : `<label>Modèle<select data-sp="xmodel"><option value="">Autre (façade selon le type)</option>${Object.entries(EXTRA_MODELS).map(([k, m]) => `<option value="${k}"${extraModel(n.ref) === k ? " selected" : ""}>${esc(m.t)}</option>`).join("")}</select></label><label>Type<input type="text" data-sp="type" value="${esc(n.ref.type || "")}" placeholder="${esc(extraModel(n.ref) ? EXTRA_MODELS[extraModel(n.ref)].type : "Switch, ordinateur record…")}"></label>${extraModel(n.ref) ? `<p class="hint" style="margin:0 0 8px">Ports proposés dans les liaisons : ${EXTRA_MODELS[extraModel(n.ref)].ports.map((p) => esc(p[0])).join(", ")}.</p>` : ""}${loopSel(n.loop)}`}` : ""}
-      ${n.kind === "console" ? `<label>Modèle<input type="text" data-sp="cmodel" value="${esc((S.cons[n.cons] || {}).model || "")}" placeholder="ex. DiGiCo SD7" data-suggest="dlConsModelSyn" autocomplete="off"></label><datalist id="dlConsModelSyn">${consSugg().map(optFiche).join("")}</datalist>` + loopSel(n.loop) : ""}
+      ${n.kind === "console" ? (n.cons === "ALL" ? "" : `<label>Nom<input type="text" data-sp="cnom" value="${esc(consLabel(n.cons))}" placeholder="${esc(consLabel0(n.cons))}" autocomplete="off"></label>`) + `<label>Modèle<input type="text" data-sp="cmodel" value="${esc((S.cons[n.cons] || {}).model || "")}" placeholder="ex. DiGiCo SD7" data-suggest="dlConsModelSyn" autocomplete="off"></label><datalist id="dlConsModelSyn">${consSugg().map(optFiche).join("")}</datalist>` + loopSel(n.loop) : ""}
       ${n.kind === "plaque" ? (() => { const f = rpFind(n.id), it = f ? f.it : rpLoose().find((x) => x.id === n.id); if (!it) return ""; if (isEcl(it)) return `<label>Nom<input type="text" data-sp="pnom" value="${esc(it.label || "")}" placeholder="${esc(rpLabel({ free: it.free }))}" autocomplete="off"></label><label>Attaché dans le rack<select data-sp="pecl"><option value="">Pas rangé</option>${rpState().cases.map((c) => `<option value="${c.id}"${it.case === c.id ? " selected" : ""}>${esc(c.nom || "Rack")}</option>`).join("")}</select></label><p class="hint" style="margin:0 0 8px">Un éclaté est un câble : il ne prend pas d'U, il est attaché dans le flight rack (garcette).</p><div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-speclx>${synEclOpen().has(it.id) ? "Replier les XLR" : "Afficher le détail des XLR"}</button></div>`;
         return `<label>Nom<input type="text" data-sp="pnom" value="${esc(it.label || "")}" placeholder="${esc(rpLabel({ free: it.free }))}" autocomplete="off"></label><label>Rack<select data-sp="prack"><option value="">À racker</option>${rpState().cases.map((c) => `<option value="${c.id}"${f && f.c === c ? " selected" : ""}>${esc(c.nom || "Rack")}</option>`).join("")}</select></label>${f ? "" : `<p class="hint" style="margin:0 0 8px">Pas encore dans un rack : elle est proposée en tête de la liste « Ajouter » de chaque rack, dans Plans de rack.</p>`}${(cabPortsOf(it) || []).some(([, , p]) => /^(XLR [FM]|Combo) \d+$/.test(p)) ? `<div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-speclx>${synEclOpen().has(it.id) ? "Replier les XLR" : "Afficher le détail des XLR"}</button></div>` : ""}`; })() : ""}
       ${n.kind === "rack" ? `<p class="hint" style="margin:0 0 8px">${n.loop ? "Sur " + esc(n.loop.nom) : "Hors loop"}. Ports, loop et format se règlent dans « Réglages racks ».</p>` : ""}
@@ -12969,7 +12986,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     $("#synSide").addEventListener("change", (e) => {
       const S = synState(), f = e.target.dataset.sp; if (!f || !synSel) return;
       if (f === "znom") { const z = (S.zones || []).find((q) => "z:" + q.id === synSel); if (z) { z.nom = e.target.value.trim(); commit(true); } return; }
-      if (synSel.startsWith("c:")) { if (f === "cmodel") { const k = synSel.slice(2); S.cons[k] = { ...(S.cons[k] || {}), model: e.target.value.trim() }; commit(true); return; } if (f === "loop") { const k = synSel.slice(2); S.cons[k] = { ...(S.cons[k] || {}), loopId: e.target.value }; commit(true); } return; }
+      if (synSel.startsWith("c:")) { if (f === "cnom") { setConsName(synSel.slice(2), e.target.value); return; } if (f === "cmodel") { const k = synSel.slice(2); S.cons[k] = { ...(S.cons[k] || {}), model: e.target.value.trim() }; commit(true); return; } if (f === "loop") { const k = synSel.slice(2); S.cons[k] = { ...(S.cons[k] || {}), loopId: e.target.value }; commit(true); } return; }
       if (f === "pecl") { const it = rpLoose().find((q) => q.id === synSel); if (!it) return; if (e.target.value) it.case = e.target.value; else delete it.case; commit(true); return; }
       if (f === "pnom" || f === "prack") {
         const fd = rpFind(synSel), L = rpLoose(), it = fd ? fd.it : L.find((q) => q.id === synSel); if (!it) return;
