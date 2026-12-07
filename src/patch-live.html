@@ -5691,6 +5691,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (!n) return "box";
     if (n.kind === "plaque") return n.face || "box";
     if (n.kind === "boite") return "box";
+    if (n.kind === "hfrack") return "hfrx";
     if (n.kind === "console") return consArt((synState().cons[n.cons] || {}).model) || "console";
     if (n.kind === "hf") { const m = normModel((n.ref || {}).model); return HF_ART[m] || ((n.ref || {}).kind === "tx" ? "hftx" : "hfrx"); }
     if (n.kind === "extra") { const x = n.ref || {}; if (extraModel(x)) return extraModel(x); if (x.gen) return x.gen.model === "nanosyncs" ? "nanosyncs" : x.gen.model === "bigben" ? "bigben" : faceByName(x.nom) || "clock"; if (x.model !== "none" && faceByName(x.nom)) return faceByName(x.nom); return x.type === "Réseau" || /switch/i.test(x.nom || "") ? "switch" : "box"; }
@@ -10012,17 +10013,20 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // l'encadre avec ses voisins (cadre du flight rack, nom du rack). Les appareils HF restent dans HF › Câblage HF ; plaques de
   // bouchage, tiroirs, tablettes ne sont pas des appareils
   const rpCaseSynable = (c) => (c.items || []).filter(rpSynable);
+  const rpCaseCan = (c) => rpCaseSynable(c).length > 0 || (rpCaseHf(c) > 0 && !(synState().hfRacks || []).includes(c.id));
   const rpCaseHf = (c) => (c.items || []).filter((it) => it.kind === "hf" || (it.kind === "extra" && isHfExtra(rpExtra(it.ref)))).length;
   function rpCaseToSyn(c) {
     const r = { added: [], linked: [], hf: rpCaseHf(c), already: (c.items || []).filter((it) => (it.kind === "extra" && !isHfExtra(rpExtra(it.ref))) || it.kind === "rack" || cabPortsOf(it)).length };
     rpCaseSynable(c).forEach((it) => { const x = rpToSyn(it); if (x) (x.linked ? r.linked : r.added).push(x.nom || "Élément"); });
+    if (r.hf) { const S = synState(); S.hfRacks = S.hfRacks || []; r.hfNew = !S.hfRacks.includes(c.id); if (r.hfNew) S.hfRacks.push(c.id); }
     return r;
   }
   function rpCaseMsg(c, r) {
     const nm = esc(c.nom || "Rack"), parts = [];
     if (r.added.length) parts.push(`${r.added.length} appareil${r.added.length > 1 ? "s" : ""} ajouté${r.added.length > 1 ? "s" : ""}`);
     if (r.linked.length) parts.push(`${r.linked.length} relié${r.linked.length > 1 ? "s" : ""} à ceux déjà au synoptique (${esc(r.linked.join(", "))})`);
-    const hf = r.hf ? ` Ses ${r.hf} appareil${r.hf > 1 ? "s" : ""} HF se câblent dans HF › Câblage HF.` : "";
+    const hf = r.hf ? ` Ses ${r.hf} appareil${r.hf > 1 ? "s" : ""} HF forment un seul bloc « ${nm} » : sa ligne « Câblage HF ▸ » (ou un double-clic) l'ouvre dans HF › Câblage HF.` : "";
+    if (r.hfNew && !parts.length) return `${nm} est au synoptique, comme un seul appareil.${hf}`;
     return parts.length ? `${nm} est au synoptique, dans son cadre : ${parts.join(", ")}.${hf}` : r.already ? `${nm} était déjà au synoptique.${hf}` : `${nm} n'a pas d'appareil qui se câble au synoptique.${hf}`;
   }
   function rpLabel(it) {
@@ -11343,7 +11347,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         <select data-rpcf="cols" aria-label="Colonnes">${[[1, "Simple"], [2, "Double"], [3, "Triple"]].map(([v, t]) => `<option value="${v}"${rpCols(c) === v ? " selected" : ""}>${t}</option>`).join("")}</select>
         <input type="text" data-rpcf="lieu" value="${esc(c.lieu || "")}" aria-label="Emplacement" placeholder="FOH, Monitor, plateau…" data-suggest="dlRpLieu" autocomplete="off" class="rplieu">
         ${rpCols(c) > 1 ? `<button class="btn small" type="button" data-rpcsplit title="Faire un rack simple par colonne, avec ses appareils">Séparer en ${rpCols(c)} simples</button>` : ""}
-        ${rpCaseSynable(c).length ? `<button class="btn small" type="button" data-rpcsyn title="Tous les appareils du rack qui se câblent arrivent au synoptique, encadrés ensemble avec le nom du rack">Au synoptique</button>` : ""}
+        ${rpCaseCan(c) ? `<button class="btn small" type="button" data-rpcsyn title="Tous les appareils du rack qui se câblent arrivent au synoptique, encadrés ensemble avec le nom du rack">Au synoptique</button>` : ""}
         <button class="btn small danger xdel" type="button" data-rpcdel title="Supprimer ce rack" aria-label="Supprimer ce rack">×</button></div>
         <div class="rpadd"><input type="text" data-rpadd data-suggest="dlRpAdd" autocomplete="off" enterkeyhint="done" aria-label="Ajouter un appareil dans ce rack" placeholder="+ Ajouter : tape un nom (SD Rack, AD4Q, plaque…)" title="Tape un nom : la liste propose les appareils du dossier, les modèles et la banque de matériel. Un nom inconnu est ajouté comme élément libre (Entrée)."><span class="hint">${used}/${c.u * rpCols(c)} U occupés</span></div>
         <div class="rpstage" style="--rpn:${rpCols(c)}">${rpCaseSvg(c)}</div>${(() => { const E = rpLoose().filter((it) => isEcl(it) && it.case === c.id); return E.length ? `<p class="hint" style="margin:6px 0 0">Attachés dans le rack (sans U) : ${E.map((it) => `<span class="pchip">${esc(rpLabel(it))} <button type="button" class="btn small" data-rpecldel="${it.id}" title="Détacher du rack" aria-label="Détacher du rack" style="padding:0 5px;margin-left:4px">×</button></span>`).join(" ")}</p>` : ""; })()}</div>`;
@@ -11743,6 +11747,10 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (out.some((n) => n.kind === "plaque" && n.ports.some((p) => p.proto === "Multipaire")) || S.links.some((l) => [l.a, l.b].some((e) => e && /^bx:/.test(e.n || ""))))
       state.boites.forEach((b) => out.push({ id: "bx:" + b.id, kind: "boite", box: b.id, title: boxTitle(b), sub: `${b.type === "20H" ? "Boîtier B20 (Best Audio)" : b.type === "12N" ? "Boîtier B12" : "Boîtier"} · ${boxSize(b)} voies${b.cote ? " · " + b.cote : ""}`, ports: [{ nom: synBoxPort(b), proto: "Multipaire", n: String(boxSize(b)) }], loop: null }));
     S.nodes.filter((x) => !isHfExtra(x)).forEach((x) => out.push({ id: x.id, kind: "extra", title: x.nom || "Élément", sub: x.gen ? `${(CLK_GENS.find((g) => g[0] === x.gen.model) || CLK_GENS[2])[1]} · ${x.gen.freq || "48"} kHz · ${x.gen.outs || "?"} sorties WC` : x.type || (extraModel(x) ? EXTRA_MODELS[extraModel(x)].type : ""), ports: [], sugg: extraModel(x) ? EXTRA_MODELS[extraModel(x)].ports.map((p) => p[0]) : [], loop: x.loopId ? loopById(x.loopId) : null, ref: x }));
+    // Rack HF mis au synoptique : un seul bloc (ses récepteurs, émetteurs, splitters… se câblent dans HF › Câblage HF) ;
+    // on le relie comme un appareil (console, réseau, secteur) et sa ligne « Câblage HF ▸ » ouvre le rack dans Câblage HF
+    (S.hfRacks || []).forEach((cid) => { const c = rpState().cases.find((q) => q.id === cid), nh = c ? rpCaseHf(c) : 0; if (!nh) return;
+      out.push({ id: "hr:" + c.id, kind: "hfrack", hfc: c.id, title: c.nom || "Rack HF", sub: `Rack HF · ${nh} appareil${nh > 1 ? "s" : ""} HF`, ports: [{ nom: "Câblage HF ▸", proto: "", n: "", sum: true, hfgo: true, exp: `${nh} appareil${nh > 1 ? "s" : ""} HF : voir Câblage HF`, sumTip: "Ouvrir ce rack dans HF › Câblage HF" }] }); });
     // Les ports nommés dans les liaisons apparaissent sur l'appareil, pour y accrocher le câble
     S.links.forEach((l) => [l.a, l.b].forEach((e) => {
       if (!e || !e.p || (hidePow && synIsPowerLink(l))) return; const n = out.find((x) => x.id === e.n); if (!n || n.ports.some((p) => portKey(p.nom) === portKey(e.p))) return;
@@ -11762,7 +11770,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (!hidePow) out.forEach((n) => { if (n.kind === "plaque" || n.kind === "boite") return; const ins = devType(n) === "sd" || (n.kind === "rack" && /sd\s*-?\s*rack/i.test(n.title)) ? ["Secteur", "Secteur 2"] : ["Secteur"]; ins.forEach((nom) => { if (!n.ports.some((p) => portKey(p.nom) === portKey(nom))) n.ports.push({ nom, proto: "Secteur mono", n: "" }); }); });
     // Flight rack où l'appareil est rangé (plan de rack) : étiquette de couleur sur la boîte, pour voir ce qui est ensemble
     const cases = rpState().cases;
-    out.forEach((n) => { const k = cases.findIndex((c) => (c.items || []).some((it) => (n.kind === "plaque" ? it.id === n.id : it.ref === n.id))); if (k >= 0) n.fr = { nom: cases[k].nom || `Rack ${k + 1}`, col: SYN_FR_COLS[k % SYN_FR_COLS.length], k }; });
+    out.forEach((n) => { const k = cases.findIndex((c) => (c.items || []).some((it) => (n.kind === "plaque" ? it.id === n.id : it.ref === n.id)) || (n.kind === "hfrack" && c.id === n.hfc)); if (k >= 0) n.fr = { nom: cases[k].nom || `Rack ${k + 1}`, col: SYN_FR_COLS[k % SYN_FR_COLS.length], k }; });
     out.forEach((n) => { if (!n.loose) return; const it = rpLoose().find((x) => x.id === n.id), k = n.ecl && it ? cases.findIndex((c) => c.id === it.case) : -1;
       n.fr = k >= 0 ? { nom: cases[k].nom || `Rack ${k + 1}`, col: SYN_FR_COLS[k % SYN_FR_COLS.length], k } : { nom: "À ranger", col: "#6b7280", k: 9999, dash: true }; }); // plaques posées au synoptique, pas encore dans un rack : cadre en pointillé
     // Une console sur une loop montre son port Optocore : sans lui, on ne voyait que ses autres ports (Dante, MADI…) alors que la loop y arrive
@@ -11921,6 +11929,19 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       U.ns.forEach((n, i) => { auto[n.id] = { x: Math.round(sx + U.off[i][0]), y: Math.round(sy + U.off[i][1]) }; });
       sx += U.w + GX; sh = Math.max(sh, U.h);
     });
+    // Schéma arrangé à la main + nouveaux appareils (rack ajouté depuis le plan de rack…) : la disposition auto les poserait par-dessus
+    // ceux qu'on a déplacés. Les groupes tout neufs qui chevauchent passent alors sous le schéma, cadres compris (marge de 70 px)
+    const fixedN = nodes.filter((n) => S.pos[n.id]);
+    if (fixedN.length) {
+      const M = 70, hit = (a, b) => a.x < b.x + b.w + M && b.x < a.x + a.w + M && a.y < b.y + b.h + M && b.y < a.y + a.h + M;
+      const freshU = units.filter((U) => U.ns.every((n) => !S.pos[n.id]) && U.ns.some((n) => auto[n.id]));
+      const R = (n) => ({ x: auto[n.id].x, y: auto[n.id].y, w: n.w, h: n.h }), F = fixedN.map((n) => ({ x: S.pos[n.id].x, y: S.pos[n.id].y, w: n.w, h: n.h }));
+      if (freshU.some((U) => U.ns.some((n) => F.some((f) => hit(R(n), f))))) {
+        const all = freshU.flatMap((U) => U.ns), x0 = Math.min(...all.map((n) => auto[n.id].x)), y0 = Math.min(...all.map((n) => auto[n.id].y));
+        const fx = Math.min(...F.map((f) => f.x)), fy = Math.max(...F.map((f) => f.y + f.h)) + 160;
+        all.forEach((n) => { auto[n.id] = { x: auto[n.id].x - x0 + fx, y: auto[n.id].y - y0 + fy }; });
+      }
+    }
     nodes.forEach((n) => { const p = S.pos[n.id] || auto[n.id] || { x: 0, y: 0 }; n.x = p.x; n.y = p.y; });
     return nodes;
   }
@@ -12644,6 +12665,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       // Prise : on tire un câble depuis ses bouts (gauche / droite), on le lâche sur la prise d'arrivée
       if (p.row) { const l = p.row.l, o = l && isOut(l); return `<g class="bxrow">${forExport ? "" : `<title>${esc(p.tip)}</title>`}<rect x="0" y="${y}" width="${n.w}" height="${SYN_ROW}" fill="${k % 2 ? "transparent" : "#f6f8f9"}"/><text x="26" y="${y + 13}" font-size="11" text-anchor="end" fill="${sub}">${p.row.j}</text><text x="34" y="${y + 13}" font-size="12" font-weight="${l ? 600 : 400}" fill="${l ? ink : sub}">${esc(l ? synFit(label(l), n.w - 34 - 52, 12, 600) : "libre")}</text>${l ? `<text x="${n.w - 12}" y="${y + 13}" font-size="11" text-anchor="end" fill="${o ? "#b45309" : sub}"${o ? ' font-weight="700"' : ""}>${o ? "OUT" : "n° " + canal(l)}</text>` : ""}</g>`; }
       if (p.sum && forExport) return `<g><rect x="0" y="${y}" width="${n.w}" height="${SYN_ROW}" fill="${k % 2 ? "transparent" : "#f6f8f9"}"/><text x="12" y="${y + 13}" font-size="11" font-weight="600" fill="${sub}">${esc(p.exp != null ? p.exp : p.nom.replace(/\s*[▸▴]$/, ""))}</text></g>`;
+      if (p.sum && p.hfgo) return `<g class="eclx" data-hfgo style="cursor:pointer"><rect x="0" y="${y}" width="${n.w}" height="${SYN_ROW}" fill="${k % 2 ? "transparent" : "#f6f8f9"}"/><text x="12" y="${y + 13}" font-size="12" font-weight="700" fill="#0e7490">${esc(p.nom)}</text><text x="${n.w - 12}" y="${y + 13}" font-size="11" text-anchor="end" fill="${sub}">ouvrir</text><title>${esc(p.sumTip)}</title></g>`;
       if (p.sum) return `<g class="eclx" data-eclx style="cursor:pointer"><rect x="0" y="${y}" width="${n.w}" height="${SYN_ROW}" fill="${k % 2 ? "transparent" : "#f6f8f9"}"/><text x="12" y="${y + 13}" font-size="12" font-weight="700" fill="#0e7490">${esc(p.nom)}</text><text x="${n.w - 12}" y="${y + 13}" font-size="11" text-anchor="end" fill="${sub}">${/▴/.test(p.nom) ? "" : "détail"}</text><title>${esc(p.sumTip || (/▴/.test(p.nom) ? "Replier le détail des XLR" : "Afficher le détail des XLR et leur patch"))}</title></g>`;
       const pick = !forExport && ((synPickPort && synPickPort.n === n.id && portKey(synPickPort.p) === portKey(p.nom)) || (synTr && synTr.ports.has(n.id + "|" + portKey(p.nom))));
       // Une prise = une marque, du côté où son câble est branché (avant : une à gauche et une à droite, comme deux prises).
@@ -12876,6 +12898,13 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     }
     const n = (nodes || synPlace(synNodes())).find((x) => x.id === synSel);
     if (!n) { side.innerHTML = `${synMontageHtml()}<h3>Synoptique</h3><p class="hint">Touche un appareil pour voir ses ports et ses liaisons. Fais-le glisser pour l'arranger ; « Disposition auto » remet tout en place. Le bouton + qui apparaît à côté de l'appareil tire une liaison vers un autre. À la souris, cliquer-glisser sur le fond sélectionne plusieurs appareils. « + Zone » encadre une partie du schéma (FOH, Monitor, Stage…).</p>`; return; }
+    if (n.kind === "hfrack") { const c = rpState().cases.find((q) => q.id === n.hfc), L = c ? synHfDevs(c) : [], ls = synState().links.filter((l) => (l.a || {}).n === n.id || (l.b || {}).n === n.id);
+      side.innerHTML = `${synMontageHtml()}<h3>${esc(n.title)}</h3><p class="hint" style="margin:0 0 8px">Rack HF vu comme un seul appareil : relie-le ici à la console, au réseau, au secteur. Ses appareils HF se câblent entre eux dans HF › Câblage HF (double-clic ou ligne « Câblage HF ▸ »).</p>
+        <button class="btn small primary" type="button" data-sphfgo>Ouvrir dans Câblage HF</button>
+        <p class="hint" style="margin:10px 0 0">Appareils HF (${L.length})</p><ul>${L.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+        <p class="hint" style="margin:8px 0 0">Liaisons (${ls.length})</p>
+        <div class="actions" style="margin-top:10px;flex-wrap:wrap;gap:4px"><button class="btn small" type="button" data-splink>+ Liaison depuis ici</button>${synState().pos[n.id] ? ` <button class="btn small" type="button" data-spauto>Remettre en place</button>` : ""}<button class="btn small danger" type="button" data-sphfdel>Retirer du synoptique</button></div>`;
+      return; }
     const S = synState(), ls = S.links.filter((l) => (l.a || {}).n === n.id || (l.b || {}).n === n.id);
     const all = synNodes(true), name = (id) => (all.find((x) => x.id === id) || {}).title || "?";
     const loopSel = (cur) => `<label>Loop<select data-sp="loop"><option value="">Hors loop</option>${loops().map((L) => `<option value="${L.id}"${cur && cur.id === L.id ? " selected" : ""}>${esc(L.nom)}</option>`).join("")}</select></label>`;
@@ -13048,10 +13077,20 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     new MutationObserver(synFbLabel).observe($("#synSide"), { childList: true });
     synNavBind();
   }
+  // Rack HF du synoptique → HF › Câblage HF, défilé jusqu'à ce rack
+  function synHfGo(id) {
+    const c = rpState().cases.find((q) => "hr:" + q.id === id); if (!c) return;
+    if (synFullOn()) synFullShow(false, true);
+    setView("hfcab");
+    requestAnimationFrame(() => { const t = [...document.querySelectorAll("#v-hfcab svg text")].find((x) => x.textContent.trim() === (c.nom || "").trim()) || [...document.querySelectorAll("#v-hfcab svg text")].find((x) => c.nom && x.textContent.includes(c.nom));
+      if (t && t.scrollIntoView) t.scrollIntoView({ block: "center", inline: "nearest", behavior: "smooth" }); });
+  }
+  function synHfDevs(c) { return (c.items || []).map((it) => (it.kind === "hf" ? (hfDevById(it.ref) || {}).nom : it.kind === "extra" && isHfExtra(rpExtra(it.ref)) ? (rpExtra(it.ref) || {}).nom : null)).filter(Boolean); }
   function synBind() {
     const host = $("#v-syn");
     host.addEventListener("pointerdown", (e) => { if (e.button === 2) return; // clic droit : menu, pas de glisser
       if (!e.target.closest("#synSvg")) return;
+      const hg = e.target.closest("[data-hfgo]"); if (hg && !synPickPort && !synPick) { e.preventDefault(); synHfGo(hg.closest("g.nd").dataset.nid); return; } // rack HF : ouvrir Câblage HF
       // Suivre un signal : toucher une prise ou un appareil (le fond : on efface)
       if (synFollowOn) { const g = e.target.closest("g.nd"), pr = e.target.closest("g.prt"); e.preventDefault(); if (e.target.closest("[data-eclx]") && g) { synEclToggle(g.dataset.nid); renderSyn(); return; }
         synTrFrom = g ? { n: g.dataset.nid, p: pr ? pr.dataset.port : "" } : null; renderSyn(); return; }
@@ -13197,14 +13236,14 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const rpFill = (t) => {
       const P = rpState(), g = P.cases.map((c) => [c.nom || "Rack", (c.items || []).filter(rpSynable)]).filter(([, L]) => L.length), lo = rpLoose().filter(rpSynable);
       if (lo.length) g.push(["À racker", lo]);
-      const whole = P.cases.filter((c) => rpCaseSynable(c).length);
-      t.innerHTML = `<option value="">+ Du plan de rack</option>` + (whole.length ? `<optgroup label="Rack entier (encadré)">${whole.map((c) => `<option value="case:${esc(c.id)}">${esc(c.nom || "Rack")} · tout le rack (${rpCaseSynable(c).length})</option>`).join("")}</optgroup>` : "") + (g.length ? g.map(([n, L]) => `<optgroup label="${esc(n)}">${L.map((it) => { const m = rpSynMatch(it); return `<option value="${esc(it.id)}">${esc(rpLabel(it))}${m ? ` (relier à ${esc(m.nom || "Élément")})` : ""}</option>`; }).join("")}</optgroup>`).join("") : `<option value="" disabled>Tout le plan de rack est déjà au synoptique</option>`);
+      const whole = P.cases.filter(rpCaseCan);
+      t.innerHTML = `<option value="">+ Du plan de rack</option>` + (whole.length ? `<optgroup label="Rack entier (encadré)">${whole.map((c) => `<option value="case:${esc(c.id)}">${esc(c.nom || "Rack")} · tout le rack${rpCaseHf(c) ? " (HF en un bloc)" : ""}</option>`).join("")}</optgroup>` : "") + (g.length ? g.map(([n, L]) => `<optgroup label="${esc(n)}">${L.map((it) => { const m = rpSynMatch(it); return `<option value="${esc(it.id)}">${esc(rpLabel(it))}${m ? ` (relier à ${esc(m.nom || "Élément")})` : ""}</option>`; }).join("")}</optgroup>`).join("") : `<option value="" disabled>Tout le plan de rack est déjà au synoptique</option>`);
     };
     ["focus", "pointerdown"].forEach((ev) => $("#synAddRp").addEventListener(ev, (e) => rpFill(e.target)));
     $("#synAddRp").addEventListener("change", (e) => {
       const id = e.target.value; e.target.value = ""; if (!id) return;
       if (id.startsWith("case:")) { const c = rpState().cases.find((q) => q.id === id.slice(5)); if (!c) return; const r = rpCaseToSyn(c);
-        synMulti.clear(); const ids = synState().nodes.filter((x) => (c.items || []).some((it) => it.kind === "extra" && it.ref === x.id)).map((x) => x.id); synSetSel(ids); commit(true); notice(rpCaseMsg(c, r));
+        synMulti.clear(); const ids = synState().nodes.filter((x) => (c.items || []).some((it) => it.kind === "extra" && it.ref === x.id)).map((x) => x.id); if ((synState().hfRacks || []).includes(c.id)) ids.unshift("hr:" + c.id); synSetSel(ids); commit(true); notice(rpCaseMsg(c, r));
         requestAnimationFrame(() => { const nd = ids[0] && document.querySelector(`#synSvg g.nd[data-nid="${CSS.escape(ids[0])}"]`); if (nd && nd.scrollIntoView) nd.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); }); return; }
       const f = rpFind(id), it = f ? f.it : rpLoose().find((q) => q.id === id), lab = it ? rpLabel(it) : "", x = it && rpToSyn(it); if (!x) return;
       synSel = x.id; synMulti.clear(); commit(true); notice(x.linked ? `${esc(x.nom)} est maintenant rangé dans le rack (l'élément « ${esc(lab)} » du plan de rack).` : `${esc(x.nom)} ajouté au synoptique (il reste à sa place dans le rack).`);
@@ -13234,6 +13273,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     $("#synZoomIn").addEventListener("click", () => synZoomTo(SYN_ZOOMS.find((z) => z > synZoom + 0.001) || Math.min(SYN_ZMAX, synZoom * 1.25)));
     $("#synZoomOut").addEventListener("click", () => synZoomTo([...SYN_ZOOMS].reverse().find((z) => z < synZoom - 0.001) || Math.max(SYN_ZMIN, synZoom / 1.25)));
     $("#synFit").addEventListener("click", synFit);
+    $("#synStage").addEventListener("dblclick", (e) => { const g = e.target.closest && e.target.closest("#synSvg g.nd"); if (g && g.dataset.nid.startsWith("hr:")) synHfGo(g.dataset.nid); });
     synFullBind();
     $("#synLinks").addEventListener("change", (e) => {
       const tr = e.target.closest("tr[data-lk]"), f = e.target.dataset.sl; if (!tr || !f) return;
@@ -13277,6 +13317,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (e.target.closest("[data-smclear]")) { synMulti.clear(); renderSyn(); return; }
       if (e.target.closest("[data-smzone]")) { $("#synAddZone").click(); return; }
       if (e.target.closest("[data-smauto]")) { synMulti.forEach((id) => { delete S.pos[id]; }); commit(true); return; }
+      if (e.target.closest("[data-sphfgo]") && synSel) { synHfGo(synSel); return; }
+      if (e.target.closest("[data-sphfdel]") && synSel && synSel.startsWith("hr:")) { const S = synState(), id = synSel; S.hfRacks = (S.hfRacks || []).filter((q) => "hr:" + q !== id); S.links.filter((l) => (l.a || {}).n === id || (l.b || {}).n === id).forEach((l) => synDropLink(l.id)); synSel = null; commit(true); return; }
       if (e.target.closest("[data-splink]")) addLink(synSel);
       const zp = e.target.closest("[data-zpre]"), zd = e.target.closest("[data-zdel]");
       if (zp || zd) { const z = (S.zones || []).find((q) => "z:" + q.id === synSel); if (!z) return; if (zp) z.nom = zp.dataset.zpre; else { S.zones = S.zones.filter((q) => q !== z); synSel = null; } commit(true); return; }
@@ -18711,7 +18753,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return [`${c.nom || "Rack"} · U${at}${n > 1 ? " · " + RP_COLN[n][col].toLowerCase() : ""}`, [
       { t: "Ajouter ici", sub: () => optItems(rpAddOptions(), (v) => { const [kind, ref] = v.split("|"); rpPut(c, kind, ref, at, col); }) },
       { t: "Agrandir le rack d'1 U", off: c.u >= 48, fn: () => { c.u++; commit(true); } },
-      rpCaseSynable(c).length && { t: "Mettre tout le rack au synoptique", fn: () => { const r = rpCaseToSyn(c); commit(true); notice(rpCaseMsg(c, r)); } },
+      rpCaseCan(c) && { t: "Mettre tout le rack au synoptique", fn: () => { const r = rpCaseToSyn(c); commit(true); notice(rpCaseMsg(c, r)); } },
       n > 1 && { t: `Séparer en ${n} racks simples`, fn: () => { const b = document.querySelector(`.rpcase[data-rpc="${c.id}"] [data-rpcsplit]`); if (b) b.click(); } },
       "-", { t: "Supprimer ce rack…", danger: true, fn: () => { P.cases = P.cases.filter((x) => x !== c); commit(true); } }]];
   }
