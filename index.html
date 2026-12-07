@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "6a2b82a57d";</script>
+<script>window.PL_VER = "c4194c3141";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -12207,12 +12207,20 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const near = (x, y) => { const i = xs.findIndex((v) => Math.abs(v - x) < 0.6), j = ys.findIndex((v) => Math.abs(v - y) < 0.6); return i < 0 || j < 0 ? -1 : id(i, j); };
     // Tronçons et nœuds déjà pris, comptés par sens (horizontal / vertical) : on peut retirer un câble pour le retracer
     const usedE = new Int32Array(NE), usedH = new Uint16Array(NX * NY), usedV = new Uint16Array(NX * NY);
-    const use = (path, d) => { for (let i = 0; i + 1 < path.length; i++) { const p = path[i], q = path[i + 1], U = p % NX === q % NX ? usedV : usedH; usedE[eIdx(p, q)] += d; U[p] += d; U[q] += d; } };
+    // Faisceau de chaque câble (r.bk, synoptique) : tronçons et nœuds pris par le même faisceau, comptés à part ; un câble suit
+    // volontiers les autres câbles de son faisceau (ce n'est pas un câble étranger qui le longe)
+    const bIdx = new Map(), BOf = reqs.map((r) => (r.bk ? bIdx.get(r.bk) || (bIdx.set(r.bk, bIdx.size + 1), bIdx.size) : 0));
+    const EB = new Map(), NB = new Map(), bget = (M, k) => M.get(k) || 0, badd = (M, k, d) => { const v = (M.get(k) || 0) + d; if (v) M.set(k, v); else M.delete(k); };
+    const use = (path, d, b) => { for (let i = 0; i + 1 < path.length; i++) { const p = path[i], q = path[i + 1], vt = p % NX === q % NX, U = vt ? usedV : usedH; usedE[eIdx(p, q)] += d; U[p] += d; U[q] += d;
+      if (b) { badd(EB, eIdx(p, q) * 4096 + b, d); badd(NB, (p * 2 + (vt ? 1 : 0)) * 4096 + b, d); badd(NB, (q * 2 + (vt ? 1 : 0)) * 4096 + b, d); } } };
+    // Pris par d'autres câbles que ceux du faisceau b
+    const ueF = (ek, b) => usedE[ek] - (b ? bget(EB, ek * 4096 + b) : 0), uH = (q, b) => usedH[q] - (b ? bget(NB, q * 2 * 4096 + b) : 0), uV = (q, b) => usedV[q] - (b ? bget(NB, (q * 2 + 1) * 4096 + b) : 0);
     // A* : coûts, provenance et tas binaire dans des tableaux réutilisés d'un câble à l'autre (tampon = numéro du tracé)
     const NK = NX * NY * 4, G = new Float64Array(NK), FR = new Int32Array(NK), ST = new Int32Array(NK), hk = [], hf = [];
     const dirOf = (vx, vy) => (vx > 0 ? 0 : vx < 0 ? 1 : vy > 0 ? 2 : 3);
     let stamp = 0;
     const route = (r, ri) => {
+      const rb = BOf[ri];
       // Deux ports face à face dans un passage étroit : leurs zones se chevauchent forcément, on n'interdit alors que ce qui ne gêne pas le départ
       const mine = [[r.a.sx, r.a.sy], [r.b.sx, r.b.sy]], hits = (o) => mine.some(([x, y]) => x >= o.x0 && x <= o.x1 && y >= o.y0 && y <= o.y1);
       const nullH = new Set(); Z.forEach((z, zi) => { if (z.k !== ri && hits(z.hard)) nullH.add(zi); });
@@ -12240,7 +12248,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
           if (st.hard.some((zi) => Z[zi].k !== ri && !nullH.has(zi))) continue;
           const crowd = (st.soft.some((zi) => Z[zi].k !== ri) ? 70 : 0) + (st.pz.some((pi) => !myP.has(pi)) ? 220 : 0) + (st.ray.some((xi) => RAY[xi].k !== ri) ? 90 + Math.abs(qx - px) * 2 + Math.max(0, ...st.ray.map((xi) => (RAY[xi].k !== ri ? RAY[xi].c : 0))) : 0) + st.fx;
           const len = Math.abs(qx - px) + Math.abs(qy - py);
-          const ori = nd < 2 ? 1 : 2, un = (usedH[q] ? 1 : 0) | (usedV[q] ? 2 : 0), ue = usedE[ek];
+          const ori = nd < 2 ? 1 : 2, un = (uH(q, rb) ? 1 : 0) | (uV(q, rb) ? 2 : 0), ue = ueF(ek, rb);
           let c = len + crowd + (nd !== d ? 34 : 0) + (ue ? 80 + len * 3 : 0) + (un & (3 - ori) ? 45 : 0) + (un & ori && !ue ? 30 : 0);
           if (q === t && nd !== dEnd) c += 34;
           const nk = q * 4 + nd, ng = gk + c;
@@ -12251,17 +12259,18 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const path = []; for (let k = goal; k !== -1; k = FR[k]) path.unshift(k >> 2);
       return path;
     };
-    const paths = reqs.map((r, ri) => { if (r.fix) return null; const P = route(r, ri); if (P) use(P, 1); return P; });
+    const paths = reqs.map((r, ri) => { if (r.fix) return null; const P = route(r, ri); if (P) use(P, 1, BOf[ri]); return P; });
     // On arrache et on refait : un câble tracé tôt ne voyait pas ceux posés après lui. Chaque câble qui en croise ou en longe un autre
     // est retracé, tous les autres en place (deux câbles qui partent côte à côte du bas d'une console ne se croisent plus deux fois
     // pour rien, Eddy 06/12). Le nouveau tracé coûte au plus autant que l'ancien : on le garde. Deux tours suffisent.
     for (let pass = 0; pass < 2; pass++) reqs.forEach((r, ri) => {
       const P = paths[ri]; if (!P) return;
-      use(P, -1);
+      const b = BOf[ri]; use(P, -1, b);
       // Croisé (un autre câble passe en travers d'une ligne droite du tracé) ou longé (un tronçon partagé) : à retracer ; sinon on le garde
-      const hit = P.some((p, i) => { const q = P[i + 1]; if (q !== undefined && usedE[eIdx(p, q)]) return true; if (!i || q === undefined) return false; const v1 = P[i - 1] % NX === p % NX, v2 = p % NX === q % NX; return v1 === v2 && (v1 ? usedH[p] : usedV[p]) > 0; });
-      if (!hit) { use(P, 1); return; }
-      const Q = route(r, ri) || P; use(Q, 1); paths[ri] = Q;
+      // (les câbles de son faisceau ne comptent pas : il les longe exprès)
+      const hit = P.some((p, i) => { const q = P[i + 1]; if (q !== undefined && ueF(eIdx(p, q), b)) return true; if (!i || q === undefined) return false; const v1 = P[i - 1] % NX === p % NX, v2 = p % NX === q % NX; return v1 === v2 && (v1 ? uH(p, b) : uV(p, b)) > 0; });
+      if (!hit) { use(P, 1, b); return; }
+      const Q = route(r, ri) || P; use(Q, 1, b); paths[ri] = Q;
     });
     const out = reqs.map((r, ri) => {
       if (r.fix) { const f = r.fix.map((v) => [v[0], v[1]]); f.fixed = true; return f; } // éventail déjà tracé (synFan), que synNudge ne décale pas
@@ -12277,7 +12286,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       pts.forEach((p) => { const L = clean.length; if (L && Math.abs(clean[L - 1][0] - p[0]) < 0.01 && Math.abs(clean[L - 1][1] - p[1]) < 0.01) return; if (L >= 2) { const [a, b] = [clean[L - 2], clean[L - 1]]; if ((Math.abs(a[0] - b[0]) < 0.01 && Math.abs(b[0] - p[0]) < 0.01) || (Math.abs(a[1] - b[1]) < 0.01 && Math.abs(b[1] - p[1]) < 0.01)) { clean[L - 1] = p; return; } } clean.push(p); });
       return clean;
     });
-    return synNudge(out, (opt && opt.sp) || 8, opt && opt.ports ? { nodes, ports: portZ.map((z) => z.z) } : null);
+    return synNudge(out, (opt && opt.sp) || 8, opt && opt.ports ? { nodes, ports: portZ.map((z) => z.z), bk: BOf } : null);
   }
   // Câbles côte à côte : quand plusieurs tracés empruntent le même couloir (tronçons alignés qui se recouvrent), on les écarte
   // en voies parallèles espacées de sp, rangées dans l'ordre de leurs départs et arrivées pour ne pas se croiser inutilement.
@@ -12300,22 +12309,28 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const side = (z) => { const P = polys[z.k], a = P[z.i - 1], b = P[z.i + 2], ax = z.h ? 1 : 0; return ((a ? a[ax] : z.c) + (b ? b[ax] : z.c)) / 2 - z.c; };
       // Tronçons voisins trop proches (moins de sp, même s'ils ne sont pas alignés) : on les range aussi en voies autour de leur milieu
       const mid = one.reduce((t, z) => t + z.c, 0) / one.length;
-      one.sort((x, y) => side(x) - side(y) || x.c - y.c || x.k - y.k);
+      // Faisceau : ses câbles restent ensemble dans la voie (rangés au côté moyen du faisceau), serrés à 8 px ; 22 px entre faisceaux
+      const bk = (z) => (env && env.bk && env.bk[z.k]) || 0, bs = new Map();
+      one.forEach((z) => { const b = bk(z); if (b) bs.set(b, [...(bs.get(b) || []), side(z)]); });
+      const bSide = (z) => { const L = bs.get(bk(z)); return L ? L.reduce((t, v) => t + v, 0) / L.length : side(z); };
+      one.sort((x, y) => bSide(x) - bSide(y) || bk(x) - bk(y) || side(x) - side(y) || x.c - y.c || x.k - y.k);
+      // Position de chaque tronçon : écart s, ou serré dans un faisceau, puis centré sur le milieu
+      const offs = (s) => { const o = [0]; for (let j = 1; j < one.length; j++) o.push(o[j - 1] + (bk(one[j]) && bk(one[j]) === bk(one[j - 1]) ? Math.max(6, s * 0.36) : s)); const m = o[o.length - 1] / 2; return o.map((v) => v - m); };
       let best = { s: sp, o: 0 };
       if (env) {
         const inN = (h, c, lo, hi) => env.nodes.some((n) => (h ? c > n.y + 1 && c < n.y + n.h - 1 && hi > n.x + 1 && lo < n.x + n.w - 1 : c > n.x + 1 && c < n.x + n.w - 1 && hi > n.y + 1 && lo < n.y + n.h - 1));
         const inP = (h, c, lo, hi) => env.ports.filter((o) => (h ? c > o.y0 && c < o.y1 && hi > o.x0 && lo < o.x1 : c > o.x0 && c < o.x1 && hi > o.y0 && lo < o.y1)).length;
-        const cost = (s, o) => one.reduce((t, z, j) => {
-          const c = mid + o + (j - (one.length - 1) / 2) * s, P = polys[z.k], ax = z.h ? 0 : 1, a = P[z.i - 1], b = P[z.i + 2];
+        const cost = (s, o) => { const os = offs(s); return one.reduce((t, z, j) => {
+          const c = mid + o + os[j], P = polys[z.k], ax = z.h ? 0 : 1, a = P[z.i - 1], b = P[z.i + 2];
           // le tronçon déplacé, et ses deux voisins qui s'allongent ou raccourcissent jusqu'à lui
           let v = (inN(z.h, c, z.lo, z.hi) ? 1000 : 0) + inP(z.h, c, z.lo, z.hi) * 15;
           [[a, P[z.i]], [b, P[z.i + 1]]].forEach(([e, f]) => { if (!e) return; const lo = Math.min(e[1 - ax], c), hi = Math.max(e[1 - ax], c); if (hi - lo > 2) v += (inN(!z.h, f[ax], lo, hi) ? 1000 : 0) + inP(!z.h, f[ax], lo, hi) * 15; if (hi - lo > 0.5 && hi - lo < 10) v += 20; }); // pas de minuscule décroché
           return t + v;
-        }, 0) + (Math.abs(o) / sp) * 2 + ((sp - s) / sp) * 3;
+        }, 0) + (Math.abs(o) / sp) * 2 + ((sp - s) / sp) * 3; };
         let bc = Infinity;
         [sp, sp * 0.7, sp * 0.5].forEach((s) => [0, -sp / 2, sp / 2, -sp, sp].forEach((o) => { const c = cost(s, o); if (c < bc - 0.01) { bc = c; best = { s, o }; } }));
       }
-      one.forEach((z, j) => shift.set(z.k + ":" + z.i, mid + best.o + (j - (one.length - 1) / 2) * best.s - z.c));
+      const os = offs(best.s); one.forEach((z, j) => shift.set(z.k + ":" + z.i, mid + best.o + os[j] - z.c));
     });
     return polys.map((pts, k) => {
       const P = pts.map((p) => [p[0], p[1]]);
@@ -12362,22 +12377,32 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // Flèche pleine posée sur le câble (au milieu des longs tronçons), dans le sens du signal
   const synChev = (x, y, ang, c) => `<path d="M-6 -5L6 0L-6 5z" fill="${c}" stroke="#fff" stroke-width="1" paint-order="stroke" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang})"/>`;
   const synDuo = (x, y, ang, c) => { const r = (ang * Math.PI) / 180, dx = Math.cos(r) * 8, dy = Math.sin(r) * 8; return synChev(x + dx, y + dy, ang, c) + synChev(x - dx, y - dy, ang + 180, c); };
-  function synFlow2(pts, c, hops) {
+  // Position (0..1) d'une flèche sur un tronçon : t0 décalé de sh px, puis la première place libre à plus de gap px des sauts
+  // xp : points où un autre câble saute par-dessus celui-ci (la flèche ne se pose pas sous un saut)
+  function synFlowT(g, hops, t0, sh, gap, xp) {
+    const hz = g.y0 === g.y1, a = hz ? g.x0 : g.y0, b = hz ? g.x1 : g.y1, lo = Math.min(a, b), hi = Math.max(a, b);
+    const ex = (h) => (typeof h === "number" ? 0 : h.r - SYN_HOP); // saut groupé (plusieurs câbles d'un coup) : plus large
+    const hv = (hops || []).map((h) => [synHv(h), ex(h)]).concat((xp || []).filter(([x, y, e]) => (hz ? Math.abs(y - g.y0) <= e + 1 && x > lo - 30 && x < hi + 30 : Math.abs(x - g.x0) <= e + 1 && y > lo - 30 && y < hi + 30)).map(([x, y, e]) => [hz ? x : y, e])), m = Math.min(0.4, 18 / g.L);
+    const ok = (t) => t >= m && t <= 1 - m && hv.every(([v, e]) => Math.abs(v - (a + (b - a) * t)) >= gap + e);
+    const base = t0 + (sh || 0) / g.L;
+    for (const d of [0, 0.08, -0.08, 0.16, -0.16, 0.25, -0.25, 0.35, -0.35]) { const t = base + d; if (ok(t)) return t; }
+    return Math.min(1 - m, Math.max(m, base));
+  }
+  // sh : décalage (px) le long du tronçon, pour que les flèches des câbles d'un même faisceau ne s'empilent pas
+  function synFlow2(pts, c, hops, sh = 0, xp) {
     let best = null;
     for (let i = 0; i + 1 < pts.length; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], L = Math.abs(x1 - x0) + Math.abs(y1 - y0); if (L >= 50 && (!best || L > best.L)) best = { i, L, x0, y0, x1, y1 }; }
     if (!best) return "";
-    let t = 0.5, x = best.x0 + (best.x1 - best.x0) * t, y = best.y0 + (best.y1 - best.y0) * t;
-    if ((hops[best.i] || []).some((h) => Math.abs(synHv(h) - (best.y0 === best.y1 ? x : y)) < 22)) { t = 0.3; x = best.x0 + (best.x1 - best.x0) * t; y = best.y0 + (best.y1 - best.y0) * t; }
+    const t = synFlowT(best, hops[best.i], 0.5, sh, 22, xp), x = best.x0 + (best.x1 - best.x0) * t, y = best.y0 + (best.y1 - best.y0) * t;
     return synDuo(x, y, best.x1 !== best.x0 ? 0 : 90, c);
   }
-  function synFlow(pts, c, hops) {
+  function synFlow(pts, c, hops, sh = 0, xp) {
     let s = "";
     for (let i = 0; i + 1 < pts.length; i++) {
       const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], L = Math.abs(x1 - x0) + Math.abs(y1 - y0); if (L < 56) continue;
       const ang = x1 > x0 ? 0 : x1 < x0 ? 180 : y1 > y0 ? 90 : -90, n = L > 360 ? 2 : 1;
       for (let k = 1; k <= n; k++) {
-        let t = k / (n + 1), x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
-        if ((hops[i] || []).some((h) => Math.abs(synHv(h) - (y0 === y1 ? x : y)) < 14)) { t += 0.12; x = x0 + (x1 - x0) * t; y = y0 + (y1 - y0) * t; }
+        const t = synFlowT({ x0, y0, x1, y1, L }, hops[i], k / (n + 1), sh, 16, xp), x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
         s += synChev(x, y, ang, c);
       }
     }
@@ -12653,6 +12678,12 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     // Toutes les prises (bouts gauche et droit de chaque ligne de port) : un câble qui n'y est pas branché évite de passer juste devant,
     // sinon on le croit relié (un MADI qui longe les prises d'un switch Dante)
     const ports = synPortEnds(nodes);
+    // Faisceaux (Eddy 07/12, inspiré des schémas ConnectCAD) : les câbles qui vont d'un même flight rack (ou appareil) vers un même
+    // rack (ou appareil) sont un faisceau : ils prennent le même chemin, en nappe serrée, au lieu de s'éparpiller chacun dans son couloir
+    const unitOf = (id) => { const n = byId.get(id); return n && n.frIn ? "fr" + n.fr.k : id; }, bkN = new Map();
+    reqs.forEach((r) => { if (!r.l || r.fix) return; const u = r.ids.map(unitOf); if (u[0] === u[1]) return; r.bk = u.sort().join(">") + (synIsPowerLink(r.l) ? "|p" : ""); bkN.set(r.bk, (bkN.get(r.bk) || 0) + 1); });
+    reqs.forEach((r) => { if (r.bk && bkN.get(r.bk) < 2) delete r.bk; });
+    const bkC = new Map(); reqs.forEach((r) => { if (r.bk) { const i = bkC.get(r.bk) || 0; r.bkI = i; bkC.set(r.bk, i + 1); } });
     const polys = synRouteAll(nodes, reqs, { sp: 22, ports }), hops = synHops(polys);
     polys.forEach((pts) => pts.forEach(([x, y]) => { const B = synEdgeBB || (synEdgeBB = { x0: x, y0: y, x1: x, y1: y }); B.x0 = Math.min(B.x0, x); B.y0 = Math.min(B.y0, y); B.x1 = Math.max(B.x1, x); B.y1 = Math.max(B.y1, y); }));
     synLabSegs = polys.flatMap((pts, k) => pts.slice(1).map((q, i) => { const p = pts[i]; return { x: Math.min(p[0], q[0]) - 3, y: Math.min(p[1], q[1]) - 3, w: Math.abs(q[0] - p[0]) + 6, h: Math.abs(q[1] - p[1]) + 6, k: reqs[k].l ? reqs[k].l.id : reqs[k].lk || "r" + k }; }));
@@ -12664,6 +12695,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       L.pts = [...near, ...reqs.flatMap((r, k) => (r.lk === L.lk ? synLabPts(polys[k]) : []))];
     });
     let lines = "", over = "";
+    const xp = []; polys.forEach((pts, k) => pts.forEach((p, i) => { const q = pts[i + 1]; if (q && Math.abs(p[1] - q[1]) < 0.01) (hops[k][i] || []).forEach((h) => xp.push([synHv(h), p[1], typeof h === "number" ? 0 : h.r - SYN_HOP])); }));
     reqs.forEach((r, k) => {
       const P = PROTOS[r.pr] || PROTOS.Autre, extra = r.hot ? 2 : 0;
       let pts = polys[k], hp = hops[k];
@@ -12672,14 +12704,14 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const d = synPathD(pts, hp), casing = `<path d="${d}" stroke="#fff" stroke-width="${P.w + extra + 5}" fill="none" stroke-linejoin="miter"/>`;
       const fwd = dir === "ba" ? [...pts].reverse() : pts;
       // Aller-retour : une double flèche au milieu du plus long tronçon (plus de flèches serrées contre les ports)
-      const flow = dir ? synFlow(fwd, P.c, dir === "ba" ? fwd.map((_, i) => hp[pts.length - 2 - i] || []) : hp) : r.ring || pow ? "" : synFlow2(pts, P.c, hp);
+      const sh = r.bkI ? r.bkI * 24 : 0, flow = dir ? synFlow(fwd, P.c, dir === "ba" ? fwd.map((_, i) => hp[pts.length - 2 - i] || []) : hp, sh, xp) : r.ring || pow ? "" : synFlow2(pts, P.c, hp, sh, xp);
       const mk = `marker-${dir === "ba" ? "start" : "end"}="url(#ar${synMk(P.c)})"`, both = "";
       const src = dir ? fwd[0] : null, dot = src ? `<circle cx="${src[0].toFixed(1)}" cy="${src[1].toFixed(1)}" r="3.5" fill="${P.c}"/>` : "";
       const body = `${casing}<path d="${d}" ${synStroke(r.pr, extra).replace('stroke-linecap="round"', 'stroke-linecap="butt" stroke-linejoin="miter"')}${dir ? " " + mk : both}/>${flow}${dot}${pow ? synBolt(pts, P.c) : ""}`;
       // Appareil sélectionné : ses câbles ressortent, les autres s'effacent (comme le surlignage d'un circuit)
       const dim = (tr ? !(r.l ? tr.links.has(r.l.id) : r.ring && tr.ring.has(r.lk)) : sel && !synMulti.size && !(r.ids || []).includes(sel)) ? ' opacity="0.2"' : "";
       const nums = r.l && !forExport ? synNumTag(r.a, r.num, P.c) + synNumTag(r.b, r.num, P.c) : "";
-      lines += r.l ? `<g class="ln${r.hot ? " hot" : ""}" data-lk="${r.l.id}"${dim}>${forExport ? "" : `<path d="${d}" stroke="transparent" stroke-width="16" fill="none"/>`}<title>${esc([r.num, r.pr === "Autre" ? "" : r.pr, r.l.cable].filter(Boolean).join(" · "))}</title>${body}${nums}</g>` : `<g class="${r.wc ? "wc" : "ring"}"${dim}>${body}</g>`;
+      lines += r.l ? `<g class="ln${r.hot ? " hot" : ""}" data-lk="${r.l.id}"${r.bk && !forExport ? ` data-bk="${esc(r.bk)}"` : ""}${dim}>${forExport ? "" : `<path d="${d}" stroke="transparent" stroke-width="16" fill="none"/>`}<title>${esc([r.num, r.pr === "Autre" ? "" : r.pr, r.l.cable].filter(Boolean).join(" · "))}</title>${body}${nums}</g>` : `<g class="${r.wc ? "wc" : "ring"}"${dim}>${body}</g>`;
       // Le pont du saut redessiné par-dessus, pour qu'un câble tracé après ne le recouvre pas
       pts.forEach((p, i) => (hp[i] || []).forEach((v) => { const H = synHopArc(p, pts[i + 1], v), a = `M${H.a[0].toFixed(1)} ${H.a[1].toFixed(1)} ${H.arc}`; over += `<g${dim}><path d="${a}" stroke="#fff" stroke-width="${P.w + 5}" fill="none"/><path d="${a}" stroke="${P.c}" stroke-width="${P.w + extra}" fill="none"/></g>`; }));
       const bad = !forExport && synMb && r.l && synMb.mis.get(r.l.id);
