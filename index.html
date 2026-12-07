@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "b32fa1c568";</script>
+<script>window.PL_VER = "da350cc5b4";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -616,6 +616,7 @@ html.synfull-on header.top, html.synfull-on .navs, html.synfull-on nav.spaces, h
 #v-syn.synfull .plan-wrap { position: absolute; inset: 0; display: block; }
 #v-syn.synfull #synStage { position: absolute; inset: 0; max-height: none; border: 0; border-radius: 0; padding: calc(64px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left)); overscroll-behavior: contain; }
 #synStage.panning, #synStage.panning * { cursor: grabbing !important; }
+#v-syn.synfull #synSvg { margin: 0 auto; } /* Ajuster en plein écran : le schéma centré entre les boîtes de gauche et de droite */
 .synfbox { position: absolute; z-index: 3; display: flex; flex-direction: column; max-width: calc(100vw - 16px); max-height: calc(100% - 16px); background: var(--surface); color: var(--ink); border: 1px solid #373737; border-radius: var(--r-md); box-shadow: 0 8px 26px rgb(0 0 0 / 0.28); overflow: hidden; }
 .synfbox[hidden] { display: none; }
 .synfh { flex: none; display: flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 4px 0 0; background: #373737; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
@@ -2641,7 +2642,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     <button id="synPower" class="btn small" type="button" aria-pressed="false" title="Montrer les plaques secteur et les câbles d'alimentation">Secteur</button>
     <button id="synFollow" class="btn small" type="button" aria-pressed="false" title="Toucher une prise ou un appareil : tout le chemin de son signal s'allume (plaques, split, stage rack, loop, consoles, car TV), le reste s'efface">Suivre un signal</button>
     <span class="zoom"><button id="synZoomOut" class="btn small" type="button" aria-label="Dézoomer">−</button><span id="synZoomVal" class="mono">100 %</span><button id="synZoomIn" class="btn small" type="button" aria-label="Zoomer">+</button></span>
-    <button id="synFit" class="btn small" type="button" title="Tout le synoptique à la taille de l'écran (Ctrl ou Cmd + molette, ou deux doigts : zoomer)">Ajuster</button>
+    <button id="synFit" class="btn small" type="button" title="Tout le synoptique à la taille de l'écran. Zoomer : Ctrl ou Cmd + molette, pincer au pavé tactile ou à deux doigts. Se déplacer : molette enfoncée, Maj + glisser ou Espace + glisser sur le fond">Ajuster</button>
     <button id="synFull" class="btn small" type="button" aria-pressed="false" title="Le synoptique sur tout l'écran, outils dans des boîtes flottantes : tout reste modifiable (Échap pour sortir)">Plein écran</button>
   </div>
   <div class="plan-wrap">
@@ -10031,9 +10032,22 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   const rpCaseHf = (c) => (c.items || []).filter((it) => it.kind === "hf" || (it.kind === "extra" && isHfExtra(rpExtra(it.ref)))).length;
   function rpCaseToSyn(c) {
     const r = { added: [], linked: [], hf: rpCaseHf(c), already: (c.items || []).filter((it) => (it.kind === "extra" && !isHfExtra(rpExtra(it.ref))) || it.kind === "rack" || cabPortsOf(it)).length };
-    rpCaseSynable(c).forEach((it) => { const x = rpToSyn(it); if (x) (x.linked ? r.linked : r.added).push(x.nom || "Élément"); });
+    r.newIds = [];
+    rpCaseSynable(c).forEach((it) => { const x = rpToSyn(it); if (x) { (x.linked ? r.linked : r.added).push(x.nom || "Élément"); if (!x.linked) r.newIds.push(x.id); } });
     if (r.hf) { const S = synState(); S.hfRacks = S.hfRacks || []; r.hfNew = !S.hfRacks.includes(c.id); if (r.hfNew) S.hfRacks.push(c.id); }
+    synPinNew([...r.newIds, ...(r.hfNew ? ["hr:" + c.id] : [])]);
     return r;
+  }
+  // Nouveaux appareils dans un synoptique arrangé à la main : la disposition auto les poserait n'importe où, parfois par-dessus
+  // ce qu'on a placé. On les pose une fois, groupés comme la disposition auto les range, sous le schéma, et on garde ces places
+  // (avant, un décalage recalculé à chaque dessin faisait sauter tout le schéma dès qu'on déplaçait un appareil)
+  function synPinNew(ids) {
+    const S = synState(); if (!ids.length || !Object.keys(S.pos || {}).length) return;
+    const set = new Set(ids), nodes = synPlace(synNodes()), fresh = nodes.filter((n) => set.has(n.id) && !S.pos[n.id]), rest = nodes.filter((n) => !set.has(n.id));
+    if (!fresh.length || !rest.length) return;
+    const zs = S.zones || [], x0 = Math.min(...fresh.map((n) => n.x)), y0 = Math.min(...fresh.map((n) => n.y));
+    const fx = Math.min(...rest.map((n) => n.x), ...zs.map((z) => z.x)), fy = Math.max(...rest.map((n) => n.y + n.h), ...zs.map((z) => z.y + z.h)) + 160;
+    fresh.forEach((n) => { S.pos[n.id] = { x: Math.round(n.x - x0 + fx), y: Math.round(n.y - y0 + fy) }; });
   }
   function rpCaseMsg(c, r) {
     const nm = esc(c.nom || "Rack"), parts = [];
@@ -11943,19 +11957,6 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       U.ns.forEach((n, i) => { auto[n.id] = { x: Math.round(sx + U.off[i][0]), y: Math.round(sy + U.off[i][1]) }; });
       sx += U.w + GX; sh = Math.max(sh, U.h);
     });
-    // Schéma arrangé à la main + nouveaux appareils (rack ajouté depuis le plan de rack…) : la disposition auto les poserait par-dessus
-    // ceux qu'on a déplacés. Les groupes tout neufs qui chevauchent passent alors sous le schéma, cadres compris (marge de 70 px)
-    const fixedN = nodes.filter((n) => S.pos[n.id]);
-    if (fixedN.length) {
-      const M = 70, hit = (a, b) => a.x < b.x + b.w + M && b.x < a.x + a.w + M && a.y < b.y + b.h + M && b.y < a.y + a.h + M;
-      const freshU = units.filter((U) => U.ns.every((n) => !S.pos[n.id]) && U.ns.some((n) => auto[n.id]));
-      const R = (n) => ({ x: auto[n.id].x, y: auto[n.id].y, w: n.w, h: n.h }), F = fixedN.map((n) => ({ x: S.pos[n.id].x, y: S.pos[n.id].y, w: n.w, h: n.h }));
-      if (freshU.some((U) => U.ns.some((n) => F.some((f) => hit(R(n), f))))) {
-        const all = freshU.flatMap((U) => U.ns), x0 = Math.min(...all.map((n) => auto[n.id].x)), y0 = Math.min(...all.map((n) => auto[n.id].y));
-        const fx = Math.min(...F.map((f) => f.x)), fy = Math.max(...F.map((f) => f.y + f.h)) + 160;
-        all.forEach((n) => { auto[n.id] = { x: auto[n.id].x - x0 + fx, y: auto[n.id].y - y0 + fy }; });
-      }
-    }
     nodes.forEach((n) => { const p = S.pos[n.id] || auto[n.id] || { x: 0, y: 0 }; n.x = p.x; n.y = p.y; });
     return nodes;
   }
@@ -12968,7 +12969,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     document.addEventListener("keyup", (e) => { if (e.code === "Space") space = false; });
     addEventListener("blur", () => { space = false; });
     st.addEventListener("pointerdown", (e) => {
-      if (e.pointerType !== "mouse" || !(e.button === 1 || (e.button === 0 && space))) return;
+      // Maj + glisser sur le fond : se déplacer, comme dans le chargement 3D (Cmd ou Ctrl + glisser garde le cadre de sélection qui ajoute)
+      const bg = !(e.target.closest && e.target.closest("#synSvg g.nd, #synSvg g.zn, #synSvg g.ln"));
+      if (e.pointerType !== "mouse" || !(e.button === 1 || (e.button === 0 && (space || (e.shiftKey && bg))))) return;
       e.preventDefault(); e.stopPropagation(); pan = { id: e.pointerId, x: e.clientX, y: e.clientY, l: st.scrollLeft, t: st.scrollTop }; st.classList.add("panning");
       try { st.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     }, true);
@@ -12976,10 +12979,16 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const stop = (e) => { if (!pan || e.pointerId !== pan.id) return; e.stopPropagation(); pan = null; st.classList.remove("panning"); };
     st.addEventListener("pointerup", stop, true); st.addEventListener("pointercancel", stop, true);
     st.addEventListener("auxclick", (e) => { if (e.button === 1) e.preventDefault(); });
+    st.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); }); // pas de défilement automatique (Windows) au clic molette
     st.addEventListener("wheel", (e) => {
       if (!(e.ctrlKey || e.metaKey) || !$("#synSvg")) return;
       e.preventDefault(); synZoomTo(synZoom * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * (e.deltaMode ? 0.05 : 0.004)), e.clientX, e.clientY);
     }, { passive: false });
+    // Safari sur Mac : le pincement du pavé tactile arrive en « gesture » (pas en molette) et zoomait toute la page
+    let gz = null;
+    st.addEventListener("gesturestart", (e) => { if (!$("#synSvg")) return; e.preventDefault(); gz = synZoom; }, { passive: false });
+    st.addEventListener("gesturechange", (e) => { if (gz == null) return; e.preventDefault(); synZoomTo(gz * e.scale, e.clientX, e.clientY); }, { passive: false });
+    st.addEventListener("gestureend", (e) => { if (gz != null) e.preventDefault(); gz = null; }, { passive: false });
     const mid = (t) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2, d: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1 });
     st.addEventListener("touchstart", (e) => {
       if (e.touches.length !== 2 || !$("#synSvg")) return;
@@ -13259,7 +13268,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (id.startsWith("case:")) { const c = rpState().cases.find((q) => q.id === id.slice(5)); if (!c) return; const r = rpCaseToSyn(c);
         synMulti.clear(); const ids = synState().nodes.filter((x) => (c.items || []).some((it) => it.kind === "extra" && it.ref === x.id)).map((x) => x.id); if ((synState().hfRacks || []).includes(c.id)) ids.unshift("hr:" + c.id); synSetSel(ids); commit(true); notice(rpCaseMsg(c, r));
         requestAnimationFrame(() => { const nd = ids[0] && document.querySelector(`#synSvg g.nd[data-nid="${CSS.escape(ids[0])}"]`); if (nd && nd.scrollIntoView) nd.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); }); return; }
-      const f = rpFind(id), it = f ? f.it : rpLoose().find((q) => q.id === id), lab = it ? rpLabel(it) : "", x = it && rpToSyn(it); if (!x) return;
+      const f = rpFind(id), it = f ? f.it : rpLoose().find((q) => q.id === id), lab = it ? rpLabel(it) : "", x = it && rpToSyn(it); if (!x) return; if (!x.linked) synPinNew([x.id]);
       synSel = x.id; synMulti.clear(); commit(true); notice(x.linked ? `${esc(x.nom)} est maintenant rangé dans le rack (l'élément « ${esc(lab)} » du plan de rack).` : `${esc(x.nom)} ajouté au synoptique (il reste à sa place dans le rack).`);
       requestAnimationFrame(() => { const nd = document.querySelector(`#synSvg g.nd[data-nid="${CSS.escape(x.id)}"]`); if (nd && nd.scrollIntoView) nd.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); });
     });
