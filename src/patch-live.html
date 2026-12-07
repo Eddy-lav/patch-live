@@ -3749,6 +3749,56 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (col === "ALL" || !a || rackById(a.r)?.console !== "Partagé") return;
     consoleKeys().forEach((k) => { if (k !== col) l.sr[k] = { ...a }; });
   }
+  // ---------- Plateau splitté : un 2e stage rack reçoit le même plateau qu'un autre (split, une console chacun) ----------
+  // r.split = id du rack recopié. Les entrées de r suivent celles du rack recopié dans le même ordre (k-ième entrée → k-ième entrée), sous la console de r.
+  // On patche sur le rack recopié, le split se remplit seul (splitFix, à chaque enregistrement). Au-delà du rack recopié, les entrées du split restent libres (sources à lui).
+  // Une source mise à la main sur un autre rack de la même console garde son entrée.
+  const splitSrc = (r) => { const s = r && r.split ? rackById(r.split) : null; return s && s !== r && !s.split && !s.ports && !r.ports && s.console !== "Partagé" && r.console !== "Partagé" && s.console !== r.console && consoleKeys().includes(r.console) ? s : null; };
+  const splitPairs = (src, r) => { const A = rackInputs(src), B = rackInputs(r); return A.slice(0, B.length).map((z, k) => [z, B[k]]); };
+  const splitFrom = (src, r, c, i) => { const p = splitPairs(src, r).find(([, y]) => y.c === c && y.i === i); return p ? p[0] : null; };
+  // L'entrée de cette colonne est recopiée d'un split : on ne la choisit pas ici, elle suit le rack recopié
+  const srLock = (l, col) => { const a = lineSr(l, col), r = a && rackById(a.r), s = r && splitSrc(r); return s && splitFrom(s, r, a.c, a.i) ? s : null; };
+  const srLockAttr = (l, col) => { const s = srLock(l, col); return s ? ` disabled title="${esc(`Split : suit l'entrée sur ${rackTitle(s)}. On la change sur ${rackTag(s)}.`)}"` : ""; };
+  function splitFix() {
+    state.racks.forEach((r) => {
+      if (r.split && !rackById(r.split)) delete r.split;
+      const src = splitSrc(r); if (!src) return;
+      const k = r.console, P = splitPairs(src, r), map = new Map(P.map(([z, y]) => [z.c + ":" + z.i, y])), inR = new Set(P.map(([, y]) => y.c + ":" + y.i));
+      state.lignes.forEach((l) => {
+        if (!l.sr) l.sr = {};
+        const a = Object.values(l.sr).find((x) => x && x.r === src.id), y = a && map.get(a.c + ":" + a.i), cur = l.sr[k];
+        if (y) { if (!cur || (cur.r === r.id && (cur.c !== y.c || cur.i !== y.i))) l.sr[k] = { r: r.id, c: y.c, i: y.i }; }
+        else if (cur && cur.r === r.id && inR.has(cur.c + ":" + cur.i)) l.sr[k] = null;
+      });
+    });
+  }
+  // Choix « Split de » d'un rack (Réglages racks, Racks et I/O). Rien pour un rack partagé, à ports nommés, ou déjà recopié par un autre
+  function splitSelect(r, attr) {
+    if (r.ports || r.console === "Partagé" || state.racks.some((x) => x.split === r.id)) return "";
+    const cands = state.racks.filter((s) => s !== r && !s.split && !s.ports && s.console !== "Partagé" && s.console !== r.console && rackInputs(s).length), cur = r.split && rackById(r.split);
+    if (!cands.length && !cur) return "";
+    const opts = [["", "Pas un split"], ...cands.map((s) => [s.id, "Split de " + rackTitle(s)]), ...(cur && !cands.includes(cur) ? [[cur.id, "Split de " + rackTitle(cur) + " (inactif)"]] : [])];
+    return `<select ${attr} aria-label="Split de" title="Plateau splitté : ce rack reçoit le même plateau qu'un autre stage rack, ses entrées suivent celles de l'autre">${opts.map(([v, t]) => `<option value="${esc(v)}"${(r.split || "") === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+  }
+  function splitBar(r) {
+    const src = splitSrc(r), copies = state.racks.filter((x) => splitSrc(x) === r);
+    if (copies.length) return `<p class="m8go splitbar"><span class="hint">Plateau splitté : ${copies.map((x) => esc(rackTitle(x))).join(", ")} ${copies.length > 1 ? "reçoivent" : "reçoit"} les mêmes entrées, dans le même ordre.</span></p>`;
+    const sel = splitSelect(r, `data-rsplit="${esc(r.id)}"`), used = state.lignes.some((l) => Object.values(l.sr || {}).some((a) => a && a.r === r.id));
+    if (!sel || (!r.split && used)) return "";
+    return `<p class="m8go splitbar">${sel}<span class="hint">${src ? `Ses entrées suivent celles de ${esc(rackTitle(src))}, dans le même ordre : on patche sur ${esc(rackTag(src))}, celui-ci se remplit tout seul.` : r.split ? "Inactif : ce rack doit être sur une autre console que celui qu'il recopie." : "Même plateau qu'un autre stage rack (split) ? Choisis lequel : ses entrées se recopient ici."}</span></p>`;
+  }
+  function setRackSplit(r, v) {
+    const k = r.console, mine = (l) => { const a = l.sr && l.sr[k]; return a && a.r === r.id; }, had = state.lignes.filter(mine);
+    if (v) r.split = v; else delete r.split;
+    splitFix();
+    const src = splitSrc(r);
+    if (src) {
+      const n = state.lignes.filter((l) => mine(l) && splitFrom(src, r, l.sr[k].c, l.sr[k].i)).length, gone = had.filter((l) => !mine(l)).map((l) => l.source);
+      const kept = state.lignes.filter((l) => Object.values(l.sr || {}).some((x) => x && x.r === src.id) && l.sr[k] && l.sr[k].r !== r.id).map((l) => l.source);
+      notice(`${esc(rackTitle(r))} reçoit le même plateau que ${esc(rackTitle(src))} : ${n} entrée${n > 1 ? "s" : ""} recopiée${n > 1 ? "s" : ""}, elles suivront chaque changement.${gone.length ? ` Retirée${gone.length > 1 ? "s" : ""} de ${esc(rackTag(r))} (pas sur ${esc(rackTag(src))}) : ${gone.map(esc).join(", ")}.` : ""}${kept.length ? ` ${kept.map(esc).join(", ")} ${kept.length > 1 ? "gardent leur" : "garde son"} entrée ${esc(consLabel(k))} sur un autre rack.` : ""}`);
+    } else if (v) notice(`Split inactif : ${esc(rackTitle(r))} doit être sur une autre console que le rack qu'il recopie.`, true);
+    commit(true);
+  }
   // Après un changement de console d'un rack : range chaque adresse sous la bonne console. Renvoie les sources en conflit.
   function rebuildSr() {
     const ks = consoleKeys(), bad = [];
@@ -4042,14 +4092,16 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     let h = `<option value="">—</option>`;
     racksFor(col).forEach((r) => {
       let opts = "";
+      const sp = splitSrc(r);
       rackInputs(r).forEach(({ c, i }) => {
         const k = `${r.id}:${c}:${i}`, who = occ.rack.get(k);
         const mine = cur && kRack(cur) === k;
         if (who && who !== l) return;
+        if (sp && !mine && splitFrom(sp, r, c, i)) return;
         const lbl = `${rackTag(r)} - ${rackShort(r, c, i)}`;
         opts += `<option value="${k}"${mine ? " selected" : ""}>${esc(lbl)}</option>`;
       });
-      if (opts) h += `<optgroup label="${esc(rackTitle(r) + " (" + r.console + ")")}">${opts}</optgroup>`;
+      if (opts) h += `<optgroup label="${esc(rackTitle(r) + " (" + r.console + ")" + (sp ? " · split de " + rackTag(sp) : ""))}">${opts}</optgroup>`;
     });
     return h;
   }
@@ -4087,7 +4139,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       pad: `<td class="more c-pad${l.pad || hasPad(l.micro) ? "" : " nopad"}" data-l="Pad dB"><input type="text" inputmode="numeric" data-f="pad" value="${l.pad ? "-" + Math.abs(l.pad) : ""}" placeholder="${hasPad(l.micro) ? "0" : ""}" aria-label="Pad en dB" title="${hasPad(l.micro) || l.pad ? "Pad en dB" : "Ce micro n'a pas de pad (tu peux quand même en saisir un)"}" style="min-width:64px"></td>`,
       48: `<td class="col-48 more c-48" data-l="48V"><label class="p48"><input type="checkbox" data-f="p48"${l.p48 ? " checked" : ""} aria-label="48V"><span>48V</span></label></td>`,
       box: `<td class="wide" data-l="Boîtier → entrée"><select class="addr${l.box ? "" : " empty"}" data-f="box" aria-label="Boîtier et entrée">${boxOptions(l, occ)}</select></td>`,
-      sr: cols.map((c) => `<td data-l="${esc(c.label)}"><select class="addr${lineSr(l, c.k) ? "" : " empty"}" data-f="sr" data-col="${esc(c.k)}" aria-label="${esc(c.label)}">${rackOptions(l, c.k, occ)}</select></td>`).join(""),
+      sr: cols.map((c) => `<td data-l="${esc(c.label)}"><select class="addr${lineSr(l, c.k) ? "" : " empty"}" data-f="sr" data-col="${esc(c.k)}" aria-label="${esc(c.label)}"${srLockAttr(l, c.k)}>${rackOptions(l, c.k, occ)}</select></td>`).join(""),
       prov: `<td class="more c-prov" data-l="Provenance"><input type="text" data-f="prov" value="${esc(l.prov)}" aria-label="Provenance" autocomplete="off" data-suggest="dlProv" placeholder="—"></td>`,
       notes: `<td class="wide more c-notes" data-l="Notes"><input type="text" data-f="notes" value="${esc(l.notes)}" aria-label="Notes"></td>`
     })}
@@ -4950,7 +5002,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const out = isOut(l), mus = out ? l.dest : l.musicien, mc = musColorOf(mus);
     const sr = !boxShowSr ? "" : out
       ? `<select class="addr bsr${l.out || l.rxv ? "" : " empty"}" data-f="out" style="grid-column: span ${cols.length}" aria-label="Départ de ${esc(l.mix)}" title="Départ (sortie de rack)">${outOptions(l, occ)}</select>`
-      : cols.map((c) => `<select class="addr bsr${lineSr(l, c.k) ? "" : " empty"}" data-f="sr" data-col="${esc(c.k)}" aria-label="${esc(c.label)} de ${esc(l.source)}" title="${esc(c.label)}">${rackOptions(l, c.k, occ)}</select>`).join("");
+      : cols.map((c) => `<select class="addr bsr${lineSr(l, c.k) ? "" : " empty"}" data-f="sr" data-col="${esc(c.k)}" aria-label="${esc(c.label)} de ${esc(l.source)}"${srLockAttr(l, c.k) || ` title="${esc(c.label)}"`}>${rackOptions(l, c.k, occ)}</select>`).join("");
     return `<li class="occ${hit ? " hit" : ""}${mc ? " mc" : ""}" data-id="${l.id}"${mc ? ` style="--mc:${mc}"` : ""}><span class="n">${i}</span><input type="text" class="bname" data-f="${out ? "mix" : "source"}" value="${esc(label(l))}" aria-label="${out ? "Mix" : "Source"} sur ${esc(boxName(b))} → ${i}">${out ? (l.rxv ? `<span class="m bmic bretw"><button type="button" class="bret" data-gorx="${l.id}" title="Renvoi plateau de la voie ${esc(rxvAddr(l.rxv))} (récepteur HF, ne passe pas par la console) · OUT ${esc(l.type)}. Clic : voir le récepteur dans HF" aria-label="Renvoi HF de ${esc(rxvAddr(l.rxv))} : voir le récepteur dans HF">↪ HF</button></span>` : `<span class="m bmic">OUT · ${esc(l.type)}</span>`) : `<input type="text" class="bmic" data-f="micro" value="${esc(l.micro)}" placeholder="micro" aria-label="Micro de ${esc(l.source)}" autocomplete="off" data-suggest="dlMic">`}${sr}<span class="bact"><button type="button" class="bgo" data-goto="${l.id}" title="${out ? "Voir dans Sorties" : "Voir dans le master"}" aria-label="Voir ${esc(label(l))} ${out ? "dans Sorties" : "dans le master"}">↗</button><button type="button" class="bun" data-bunpatch="${l.id}" title="Dépatcher cette entrée (la ${out ? "sortie" : "source"} reste)" aria-label="Dépatcher ${esc(label(l))}">×</button></span></li>`;
   }
   // En-tête des colonnes d'un boîtier quand les stage racks sont affichés
@@ -5030,13 +5082,14 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const o = newOut(name); const [, c, i] = key.split(":"); o.out = { r: rid, c: +c, i: +i };
       state.sorties.push(o);
     } else {
-      const ks = consoleKeys();
-      const col = !ks.length ? "ALL" : r.console === "Partagé" ? ks[0] : r.console;
+      // Case d'un split (plateau splitté) : la source se met sur le rack recopié, le split suit
+      const ks = consoleKeys(), [, qc, qi] = key.split(":"), sp = splitSrc(r), z = sp && splitFrom(sp, r, +qc, +qi), rk = z ? sp : r, k2 = z ? kRack({ r: sp.id, c: z.c, i: z.i }) : key;
+      const col = !ks.length ? "ALL" : rk.console === "Partagé" ? ks[0] : rk.console;
       let l = state.lignes.find((x) => x.source.toLowerCase() === name.toLowerCase() && !lineSr(x, col));
       const created = !l;
       if (!l) { l = newLine(name); state.lignes.push(l); }
-      if (!setSr(l, col, key, occ)) { if (created) state.lignes.pop(); return; }
-      notice(created ? `${esc(l.source)} créée en N° ${canal(l)} du master sur ${esc(rackAddr(lineSr(l, col)))}.` : `${esc(l.source)} (N° ${canal(l)}) placée sur ${esc(rackAddr(lineSr(l, col)))}.`);
+      if (!setSr(l, col, k2, occ)) { if (created) state.lignes.pop(); return; }
+      notice((created ? `${esc(l.source)} créée en N° ${canal(l)} du master sur ${esc(rackAddr(lineSr(l, col)))}.` : `${esc(l.source)} (N° ${canal(l)}) placée sur ${esc(rackAddr(lineSr(l, col)))}.`) + (z ? ` ${esc(rackTag(r))} suit (split).` : ""));
     }
     commit(true);
     const nx = nextKey && document.querySelector(`#rackOut input.quick[data-qk="${nextKey}"][data-qo="${t.dataset.qo}"]`);
@@ -5524,7 +5577,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         <select data-lf="freq" aria-label="Fréquence de la loop"><option value="48"${L.freq === "96" ? "" : " selected"}>48 kHz</option><option value="96"${L.freq === "96" ? " selected" : ""}>96 kHz</option></select>
         ${kindSel}
         <label class="inl">Capacité <input type="number" data-lf="max" min="0" max="4096" inputmode="numeric" value="${max || ""}" aria-label="Capacité en canaux" data-suggest="dlLoopMax" autocomplete="off"></label>
-        <span class="loopsum${max && tot > max ? " over" : ""}">${how}${max ? ` / ${max} · ${tot > max ? `<b>${tot - max} de trop</b>` : `reste ${max - tot}`}` : ""} <span class="hint">(${u.n} appareil${u.n > 1 ? "s" : ""})</span></span>
+        <span class="loopsum${max && tot > max ? " over" : ""}">${how}${max ? ` / ${max} · ${tot > max ? `<b>${tot - max} de trop</b>` : `reste ${max - tot}`}` : ""} <span class="hint">(${u.n} appareil${u.n > 1 ? "s" : ""}${(() => { const cs = (consoleKeys().length ? consoleKeys() : ["ALL"]).filter((k) => consLoop(k) === L); return !cs.length ? "" : cs[0] === "ALL" ? " · la console" : ` · ${cs.length > 1 ? "consoles" : "console"} ${cs.map(consLabel).join(", ")}`; })()})</span></span>
         ${loops().length > 1 ? `<button class="btn small danger" type="button" data-dellp="${L.id}" title="Supprimer cette loop (ses appareils passent hors loop)">×</button>` : ""}</div>`;
     }).join("") + `<datalist id="dlLoopMax"><option value="504">DiGiCo SD, 2 Gb (48 ou 96 kHz)</option><option value="224">DiGiCo SD, fibre 1 Gb à 96 kHz</option><option value="1024">Optocore 2 Gb natif à 48 kHz</option><option value="512">Optocore 2 Gb natif à 96 kHz</option></datalist>
       <details class="hint loophow"><summary>Comment les canaux de la loop sont comptés</summary>
@@ -5535,7 +5588,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     out.innerHTML = racks.map((r) => {
       const ins = rackInputs(r), outs = rackOutputs(r);
       const cons = (split ? ` · ${r.console === "Partagé" ? "Partagé" : "Console " + consLabel(r.console)}` : "") + (rackLoop(r) ? (loops().length > 1 ? ` · ${rackLoop(r).nom}` : "") : " · hors loop");
-      return `<details class="grid-side rackd" data-rd="${r.id}"${closedRacks.has(r.id) ? "" : " open"}><summary><h2>${devImg({ kind: "rack", id: r.id }, 84, 30, undefined, undefined, true)}${esc(rackTitle(r))} <span class="meta">${esc(cons)} · ${r.model === "spectera" ? `${outs.length} entrées (ears) / ${ins.length} sorties (micros)` : `${ins.length} in / ${outs.length} out`}</span></h2></summary><div class="rackgrid">${isM8(r) ? `<p class="m8go"><button class="btn small" type="button" data-go="m8">Patch M8 : routage vers la console →</button><span class="hint">${m8Any(r) ? `blocs à déclarer : in ${esc(m8BlkTxt(r, "in"))} · out ${esc(m8BlkTxt(r, "out"))}` : "bus pas encore routé"}</span></p>` : ""}${rackTable(r, ins, occ.rack, false)}${outs.length ? rackTable(r, outs, occ.out, true) : ""}</div></details>`;
+      return `<details class="grid-side rackd" data-rd="${r.id}"${closedRacks.has(r.id) ? "" : " open"}><summary><h2>${devImg({ kind: "rack", id: r.id }, 84, 30, undefined, undefined, true)}${esc(rackTitle(r))} <span class="meta">${esc(cons)} · ${r.model === "spectera" ? `${outs.length} entrées (ears) / ${ins.length} sorties (micros)` : `${ins.length} in / ${outs.length} out`}</span></h2></summary><div class="rackgrid">${splitBar(r)}${isM8(r) ? `<p class="m8go"><button class="btn small" type="button" data-go="m8">Patch M8 : routage vers la console →</button><span class="hint">${m8Any(r) ? `blocs à déclarer : in ${esc(m8BlkTxt(r, "in"))} · out ${esc(m8BlkTxt(r, "out"))}` : "bus pas encore routé"}</span></p>` : ""}${rackTable(r, ins, occ.rack, false)}${outs.length ? rackTable(r, outs, occ.out, true) : ""}</div></details>`;
     }).join("") + unpatchedTable(occ);
     const hits = query ? state.lignes.filter((l) => matches(l, query)).length : 0;
     $("#searchHint").textContent = query ? (hits ? `${hits} ligne${hits > 1 ? "s" : ""} trouvée${hits > 1 ? "s" : ""}` : "Aucune entrée trouvée") : "";
@@ -7797,7 +7850,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         <td class="devcell" data-l="Visuel"><label class="devpick" title="${r.photo ? "Changer la photo" : "Ajouter une photo de l'appareil (facultatif)"}">${devImg({ kind: "rack", id: r.id }, 136, 48, undefined, undefined, true)}<input type="file" accept="image/*" data-rphoto hidden></label>${r.photo ? `<button class="btn small xdel" type="button" data-rphotodel title="Revenir au pictogramme" aria-label="Retirer la photo">×</button>` : ""}</td>
         <td style="width:70px"><input type="text" data-rf="num" value="${esc(r.num)}" aria-label="ID" placeholder="—" title="ID facultatif (ex. ID Optocore)"></td>
         <td style="min-width:120px"><input type="text" data-rf="nom" value="${esc(r.nom)}" aria-label="Nom" autocomplete="off" data-suggest="dlBqRack"></td>
-        <td style="min-width:110px">${consoleSelect(r)}</td>
+        <td style="min-width:110px">${consoleSelect(r)}${splitSelect(r, 'data-rf="split" style="margin-top:4px"')}</td>
         <td style="min-width:124px"><select data-rf="fmt" aria-label="Format des entrées">${FMT.map(([v, t]) => `<option value="${v}"${f === v ? " selected" : ""}>${t}</option>`).join("")}</select></td>
         ${nums}
         <td style="min-width:110px"><select data-rf="loop" aria-label="Loop">${[["", "Hors loop"], ...loops().map((L) => [L.id, L.nom])].map(([v, t]) => `<option value="${esc(v)}"${(rackLoop(r) ? rackLoop(r).id : "") === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></td>
@@ -7813,6 +7866,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         return `<div class="consrow">${devImg({ kind: "console", cons: k, id: "c:" + k }, 66, 30)}
           <b>${esc(k === "ALL" ? "Console" : "Console " + consLabel(k))}</b>
           <input type="text" data-cmodel="${esc(k)}" value="${esc((S.cons[k] || {}).model || "")}" placeholder="Modèle (ex. DiGiCo SD7)" data-suggest="dlConsModel" autocomplete="off" aria-label="Modèle de la console">
+          <label class="inl" title="Loop (boucle Optocore) de la console : par défaut celle de ses stage racks">Loop <select data-cloop="${esc(k)}" aria-label="Loop de la console ${esc(k === "ALL" ? "" : consLabel(k))}">${[["", "Hors loop"], ...loops().map((L) => [L.id, L.nom])].map(([v, t]) => `<option value="${esc(v)}"${((consLoop(k) || {}).id || "") === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
           <span class="hint">${what}</span>
           ${k === "ALL" ? "" : `<button class="btn small danger xdel" type="button" data-cdel="${esc(k)}" title="Retirer cette console" aria-label="Retirer la console ${esc(consLabel(k))}">×</button>`}${m8ConsCardsHtml(k, S)}</div>`;
       };
@@ -7883,14 +7937,18 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   // Change la console d'un rack et range les entrées des sources sous la bonne colonne du master
   function setRackConsole(r, val) {
-    const old = r.console, snap = JSON.stringify(state.lignes.map((l) => l.sr));
+    const old = r.console, snap = JSON.stringify(state.lignes.map((l) => l.sr)), was = state.racks.map((x) => [x, splitSrc(x)]).filter(([, s]) => s);
     r.console = val;
+    // Un split qui n'a plus de sens (même console, partagé) s'arrête : ses entrées recopiées partent ; il reprend si on revient à deux consoles
+    const stop = was.filter(([x]) => !splitSrc(x));
+    stop.forEach(([x, s]) => { const inR = new Set(splitPairs(s, x).map(([, y]) => y.c + ":" + y.i)); state.lignes.forEach((l) => Object.keys(l.sr || {}).forEach((k) => { const a = l.sr[k]; if (a && a.r === x.id && inR.has(a.c + ":" + a.i)) l.sr[k] = null; })); });
     const bad = rebuildSr();
     if (bad.length) {
       r.console = old; JSON.parse(snap).forEach((sr, k) => { state.lignes[k].sr = sr; });
       notice(`Impossible : ${bad.map(esc).join(", ")} ${bad.length > 1 ? "auraient" : "aurait"} deux entrées pour la même console. Libère d'abord l'une des deux.`, true);
       return false;
     }
+    if (stop.length) notice(`${stop.map(([x]) => esc(rackTitle(x))).join(", ")} ne ${stop.length > 1 ? "recopient" : "recopie"} plus ${esc(rackTitle(stop[0][1]))} : un split doit être sur une autre console que le rack recopié.`);
     return true;
   }
   function onSetupChange(e) {
@@ -7899,10 +7957,12 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (t.id === "consAddName") return;
     if (t.id === "consAddSel") { $("#consAddName").hidden = t.value !== "__autre"; if (t.value === "__autre") $("#consAddName").focus(); return; }
     if (t.dataset.cmadi !== undefined) { const S = synState(), k = t.dataset.cmadi, c = { ...(S.cons[k] || {}) }; c.madi = { ...(c.madi || {}), [t.dataset.slot]: t.checked }; if (!t.checked) delete c.madi[t.dataset.slot]; S.cons[k] = c; commit(true); return; }
+    if (t.dataset.cloop !== undefined) { const S = synState(), k = t.dataset.cloop; S.cons[k] = { ...(S.cons[k] || {}), loopId: t.value }; commit(true); return; }
     if (t.dataset.cmodel !== undefined) { const S = synState(), k = t.dataset.cmodel; S.cons[k] = { ...(S.cons[k] || {}), model: t.value.trim() }; commit(true); return; }
     const rr = t.closest("tr[data-rid]"), br = t.closest("tr[data-bid]");
     if (rr) {
       const r = rackById(rr.dataset.rid); const f = t.dataset.rf;
+      if (f === "split") { setRackSplit(r, t.value); return; }
       const pf = t.dataset.pf, pi = pf && Number(t.closest("[data-pi]").dataset.pi);
       if (pf) {
         const p = r.ports[pi];
@@ -16126,7 +16186,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (b && b !== a && b.setSelectionRange && s0 != null) { try { b.setSelectionRange(s0, s1); } catch (e) { /* case sans sélection */ } }
     }, 0);
   }
-  function commit(rerender) { hfMixFix(); record(); persist(); markSave("dirty"); if (rerender) render(); else renderHeader(); dbxDirty(); }
+  function commit(rerender) { hfMixFix(); splitFix(); record(); persist(); markSave("dirty"); if (rerender) render(); else renderHeader(); dbxDirty(); }
   // Hauteur des onglets collants, pour placer les barres de sélection juste dessous
   function syncNavH() { const n = document.querySelector(".navs"); if (n) { document.documentElement.style.setProperty("--navh", Math.max(0, n.getBoundingClientRect().bottom) + "px"); document.documentElement.style.setProperty("--navstick", n.offsetHeight + "px"); } }
   addEventListener("scroll", syncNavH, { passive: true }); addEventListener("resize", syncNavH);
@@ -16969,7 +17029,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     // Les tableaux de la vue racks se modifient comme le master et les sorties
     const inOut = (e) => !!(e.target.closest && e.target.closest("table.outm"));
     $("#rackOut").addEventListener("click", (e) => { if (inOut(e)) onOutClick(e); else onMasterClick(e); });
-    $("#rackOut").addEventListener("change", (e) => { if (e.target.classList.contains("quick")) return onQuickRack(e); if (inOut(e)) onOutChange(e); else onMasterChange(e); });
+    $("#rackOut").addEventListener("change", (e) => { if (e.target.dataset.rsplit) { const r = rackById(e.target.dataset.rsplit); if (r) setRackSplit(r, e.target.value); return; } if (e.target.classList.contains("quick")) return onQuickRack(e); if (inOut(e)) onOutChange(e); else onMasterChange(e); });
     $("#rackOut").addEventListener("keydown", onMasterKey);
     $("#rackOut").addEventListener("toggle", (e) => { const d = e.target.closest && e.target.closest("details[data-rd]"); if (!d) return; if (d.open) closedRacks.delete(d.dataset.rd); else closedRacks.add(d.dataset.rd); try { localStorage.setItem("patch-live-closedRacks", JSON.stringify([...closedRacks])); } catch (err) { /* ignore */ } }, true);
     $("#hideFree").addEventListener("change", (e) => { hideFree = e.target.checked; try { localStorage.setItem("patch-live-hidefree", hideFree ? "1" : "0"); } catch (err) { /* ignore */ } $("#rackOut").classList.toggle("hidefree", hideFree); });
@@ -18060,6 +18120,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       return { slots, where: boxName(b), addr: boxAddr, set: (x, from, to) => { x.box = { ...to }; } };
     }
     const r = rackById(id); if (!r) return null;
+    if (kind !== "out" && splitSrc(r)) return shiftSpace(kind, splitSrc(r).id, c); // un split suit le rack recopié : on décale celui-là
     const out = kind === "out", map = out ? occ.out : occ.rack;
     const cells = (out ? rackOutputs(r) : rackInputs(r)).filter((z) => !r.ports || z.c === c);
     const slots = cells.map(({ c: cc, i }) => { const a = { r: id, c: cc, i }; return { a, x: map.get(kRack(a)) || null, hs: false }; });
