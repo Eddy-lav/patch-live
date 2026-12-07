@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "e64869779f";</script>
+<script>window.PL_VER = "a256c380ad";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -608,6 +608,46 @@ svg, svg text { letter-spacing: normal; word-spacing: normal; }
 #synSvg rect.prth { fill: transparent; cursor: crosshair; }
   #synSvg rect.prth:hover { fill: rgba(252, 230, 148, 0.75); }
   #synPower[aria-pressed="true"], #synFollow[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+/* Synoptique en plein écran (mode édition) : le schéma prend tout l'écran, les outils flottent dans des boîtes qu'on déplace par leur barre graphite et qu'on replie */
+html.synfull-on, html.synfull-on body { overflow: hidden; }
+html.synfull-on header.top, html.synfull-on .navs, html.synfull-on nav.spaces, html.synfull-on .selbar { display: none !important; }
+#v-syn.synfull { position: fixed; inset: 0; z-index: 46; margin: 0; padding: 0; max-width: none; background: var(--bg); }
+#v-syn.synfull > :not(.plan-wrap):not(.synfbox) { display: none !important; }
+#v-syn.synfull .plan-wrap { position: absolute; inset: 0; display: block; }
+#v-syn.synfull #synStage { position: absolute; inset: 0; max-height: none; border: 0; border-radius: 0; padding: calc(64px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left)); overscroll-behavior: contain; }
+#synStage.panning, #synStage.panning * { cursor: grabbing !important; }
+.synfbox { position: absolute; z-index: 3; display: flex; flex-direction: column; max-width: calc(100vw - 16px); max-height: calc(100% - 16px); background: var(--surface); color: var(--ink); border: 1px solid #373737; border-radius: var(--r-md); box-shadow: 0 8px 26px rgb(0 0 0 / 0.28); overflow: hidden; }
+.synfbox[hidden] { display: none; }
+.synfh { flex: none; display: flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 4px 0 0; background: #373737; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.synfh.drag { cursor: grabbing; }
+.synfh .synfgrip { flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 6px 0 10px; font: 600 var(--fs-sm)/1 var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.synfh .synfgrip svg { flex: none; width: 10px; height: 16px; opacity: 0.6; }
+.synfh button { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 28px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: #fff; font: 600 var(--fs-sm)/1 var(--font-ui); cursor: pointer; }
+.synfh button:hover { background: rgb(255 255 255 / 0.14); }
+.synfh button:focus-visible { outline: 2px solid #f6feaa; outline-offset: -2px; }
+.synfh button.synfx { background: #c1dbe3; color: #373737; }
+.synfh button.synfx:hover { background: #d7e8ee; }
+.synfh button svg { width: 14px; height: 14px; }
+.synfb { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.synfbox.shut .synfb { display: none; }
+.synfbox.shut .synfh button[data-fshut] svg { transform: rotate(-90deg); }
+#synFbT .planbar { margin: 0; padding: 8px; flex-wrap: wrap; gap: 6px; border: 0; background: transparent; position: static; }
+#synFbT { width: 560px; }
+#synFbS { width: 300px; }
+#synFbS .plan-side { border: 0; border-radius: 0; box-shadow: none; margin: 0; position: static; max-height: none; }
+#synFbL { width: min(980px, calc(100vw - 16px)); height: 300px; resize: both; min-width: 260px; min-height: 120px; }
+#synFbL .synfb { padding: 6px 8px; }
+#synFbL.shut { height: auto !important; min-height: 0; resize: none; }
+@media (max-width: 759px) {
+  #synFbT, #synFbS { width: calc(100vw - 16px); }
+  #synFbT .planbar { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+  #synFbS .synfb { max-height: 42vh; }
+  #synFbL { height: 46vh; resize: none; }
+  #v-syn.synfull #synStage { padding: calc(52px + env(safe-area-inset-top)) 12px calc(120px + env(safe-area-inset-bottom)) 12px; }
+}
+#v-syn.synfull #synFull { display: none; }
+.synfh button { gap: 6px; }
+@media print { #v-syn.synfull { position: static; } .synfbox { display: none !important; } }
 /* Suivre un signal : le chemin allumé, le reste estompé ; le panneau liste chaque arrivée (consoles, car TV…) avec les câbles traversés */
 .syn-stage.follow #synSvg g.nd, .syn-stage.follow #synSvg g.prt { cursor: pointer; }
 .syn-stage.follow #synSvg rect.prth { pointer-events: none; }
@@ -2593,6 +2633,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     <button id="synAddLink" class="btn small primary" type="button">+ Liaison</button>
     <button id="synAddNode" class="btn small" type="button" title="Switch, ordinateur record, processeur… tout ce qui n'est pas dans Racks et I/O">+ Élément</button>
     <select id="synAddPlaque" class="btn small" style="padding-right:24px" aria-label="Poser une plaque" title="Plaque secteur ou audio (P20, PS32M…) : posée ici, elle sera « à racker » dans Plans de rack"><option value="">+ Plaque</option></select>
+    <select id="synAddRp" class="btn small" style="padding-right:24px" aria-label="Ajouter un appareil du plan de rack" title="Un appareil rangé dans Plans de rack (convertisseur, switch, ordinateur…) qui n'est pas encore au synoptique"><option value="">+ Du plan de rack</option></select>
     <button id="synAddZone" class="btn small" type="button" title="Encadrer une partie du schéma : FOH, Monitor, Stage…">+ Zone</button>
     <button id="synAddClk" class="btn small" type="button" title="Rosendahl Nanoclocks, Nanosyncs HD ou autre générateur de word clock">+ Horloge</button>
     <button id="synAuto" class="btn small" type="button">Disposition auto</button>
@@ -2600,6 +2641,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     <button id="synPower" class="btn small" type="button" aria-pressed="false" title="Montrer les plaques secteur et les câbles d'alimentation">Secteur</button>
     <button id="synFollow" class="btn small" type="button" aria-pressed="false" title="Toucher une prise ou un appareil : tout le chemin de son signal s'allume (plaques, split, stage rack, loop, consoles, car TV), le reste s'efface">Suivre un signal</button>
     <span class="zoom"><button id="synZoomOut" class="btn small" type="button" aria-label="Dézoomer">−</button><span id="synZoomVal" class="mono">100 %</span><button id="synZoomIn" class="btn small" type="button" aria-label="Zoomer">+</button></span>
+    <button id="synFit" class="btn small" type="button" title="Tout le synoptique à la taille de l'écran (Ctrl ou Cmd + molette, ou deux doigts : zoomer)">Ajuster</button>
+    <button id="synFull" class="btn small" type="button" aria-pressed="false" title="Le synoptique sur tout l'écran, outils dans des boîtes flottantes : tout reste modifiable (Échap pour sortir)">Plein écran</button>
   </div>
   <div class="plan-wrap">
     <div class="plan-stage syn-stage" id="synStage"></div>
@@ -9952,6 +9995,33 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   const rpLoose = () => { const P = rpState(); if (!Array.isArray(P.loose)) P.loose = []; return P.loose; };
   const rpPlaqueTypes = () => RP_FREE.filter((f) => CAB_PORTS[f[3]]);
   const rpExtra = (id) => synState().nodes.find((x) => x.id === id) || null;
+  // Appareils du plan de rack au synoptique : un élément libre nommé (appareil de la banque tapé dans un rack) devient un élément du
+  // synoptique (même nom, même place dans le rack). Plaques, tiroirs, bouchages… restent dans le seul plan de rack
+  const RP_MECA = new Set(["vide", "tiroir", "passe", "trou", "tablette", "distro"]);
+  const RP_SYN_CATS = ["Transport audio et convertisseurs", "Réseau", "Horloge et timecode", "Périphériques et effets", "Ordinateurs et logiciels", "Intercom", "Amplification"];
+  const rpSynable = (it) => !!it && it.kind === "free" && !RP_MECA.has(it.free) && !isEcl(it) && !cabPortsOf(it) && !!String(rpLabel(it) || "").trim();
+  function rpNewSynNode(nom) {
+    const N = synState().nodes, base = String(nom || "Élément").trim(); let v = base, k = 2;
+    while (N.some((x) => (x.nom || "").toLowerCase() === v.toLowerCase())) v = `${base} #${k++}`;
+    const x = { id: nid(), nom: v, type: "", loopId: "" }; N.push(x); return x;
+  }
+  // Le même appareil est peut-être déjà au synoptique sans être rangé dans un rack (ex. « 9650 » au plan de rack, « DN9650 » au synoptique) :
+  // on relie alors l'élément du rack à celui-là (ses câbles restent) au lieu d'en créer un deuxième
+  const rpNorm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+  function rpSynMatch(it) {
+    const lab = rpLabel(it), n = rpNorm(lab), f = faceByName(lab), placed = rpPlaced(); if (!n) return null;
+    const free = synState().nodes.filter((x) => !placed.has("extra:" + x.id) && !isHfExtra(x));
+    const hit = (x) => { const m = rpNorm(x.nom); return m === n ? 3 : f && devType({ kind: "extra", ref: x }) === f ? 2 : m.length >= 3 && n.length >= 3 && (m.includes(n) || n.includes(m)) ? 1 : 0; };
+    const best = Math.max(0, ...free.map(hit)), L = free.filter((x) => best && hit(x) === best);
+    return L.length === 1 ? L[0] : null;
+  }
+  function rpToSyn(it) {
+    if (!rpSynable(it)) return null;
+    let x = rpSynMatch(it);
+    if (x) x = { ...x, linked: true };
+    else { x = rpNewSynNode(rpLabel(it)); if (it.notes && !x.notes) x.notes = it.notes; }
+    it.kind = "extra"; it.ref = x.id; delete it.free; delete it.label; return x;
+  }
   function rpLabel(it) {
     if (it.kind === "rack") { const r = rackById(it.ref); return r ? rackTitle(r) : it.label || "Appareil supprimé"; }
     if (it.kind === "extra") { const x = rpExtra(it.ref); return x ? x.nom || "Élément" : it.label || "Élément supprimé"; }
@@ -10020,6 +10090,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const ft = faceByName(ref);
       it = { id: nid(), kind: "free", free: "autre", label: ref, h: ft && DEV_H[ft] ? Math.max(1, Math.round(DEV_H[ft] / RP_UH)) : 1, at: 1 };
       if (ft && DEV_W[ft] && DEV_W[ft] <= 242 && it.h === 1) it.half = "l";
+      // Appareil de la banque qui se câble (convertisseur, switch, horloge, effet, ordinateur…) : il arrive aussi au synoptique
+      if (banqueNoms(...RP_SYN_CATS).some((nm) => nm.toLowerCase() === ref.toLowerCase())) rpToSyn(it);
     } else {
       if (kind === "newx") { ref = rpNewExtra(ref); if (!ref) return "Appareil inconnu."; kind = "extra"; }
       if (kind === "newh") { // même création que « C'est un appareil connu ? »
@@ -11234,7 +11306,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function ctxRackRear(e, t) {
     const cb = t.closest("#rrSvg g.ln[data-lk]"), dv = t.closest("#rrSvg g.rrdev");
     if (cb) { const id = cb.dataset.lk; rrSel = id; renderRackplan(); return ["Câble", [{ t: "Voir dans le synoptique", fn: () => { setView("syn"); tdFlashSel(`#synLinks tr[data-lk="${id}"]`); } }, rrAutoItem(id, "rr"), "-", { t: "Retirer le câble", danger: true, fn: () => rrDel(id) }].filter(Boolean)]; }
-    if (dv) { const f = rpFind(dv.dataset.rpi); if (!f) return null; rpSel = f.it.id; return [rpLabel(f.it), [{ t: "Voir en face avant", fn: () => rrSetFace("") }, f.it.kind === "hf" || (f.it.kind === "extra" && isHfExtra(rpExtra(f.it.ref))) ? { t: "Voir dans le câblage HF", fn: () => setView("hfcab") } : f.it.kind === "extra" || f.it.kind === "rack" ? { t: "Voir dans le synoptique", fn: () => { synSel = f.it.ref; setView("syn"); } } : null].filter(Boolean)]; }
+    if (dv) { const f = rpFind(dv.dataset.rpi); if (!f) return null; rpSel = f.it.id; return [rpLabel(f.it), [{ t: "Voir en face avant", fn: () => rrSetFace("") }, f.it.kind === "hf" || (f.it.kind === "extra" && isHfExtra(rpExtra(f.it.ref))) ? { t: "Voir dans le câblage HF", fn: () => setView("hfcab") } : f.it.kind === "extra" || f.it.kind === "rack" ? { t: "Voir dans le synoptique", fn: () => { synSel = f.it.ref; setView("syn"); } } : rpSynable(f.it) ? { t: rpSynMatch(f.it) ? `Relier à ${rpSynMatch(f.it).nom || "Élément"} du synoptique` : "Mettre au synoptique", fn: () => { const x = rpToSyn(f.it); if (x) { synSel = x.id; commit(true); setView("syn"); } } } : null].filter(Boolean)]; }
     return null;
   }
   function rrPng() {
@@ -11290,7 +11362,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       ${it.h === 1 ? `<label>Largeur<select data-rpf="half"><option value="">Pleine largeur (19")</option><option value="l"${it.half === "l" ? " selected" : ""}>Demi-rack, à gauche</option><option value="r"${it.half === "r" ? " selected" : ""}>Demi-rack, à droite</option></select></label>` : ""}
       <label>Notes<input type="text" data-rpf="notes" value="${esc(it.notes || "")}" placeholder="ex. face arrière, alim 16 A"></label>
       <p class="hint" id="rpMsg" style="min-height:1em;margin:0"></p>
-      <div class="actions" style="margin-top:8px"><button class="btn small" type="button" data-rpdup title="Ou maintiens Alt et fais glisser l'appareil">Dupliquer</button><button class="btn small danger" type="button" data-rpdel>Retirer du rack</button></div>
+      <div class="actions" style="margin-top:8px"><button class="btn small" type="button" data-rpdup title="Ou maintiens Alt et fais glisser l'appareil">Dupliquer</button>${rpSynable(it) ? (() => { const m = rpSynMatch(it); return m ? `<button class="btn small" type="button" data-rptosyn title="${esc(m.nom || "Élément")} est déjà au synoptique sans être rangé : l'élément du rack devient cet appareil (ses câbles restent)">Relier à ${esc(m.nom || "Élément")} du synoptique</button>` : `<button class="btn small" type="button" data-rptosyn title="L'appareil apparaît au synoptique pour y être câblé (il garde sa place dans le rack)">Mettre au synoptique</button>`; })() : ""}<button class="btn small danger" type="button" data-rpdel>Retirer du rack</button></div>
       ${linked ? `<p class="hint" style="margin:6px 0 0">La copie est un nouvel appareil${it.kind === "rack" ? " dans Racks et I/O, sans patch" : it.kind === "hf" ? " dans l'onglet HF" : " du synoptique"}.</p>` : ""}`;
   }
   function rpPoint(svg, e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
@@ -11353,6 +11425,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     host.addEventListener("click", (e) => {
       const P = rpState();
       const ed = e.target.closest("[data-rpecldel]"); if (ed) { const it = rpLoose().find((x) => x.id === ed.dataset.rpecldel); if (it) { delete it.case; commit(true); } return; }
+      if (e.target.closest("[data-rptosyn]")) { const f = rpSel && rpFind(rpSel); const x = f && rpToSyn(f.it); if (x) { commit(true); notice(x.linked ? `${esc(x.nom)} : l'élément du rack est maintenant l'appareil du synoptique.` : `${esc(x.nom)} est au synoptique : câble-le dans Régie › Synoptique.`); } return; }
       const dup = e.target.closest("[data-rpdup]");
       if (dup) { const f = rpSel && rpFind(rpSel); if (f) { const r = rpDuplicate(f.c, f.it); if (typeof r === "string") { const m = $("#rpMsg"); if (m) m.textContent = r; } } return; }
       const del = e.target.closest("[data-rpcdel]");
@@ -12818,6 +12891,158 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const svg = $("#synSvg"), pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
     return pt.matrixTransform(svg.getScreenCTM().inverse());
   }
+  // Zoom continu : seule la taille du dessin change (pas de nouveau tracé), le point visé reste sous la souris ou les doigts
+  const SYN_ZMIN = 0.2, SYN_ZMAX = 3;
+  function synZoomTo(z, fx, fy) {
+    z = Math.max(SYN_ZMIN, Math.min(SYN_ZMAX, Math.round(z * 100) / 100));
+    const st = $("#synStage"), svg = $("#synSvg"), vb = svg && svg.viewBox && svg.viewBox.baseVal;
+    if (!vb || !vb.width) { synZoom = z; renderSyn(); return; }
+    const r = st.getBoundingClientRect();
+    if (fx == null) { fx = r.left + st.clientWidth / 2; fy = r.top + st.clientHeight / 2; }
+    const sr = svg.getBoundingClientRect(), ux = (fx - sr.left) / (sr.width / vb.width), uy = (fy - sr.top) / (sr.height / vb.height);
+    synZoom = z; svg.setAttribute("width", Math.round(vb.width * z)); svg.setAttribute("height", Math.round(vb.height * z));
+    const nr = svg.getBoundingClientRect();
+    st.scrollLeft += nr.left + ux * z - fx; st.scrollTop += nr.top + uy * z - fy;
+    $("#synZoomVal").textContent = Math.round(z * 100) + " %";
+  }
+  // Ajuster : tout le synoptique dans la partie visible (en plein écran, l'écran entier)
+  function synFit() {
+    const st = $("#synStage"), svg = $("#synSvg"), vb = svg && svg.viewBox && svg.viewBox.baseVal; if (!vb || !vb.width) return;
+    const cs = getComputedStyle(st), px = (k) => parseFloat(cs[k]) || 0;
+    const w = st.clientWidth - px("paddingLeft") - px("paddingRight"), h = (synFullOn() ? st.clientHeight : Math.max(st.clientHeight, innerHeight * 0.7)) - px("paddingTop") - px("paddingBottom");
+    synZoomTo(Math.min(w / vb.width, h / vb.height)); st.scrollLeft = 0; st.scrollTop = 0;
+  }
+  // Se déplacer dans le synoptique : clic molette ou barre d'espace + glisser (souris), deux doigts (téléphone : glisser et pincer), Ctrl ou Cmd + molette (pincer au pavé tactile du Mac) pour zoomer
+  function synNavBind() {
+    const st = $("#synStage"); let pan = null, pinch = null, space = false, raf = 0, want = null;
+    const typing = () => /INPUT|SELECT|TEXTAREA/.test((document.activeElement && document.activeElement.tagName) || "");
+    document.addEventListener("keydown", (e) => { if (e.code === "Space" && view === "syn" && !typing() && $("#synSvg")) { space = true; e.preventDefault(); } });
+    document.addEventListener("keyup", (e) => { if (e.code === "Space") space = false; });
+    addEventListener("blur", () => { space = false; });
+    st.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse" || !(e.button === 1 || (e.button === 0 && space))) return;
+      e.preventDefault(); e.stopPropagation(); pan = { id: e.pointerId, x: e.clientX, y: e.clientY, l: st.scrollLeft, t: st.scrollTop }; st.classList.add("panning");
+      try { st.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    }, true);
+    st.addEventListener("pointermove", (e) => { if (!pan || e.pointerId !== pan.id) return; e.stopPropagation(); st.scrollLeft = pan.l - (e.clientX - pan.x); st.scrollTop = pan.t - (e.clientY - pan.y); }, true);
+    const stop = (e) => { if (!pan || e.pointerId !== pan.id) return; e.stopPropagation(); pan = null; st.classList.remove("panning"); };
+    st.addEventListener("pointerup", stop, true); st.addEventListener("pointercancel", stop, true);
+    st.addEventListener("auxclick", (e) => { if (e.button === 1) e.preventDefault(); });
+    st.addEventListener("wheel", (e) => {
+      if (!(e.ctrlKey || e.metaKey) || !$("#synSvg")) return;
+      e.preventDefault(); synZoomTo(synZoom * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * (e.deltaMode ? 0.05 : 0.004)), e.clientX, e.clientY);
+    }, { passive: false });
+    const mid = (t) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2, d: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1 });
+    st.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 2 || !$("#synSvg")) return;
+      // Un deuxième doigt : on ne déplace plus l'appareil touché par le premier, on navigue
+      if (synDrag) { synDrag = null; renderSyn(); }
+      const m = mid(e.touches); pinch = { z: synZoom, d: m.d, x: m.x, y: m.y }; e.preventDefault();
+    }, { passive: false });
+    st.addEventListener("touchmove", (e) => {
+      if (!pinch || e.touches.length !== 2) return; e.preventDefault();
+      const m = mid(e.touches); st.scrollLeft -= m.x - pinch.x; st.scrollTop -= m.y - pinch.y; pinch.x = m.x; pinch.y = m.y;
+      want = { z: pinch.z * m.d / pinch.d, x: m.x, y: m.y };
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (want) synZoomTo(want.z, want.x, want.y); want = null; });
+    }, { passive: false });
+    const tend = (e) => { if (pinch && e.touches.length < 2) pinch = null; };
+    st.addEventListener("touchend", tend); st.addEventListener("touchcancel", tend);
+  }
+  // Plein écran (mode édition) : le schéma sur tout l'écran ; la barre d'outils, le panneau de l'appareil et le tableau Liaisons
+  // passent dans des boîtes flottantes (les mêmes éléments, déplacés : tout reste modifiable, menus avec recherche compris)
+  let synFullSkip = false, synFullPh = [];
+  const synFullOn = () => { const v = $("#v-syn"); return !!v && v.classList.contains("synfull"); };
+  const synFbKey = () => (innerWidth < 760 ? "tel" : "pc");
+  function synFbMem() { try { return JSON.parse(localStorage.getItem("patch-live-synfull") || "{}") || {}; } catch (e) { return {}; } }
+  function synFbSave() {
+    const all = synFbMem(), o = {};
+    ["T", "S", "L"].forEach((k) => { const b = $("#synFb" + k); if (b && !b.hidden) o[k] = { x: b.offsetLeft, y: b.offsetTop, shut: b.classList.contains("shut") }; });
+    all[synFbKey()] = o; try { localStorage.setItem("patch-live-synfull", JSON.stringify(all)); } catch (e) { /* ignore */ }
+  }
+  // Une boîte reste toujours dans l'écran (au moins sa barre, pour pouvoir la rattraper)
+  function synFbClamp(b) {
+    if (!b || b.hidden) return; const H = $("#v-syn").clientHeight, W = $("#v-syn").clientWidth;
+    let x = b.offsetLeft, y = b.offsetTop; const w = b.offsetWidth, h = b.offsetHeight;
+    x = Math.max(8 - w + 90, Math.min(W - 90, x)); if (w <= W - 16) x = Math.max(8, Math.min(W - 8 - w, x));
+    if (y + h > H - 8) y = H - 8 - h; y = Math.max(8, y);
+    b.style.left = x + "px"; b.style.top = y + "px";
+  }
+  function synFbPlace() {
+    const mem = synFbMem()[synFbKey()] || {}, tel = synFbKey() === "tel", W = $("#v-syn").clientWidth, H = $("#v-syn").clientHeight;
+    const def = { T: { x: 8, y: 8, shut: tel }, S: { x: tel ? 8 : W - 308, y: tel ? H : 8, shut: tel }, L: { x: 8, y: tel ? H - 88 : H, shut: true } };
+    ["T", "S", "L"].forEach((k) => {
+      const b = $("#synFb" + k), p = { ...def[k], ...(mem[k] || {}) };
+      b.classList.toggle("shut", !!p.shut); b.querySelector("[data-fshut]").setAttribute("aria-expanded", String(!p.shut));
+      b.style.left = p.x + "px"; b.style.top = p.y + "px"; synFbClamp(b);
+    });
+  }
+  function synFbOpen(k) { const b = $("#synFb" + k); if (!b || b.hidden) return; b.classList.remove("shut"); b.querySelector("[data-fshut]").setAttribute("aria-expanded", "true"); synFbClamp(b); synFbSave(); }
+  function synFullShow(on, noBack) {
+    const v = $("#v-syn");
+    if (on) {
+      if (synFullOn() || view !== "syn") return;
+      const bar = v.querySelector(".planbar");
+      synFullPh = [[bar, "T"], [$("#synSide"), "S"], [$("#synLinks"), "L"]].map(([el, k]) => { const c = document.createComment("synfull"); el.before(c); $(`#synFb${k} .synfb`).append(el); return [el, c]; });
+      v.classList.add("synfull"); document.documentElement.classList.add("synfull-on");
+      ["T", "S", "L"].forEach((k) => { $("#synFb" + k).hidden = false; });
+      synFbPlace(); synFbLabel();
+      const de = document.documentElement; if (de.requestFullscreen && !document.fullscreenElement) de.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+      try { history.pushState({ v: view, synFull: 1 }, ""); } catch (e) { /* ignore */ }
+      $("#synFbT [data-fexit]").focus({ preventScroll: true });
+      return;
+    }
+    if (!synFullOn()) return;
+    synFbSave();
+    synFullPh.forEach(([el, c]) => c.replaceWith(el)); synFullPh = [];
+    ["T", "S", "L"].forEach((k) => { $("#synFb" + k).hidden = true; });
+    v.classList.remove("synfull"); document.documentElement.classList.remove("synfull-on");
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (history.state && history.state.synFull) { if (noBack) { try { history.replaceState({ v: view }, ""); } catch (e) { /* ignore */ } } else { synFullSkip = true; history.back(); } }
+    if (!noBack) $("#synFull").focus({ preventScroll: true });
+  }
+  // « Précédent » (bouton ou geste du téléphone) : quitte le plein écran sans changer d'onglet
+  function synFullPop() {
+    if (synFullSkip) { synFullSkip = false; return true; }
+    if (!synFullOn()) return false;
+    synFullShow(false, true); return true;
+  }
+  // Titre de la boîte du panneau : l'appareil ou la zone sélectionnés (utile boîte repliée, sur téléphone)
+  function synFbLabel() { const b = $("#synFbS"); if (!b || b.hidden) return; const h = $("#synSide h3"); b.querySelector(".synfgrip span").textContent = (h && h.textContent.trim()) || "Réglages"; }
+  function synFullBind() {
+    const v = $("#v-syn");
+    const GRIP = `<svg viewBox="0 0 10 16" aria-hidden="true"><g fill="currentColor"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></g></svg>`;
+    const CHEV = `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    const X = `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+    [["T", "Outils", `<button type="button" class="synfx" data-fexit title="Quitter le plein écran (Échap)">${X}<span>Quitter</span></button>`], ["S", "Réglages", ""], ["L", "Liaisons", ""]].forEach(([k, t, extra]) => {
+      const b = document.createElement("div"); b.className = "synfbox"; b.id = "synFb" + k; b.hidden = true; b.setAttribute("role", "group"); b.setAttribute("aria-label", t);
+      b.innerHTML = `<div class="synfh"><span class="synfgrip" title="Glisser pour déplacer la boîte">${GRIP}<span>${t}</span></span><button type="button" data-fshut aria-expanded="true" title="Replier ou déplier" aria-label="Replier ou déplier ${t}">${CHEV}</button>${extra}</div><div class="synfb"></div>`;
+      v.append(b);
+    });
+    v.addEventListener("click", (e) => {
+      const b = e.target.closest(".synfbox button[data-fshut], .synfbox button[data-fexit]"); if (!b) return;
+      if (b.dataset.fexit != null) { synFullShow(false); return; }
+      const box = b.closest(".synfbox"), shut = !box.classList.contains("shut"); box.classList.toggle("shut", shut); b.setAttribute("aria-expanded", String(!shut)); synFbClamp(box); synFbSave();
+    });
+    // Glisser une boîte par sa barre (souris, doigt, stylet)
+    let fd = null;
+    v.addEventListener("pointerdown", (e) => {
+      const h = e.target.closest(".synfh"); if (!h || e.target.closest("button") || e.button > 0) return;
+      const b = h.parentElement; e.preventDefault(); e.stopPropagation();
+      fd = { b, h, id: e.pointerId, dx: e.clientX - b.offsetLeft, dy: e.clientY - b.offsetTop }; h.classList.add("drag");
+      v.append(b); // la boîte prise passe devant les autres
+      try { h.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    });
+    v.addEventListener("pointermove", (e) => { if (!fd || e.pointerId !== fd.id) return; fd.b.style.left = e.clientX - fd.dx + "px"; fd.b.style.top = e.clientY - fd.dy + "px"; });
+    const end = (e) => { if (!fd || e.pointerId !== fd.id) return; fd.h.classList.remove("drag"); synFbClamp(fd.b); fd = null; synFbSave(); };
+    v.addEventListener("pointerup", end); v.addEventListener("pointercancel", end);
+    // Double-clic sur la barre : replier / déplier
+    v.addEventListener("dblclick", (e) => { const h = e.target.closest(".synfh"); if (!h || e.target.closest("button")) return; h.querySelector("[data-fshut]").click(); });
+    $("#synFull").addEventListener("click", () => synFullShow(true));
+    addEventListener("resize", () => { if (synFullOn()) ["T", "S", "L"].forEach((k) => synFbClamp($("#synFb" + k))); });
+    if (window.ResizeObserver) { const ro = new ResizeObserver((es) => es.forEach((x) => { if (!fd) synFbClamp(x.target); })); ["T", "S", "L"].forEach((k) => ro.observe($("#synFb" + k))); }
+    new MutationObserver(synFbLabel).observe($("#synSide"), { childList: true });
+    synNavBind();
+  }
   function synBind() {
     const host = $("#v-syn");
     host.addEventListener("pointerdown", (e) => { if (e.button === 2) return; // clic droit : menu, pas de glisser
@@ -12939,16 +13164,17 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") { e.preventDefault(); synSetSel(synPlace(synNodes()).map((q) => q.id)); renderSyn(); }
       else if (e.key === "Escape" && synFollowOn) synFollowSet(false);
       else if (e.key === "Escape" && (synMulti.size || synSel)) { synMulti.clear(); synSel = null; renderSyn(); }
+      else if (e.key === "Escape" && synFullOn()) synFullShow(false);
     });
     $("#synFollow").addEventListener("click", () => synFollowSet(!synFollowOn));
     $("#synSide").addEventListener("click", (e) => {
       if (e.target.closest("[data-trstop]")) { synFollowSet(false); return; }
       const g = e.target.closest("[data-mbgo]"); if (!g) return; const v = g.dataset.mbgo;
-      if (v === "clk") { const c = $("#synClock"); if (c) c.scrollIntoView({ block: "start", behavior: "smooth" }); return; }
-      if (v.startsWith("lk:")) { const tr = $(`#synLinks tr[data-lk="${CSS.escape(v.slice(3))}"]`); if (tr) { tr.scrollIntoView({ block: "center", behavior: "smooth" }); tdFlashBox(tr); } return; }
+      if (v === "clk") { synFullShow(false, true); const c = $("#synClock"); if (c) c.scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+      if (v.startsWith("lk:")) { if (synFullOn()) synFbOpen("L"); const tr = $(`#synLinks tr[data-lk="${CSS.escape(v.slice(3))}"]`); if (tr) { tr.scrollIntoView({ block: "center", behavior: "smooth" }); tdFlashBox(tr); } return; }
       synSel = v; synMulti.clear(); renderSyn(); const nd = document.querySelector(`#synSvg g.nd[data-nid="${CSS.escape(v)}"]`); if (nd && nd.scrollIntoView) nd.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
     });
-    const addLink = (from) => { const S = synState(); S.links.push({ id: nid(), a: { n: from || "", p: "" }, b: { n: "", p: "" }, proto: "", cable: "" }); commit(true); const tr = $("#synLinks tbody tr:last-child"); if (tr) { tr.scrollIntoView({ block: "nearest" }); const f = tr.querySelector(from ? '[data-sl="ap"]' : '[data-sl="an"]'); if (f) f.focus(); } };
+    const addLink = (from) => { if (synFullOn()) synFbOpen("L"); const S = synState(); S.links.push({ id: nid(), a: { n: from || "", p: "" }, b: { n: "", p: "" }, proto: "", cable: "" }); commit(true); const tr = $("#synLinks tbody tr:last-child"); if (tr) { tr.scrollIntoView({ block: "nearest" }); const f = tr.querySelector(from ? '[data-sl="ap"]' : '[data-sl="an"]'); if (f) f.focus(); } };
     $("#synAddLink").addEventListener("click", () => addLink(synSel && !synSel.startsWith("z:") ? synSel : ""));
     $("#synAddZone").addEventListener("click", () => {
       const S = synState(); S.zones = S.zones || [];
@@ -12962,6 +13188,19 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     });
     $("#synAddPlaque").addEventListener("focus", (e) => { const t = e.target; if (t.options.length > 1) return; const g = {}; rpPlaqueTypes().forEach((f) => (g[f[4] || "Autres"] = g[f[4] || "Autres"] || []).push(f)); t.insertAdjacentHTML("beforeend", Object.entries(g).map(([k, L]) => `<optgroup label="${esc(k)}">${L.map(([id, tt, u]) => `<option value="${id}">${esc(tt)} · ${u} U</option>`).join("")}</optgroup>`).join("") + `<optgroup label="Éclatés (câbles, sans U)">${ECL_TYPES.map(([id, tt]) => `<option value="${id}">${esc(tt)}</option>`).join("")}</optgroup>`); });
     $("#synAddPlaque").addEventListener("change", (e) => { const k = e.target.value; e.target.value = ""; if (ECL_TYPES.some((q) => q[0] === k)) { const it = { id: nid(), kind: "free", free: k, h: 1, at: 1 }; rpLoose().push(it); synSel = it.id; commit(true); return; } const fr = RP_FREE.find((f) => f[0] === k); if (!fr) return; const it = { id: nid(), kind: "free", free: k, h: fr[2], at: 1 }; rpLoose().push(it); if (rpPlaqueTypes().some((f) => f[0] === k) && cabPortsOf(it).every(([, , p, t]) => isPowProto(cabProto({ p, t }) || "")) && !synPowerGet()) $("#synPower").click(); synSel = it.id; commit(true); });
+    // Appareils du plan de rack pas encore au synoptique, rangés par flight rack (la liste se refait à chaque ouverture)
+    const rpFill = (t) => {
+      const P = rpState(), g = P.cases.map((c) => [c.nom || "Rack", (c.items || []).filter(rpSynable)]).filter(([, L]) => L.length), lo = rpLoose().filter(rpSynable);
+      if (lo.length) g.push(["À racker", lo]);
+      t.innerHTML = `<option value="">+ Du plan de rack</option>` + (g.length ? g.map(([n, L]) => `<optgroup label="${esc(n)}">${L.map((it) => { const m = rpSynMatch(it); return `<option value="${esc(it.id)}">${esc(rpLabel(it))}${m ? ` (relier à ${esc(m.nom || "Élément")})` : ""}</option>`; }).join("")}</optgroup>`).join("") : `<option value="" disabled>Tout le plan de rack est déjà au synoptique</option>`);
+    };
+    ["focus", "pointerdown"].forEach((ev) => $("#synAddRp").addEventListener(ev, (e) => rpFill(e.target)));
+    $("#synAddRp").addEventListener("change", (e) => {
+      const id = e.target.value; e.target.value = ""; if (!id) return;
+      const f = rpFind(id), it = f ? f.it : rpLoose().find((q) => q.id === id), lab = it ? rpLabel(it) : "", x = it && rpToSyn(it); if (!x) return;
+      synSel = x.id; synMulti.clear(); commit(true); notice(x.linked ? `${esc(x.nom)} est maintenant rangé dans le rack (l'élément « ${esc(lab)} » du plan de rack).` : `${esc(x.nom)} ajouté au synoptique (il reste à sa place dans le rack).`);
+      requestAnimationFrame(() => { const nd = document.querySelector(`#synSvg g.nd[data-nid="${CSS.escape(x.id)}"]`); if (nd && nd.scrollIntoView) nd.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); });
+    });
     $("#synAddNode").addEventListener("click", () => { const x = { id: nid(), nom: "Switch Dante", type: "Réseau", loopId: "" }; synState().nodes.push(x); synSel = x.id; commit(true); const i = $('#synSide [data-sp="nom"]'); if (i) { i.focus(); i.select(); } });
     $("#synAuto").addEventListener("click", () => { synState().pos = {}; commit(true); });
     $("#synTrace").addEventListener("change", (e) => { try { localStorage.setItem("patch-live-syntrace", e.target.value); } catch (err) {} renderSyn(); });
@@ -12983,8 +13222,10 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       }
       commit(true);
     });
-    $("#synZoomIn").addEventListener("click", () => { synZoom = SYN_ZOOMS[Math.min(SYN_ZOOMS.length - 1, SYN_ZOOMS.indexOf(synZoom) + 1)]; renderSyn(); });
-    $("#synZoomOut").addEventListener("click", () => { synZoom = SYN_ZOOMS[Math.max(0, SYN_ZOOMS.indexOf(synZoom) - 1)]; renderSyn(); });
+    $("#synZoomIn").addEventListener("click", () => synZoomTo(SYN_ZOOMS.find((z) => z > synZoom + 0.001) || Math.min(SYN_ZMAX, synZoom * 1.25)));
+    $("#synZoomOut").addEventListener("click", () => synZoomTo([...SYN_ZOOMS].reverse().find((z) => z < synZoom - 0.001) || Math.max(SYN_ZMIN, synZoom / 1.25)));
+    $("#synFit").addEventListener("click", synFit);
+    synFullBind();
     $("#synLinks").addEventListener("change", (e) => {
       const tr = e.target.closest("tr[data-lk]"), f = e.target.dataset.sl; if (!tr || !f) return;
       const l = synState().links.find((x) => x.id === tr.dataset.lk); if (!l) return;
@@ -16377,6 +16618,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     densApply(); if (view === "hf") hfGrowAll($("#v-hf")); stickHeads();
   }
   function setView(v, fromHistory) {
+    if (v !== "syn" && synFullOn()) synFullShow(false, true);
     if (v === "master" && !showMaster) v = "racks";
     if (roAll && (v === "todo" || v === "journal")) v = "infos"; // pas dans le lien partagé
     if (!fromHistory && view && v !== view) { try { history.pushState({ v }, ""); } catch (e) { /* ignore */ } }
@@ -18453,6 +18695,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         it.kind === "rack" && { t: "Voir dans Racks et I/O", fn: () => showRack(it.ref) },
         it.kind === "rack" && { t: "Réglages de l'appareil", fn: () => { setView("materiel"); showSetupRow(`button[data-delrack="${it.ref}"]`); } },
         it.kind === "extra" && (isHfExtra(rpExtra(it.ref)) ? { t: "Voir dans le câblage HF", fn: () => setView("hfcab") } : { t: "Voir dans le synoptique", fn: () => { synSel = it.ref; setView("syn"); } }),
+        rpSynable(it) && { t: rpSynMatch(it) ? `Relier à ${rpSynMatch(it).nom || "Élément"} du synoptique` : "Mettre au synoptique", fn: () => { const x = rpToSyn(it); if (x) { synSel = x.id; commit(true); setView("syn"); } } },
         "-", { t: "Retirer du rack", fn: () => { c.items = c.items.filter((i) => i !== it); rpSel = null; commit(true); } }]];
     }
     const p = rpPoint(svg, e), col = Math.max(0, Math.min(n - 1, Math.floor(p.x / (RP_CW + RP_GAP)))), at = Math.max(1, Math.min(c.u, Math.floor((p.y - RP_TOP) / RP_UH) + 1));
@@ -19213,6 +19456,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   if (!RO) try { history.replaceState({ v: view, base: true }, ""); history.pushState({ v: view }, ""); } catch (e) { /* ignore */ }
   addEventListener("popstate", (e) => {
     if (chLivePop()) return;
+    if (synFullPop()) return;
     const st = e.state || {};
     if (st.base) {
       try { history.pushState({ v: view }, ""); } catch (err) { /* ignore */ }
