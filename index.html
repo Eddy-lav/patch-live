@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "af756a2bd8";</script>
+<script>window.PL_VER = "c7e03226dc";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -2633,7 +2633,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     <button id="synAddLink" class="btn small primary" type="button">+ Liaison</button>
     <button id="synAddNode" class="btn small" type="button" title="Switch, ordinateur record, processeur… tout ce qui n'est pas dans Racks et I/O">+ Élément</button>
     <select id="synAddPlaque" class="btn small" style="padding-right:24px" aria-label="Poser une plaque" title="Plaque secteur ou audio (P20, PS32M…) : posée ici, elle sera « à racker » dans Plans de rack"><option value="">+ Plaque</option></select>
-    <select id="synAddRp" class="btn small" style="padding-right:24px" aria-label="Ajouter un appareil du plan de rack" title="Un appareil rangé dans Plans de rack (convertisseur, switch, ordinateur…) qui n'est pas encore au synoptique"><option value="">+ Du plan de rack</option></select>
+    <select id="synAddRp" class="btn small" style="padding-right:24px;max-width:180px" aria-label="Ajouter un appareil du plan de rack" title="Un appareil rangé dans Plans de rack (convertisseur, switch, ordinateur…) qui n'est pas encore au synoptique"><option value="">+ Du plan de rack</option></select>
     <button id="synAddZone" class="btn small" type="button" title="Encadrer une partie du schéma : FOH, Monitor, Stage…">+ Zone</button>
     <button id="synAddClk" class="btn small" type="button" title="Rosendahl Nanoclocks, Nanosyncs HD ou autre générateur de word clock">+ Horloge</button>
     <button id="synAuto" class="btn small" type="button">Disposition auto</button>
