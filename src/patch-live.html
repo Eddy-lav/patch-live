@@ -11812,7 +11812,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // Dans chaque étage, les appareils sont rangés sous ceux auxquels ils sont reliés (ordre barycentrique, comme les logiciels de schéma),
   // ce qui supprime la plupart des croisements. Les appareils d'un même flight rack restent côte à côte dans leur cadre.
   // Un appareil déplacé à la main garde sa place.
-  function synPlace(nodes) {
+  function synPlace(nodes, gaps) {
     const S = synState(), auto = {};
     const frCount = new Map(); nodes.forEach((n) => { if (n.fr) frCount.set(n.fr.k, (frCount.get(n.fr.k) || 0) + 1); });
     nodes.forEach((n) => { n.frIn = !!(n.fr && (!n.loop || frCount.get(n.fr.k) > 1)); });
@@ -11841,7 +11841,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const fr = U.fr != null, pad = fr ? SYN_FR_PAD : 0, per = U.ns.length > 4 ? 3 : U.ns.length, rowsN = [];
       for (let i = 0; i < U.ns.length; i += per) rowsN.push(U.ns.slice(i, i + per));
       let y = fr ? SYN_FR_TOP : 0, w = 0; U.off = [];
-      rowsN.forEach((R) => { let x = pad; R.forEach((n) => { U.off.push([x, y]); x += n.w + IN; }); w = Math.max(w, x - IN + pad); y += Math.max(...R.map((n) => n.h)) + 56; });
+      // Entre deux appareils voisins du rack : 80 px, ou plus quand beaucoup de câbles partent dans ce couloir (gaps, voir synCorridors)
+      rowsN.forEach((R) => { let x = pad; R.forEach((n, i) => { U.off.push([x, y]); if (i < R.length - 1) x += n.w + ((gaps && gaps.get(n.id)) || IN); else x += n.w + IN; }); w = Math.max(w, x - IN + pad); y += Math.max(...R.map((n) => n.h)) + 56; });
+      U.rows = rowsN;
       U.w = w; U.h = y - 56 + (fr ? SYN_FR_PAD : 0);
     });
     units.forEach((U, i) => { U.i0 = i; });
@@ -11943,8 +11945,40 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       U.ns.forEach((n, i) => { auto[n.id] = { x: Math.round(sx + U.off[i][0]), y: Math.round(sy + U.off[i][1]) }; });
       sx += U.w + GX; sh = Math.max(sh, U.h);
     });
+    // Couloirs trop étroits entre deux appareils voisins d'un flight rack : on refait la disposition une fois, couloirs élargis
+    if (!gaps) { const g = synCorridors(nodes, units.filter((U) => U.rows), auto, IN); if (g.size) return synPlace(nodes, g); }
     nodes.forEach((n) => { const p = S.pos[n.id] || auto[n.id] || { x: 0, y: 0 }; n.x = p.x; n.y = p.y; });
     return nodes;
+  }
+  // Couloir entre deux appareils côte à côte dans un flight rack (Eddy 07/12 : « prises face à face dans un flight rack serré ») :
+  // les câbles des prises du côté droit de l'un et du côté gauche de l'autre y descendent ou y montent chacun dans sa voie.
+  // À 80 px, il n'y a de place que pour une voie hors des zones gardées devant les prises : deux câbles s'y partageaient la voie,
+  // l'écartement les poussait devant les prises d'en face, et deux prises face à face semblaient reliées entre elles.
+  // On compte les câbles qui passent dans chaque couloir (disposition automatique, jamais les positions posées à la main)
+  // et on élargit : 36 px gardés de chaque côté, puis une voie tous les 22 px (écartement de synNudge).
+  function synCorridors(nodes, units, auto, IN) {
+    const S = synState(), gaps = new Map(), showPow = synPowerGet(), byId = new Map(nodes.map((n) => [n.id, n]));
+    const at = (n) => ({ ...n, x: auto[n.id].x, y: auto[n.id].y });
+    const P = new Map(nodes.filter((n) => auto[n.id]).map((n) => [n.id, at(n)]));
+    // Côté où part chaque bout de câble, comme au tracé (synAnchor, sinon synSide)
+    const side = new Map(); // id → { r: [y…], l: [y…] }
+    const put = (id, dir, y, other) => { const s = side.get(id) || { r: [], l: [] }; (dir > 0 ? s.r : s.l).push({ y, other }); side.set(id, s); };
+    S.links.forEach((l) => {
+      if (l.aff === "renvoi" || (!showPow && synIsPowerLink(l))) return;
+      const A = P.get((l.a || {}).n), B = P.get((l.b || {}).n); if (!A || !B || A === B) return;
+      [[A, l.a.p, B], [B, l.b.p, A]].forEach(([n, p, o]) => { const a = synAnchor(n, p, o); if (a.dir) put(n.id, a.dir, a.y, o.id); else { const f = synSide(n, o); if (f.vx) put(n.id, f.vx, f.y, o.id); } });
+    });
+    units.forEach((U) => U.rows.forEach((R) => R.forEach((n, i) => {
+      const m = R[i + 1]; if (!m || !byId.has(n.id)) return;
+      const a = (side.get(n.id) || { r: [] }).r, b = (side.get(m.id) || { l: [] }).l;
+      // Câble direct entre les deux voisins, prises à la même hauteur : tout droit, il ne prend pas de voie
+      const straight = (e, f) => e.other === m.id && f.some((x) => x.other === n.id && Math.abs(x.y - e.y) < 8);
+      // (un câble direct qui change de hauteur ne prend qu'une voie : compté une fois, du côté de n)
+      const k = a.filter((e) => !straight(e, b)).length + b.filter((e) => e.other !== n.id).length;
+      const w = Math.min(300, 66 + 22 * k);
+      if (w > IN) gaps.set(n.id, w);
+    })));
+    return gaps;
   }
   const synCenter = (n) => [n.x + n.w / 2, n.y + n.h / 2];
   function synClip(n, tx, ty) {
@@ -12069,6 +12103,25 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const obs = nodes.map((n) => ({ x0: n.x - M, y0: n.y - M, x1: n.x + n.w + M, y1: n.y + n.h + M }));
     const inside = (x, y) => obs.some((o) => x > o.x0 + 0.5 && x < o.x1 - 0.5 && y > o.y0 + 0.5 && y < o.y1 - 0.5);
     reqs.forEach((r) => [r.a, r.b].forEach((p) => { p.x = Math.round(p.x * 2) / 2; p.y = Math.round(p.y * 2) / 2; p.sx = p.x + p.vx * STUB; p.sy = p.y + p.vy * STUB; }));
+    // Plusieurs câbles qui sortent du même côté d'un appareil et partent tous vers le bas (ou tous vers le haut) : bouts en escalier,
+    // la prise la plus basse tourne la première, au plus près, les suivantes chacune 16 px plus loin. Chaque câble a sa voie, aucun
+    // ne passe devant la prise d'un autre ni ne le croise, et ils ne se collent plus à 10 px dans un couloir de flight rack
+    if (opt && opt.ports) {
+      const grp = new Map();
+      reqs.forEach((r) => { if (r.fix || !r.ids) return; [[r.a, r.b, r.ids[0]], [r.b, r.a, r.ids[1]]].forEach(([p, q, nid]) => {
+        if (!p.vx || Math.abs(q.y - p.y) < 30) return;
+        const dn = q.y > p.y ? 1 : -1, k = nid + "|" + p.vx + "|" + dn; grp.set(k, [...(grp.get(k) || []), { p, dn }]);
+      }); });
+      grp.forEach((es) => {
+        if (es.length < 2) return;
+        es.sort((a, b) => a.dn * (b.p.y - a.p.y));
+        es.forEach(({ p }, i) => {
+          let far = Infinity; obs.forEach((o) => { if (p.y > o.y0 && p.y < o.y1) { const d = p.vx > 0 ? o.x0 - p.x : p.x - o.x1; if (d > 0 && d < far) far = d; } });
+          const len = Math.min(STUB + 16 * Math.min(i, 6), Math.max(STUB, (far + M) / 2 - 8));
+          p.sx = p.x + p.vx * len;
+        });
+      });
+    }
     // Deux ports face à face dans un passage étroit : on raccourcit leurs bouts de câble pour qu'ils ne se chevauchent pas (sinon on croirait les deux câbles reliés)
     const ends = reqs.flatMap((r) => [r.a, r.b]);
     ends.forEach((p) => ends.forEach((q) => {
@@ -12107,13 +12160,26 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       for (let i = firstAbove(xs, o.x0); i < NX && xs[i] < o.x1; i++) for (let j = Math.max(0, firstAbove(ys, o.y0) - 1); j + 1 < NY && ys[j] < o.y1; j++) if (ys[j + 1] > o.y0) put(id(i, j) * 2 + 1);
     };
     Z.forEach((z, zi) => { mark(z.hard, zHard, zi); mark(z.soft, zSoft, zi); });
+    // Ligne d'une prise branchée, prolongée jusqu'à l'appareil d'en face (couloir d'un flight rack) : un autre câble qui la suit à
+    // l'horizontale vient « en face » de la prise, comme s'il y était branché (Eddy 07/12 : deux prises face à face semblaient reliées).
+    // Chaque câble sort donc de sa prise et tourne dans la première voie libre, au lieu de filer vers la prise d'en face.
+    const zRay = [], RAY = [];
+    if (opt && opt.ports) reqs.forEach((r, k) => [r.a, r.b].forEach((e) => {
+      if (!e.vx) return;
+      let far = Infinity; obs.forEach((o) => { if (e.y > o.y0 && e.y < o.y1) { const d = e.vx > 0 ? o.x0 - e.x : e.x - o.x1; if (d > 0 && d < far) far = d; } });
+      if (far > 320) return;
+      RAY.push({ k, c: 0 }); mark({ x0: e.vx > 0 ? e.x : e.x - far, x1: e.vx > 0 ? e.x + far : e.x, y0: e.y - 4, y1: e.y + 4 }, zRay, RAY.length - 1);
+      // Tout près de la prise (son bout de câble et 40 px de plus) : bien plus cher, deux câbles n'y arrivent jamais bout à bout
+      const nr = Math.min(far, Math.abs(e.sx - e.x) + 40);
+      RAY.push({ k, c: 400 }); mark({ x0: e.vx > 0 ? e.x : e.x - nr, x1: e.vx > 0 ? e.x + nr : e.x, y0: e.y - 4, y1: e.y + 4 }, zRay, RAY.length - 1);
+    }));
     portZ.forEach((P, pi) => mark(P.z, zPort, pi));
     const stat = (ek, px, py, qx, qy) => {
       let v = statC[ek]; if (v) return v;
       const h = Math.abs(py - qy) < 0.01, c = h ? py : px, lo = h ? Math.min(px, qx) : Math.min(py, qy), hi = h ? Math.max(px, qx) : Math.max(py, qy);
       let fx = 0;
       fixS.forEach((s) => { if (s.h === h) { if (Math.abs(s.c - c) < 11 && Math.min(s.hi, hi) - Math.max(s.lo, lo) > 2) fx += 80 + (hi - lo) * 3; } else if (s.c > lo && s.c < hi && c > s.lo && c < s.hi) fx += 45; });
-      v = { hard: zHard[ek] || NO, soft: zSoft[ek] || NO, pz: zPort[ek] || NO, fx };
+      v = { hard: zHard[ek] || NO, soft: zSoft[ek] || NO, pz: zPort[ek] || NO, ray: h ? zRay[ek] || NO : NO, fx };
       statC[ek] = v; return v;
     };
     const step = (p, d) => {
@@ -12158,7 +12224,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
           const px = xs[p % NX], py = ys[(p - (p % NX)) / NX], qx = xs[q % NX], qy = ys[(q - (q % NX)) / NX];
           const ek = eIdx(p, q), st = stat(ek, px, py, qx, qy);
           if (st.hard.some((zi) => Z[zi].k !== ri && !nullH.has(zi))) continue;
-          const crowd = (st.soft.some((zi) => Z[zi].k !== ri) ? 70 : 0) + (st.pz.some((pi) => !myP.has(pi)) ? 220 : 0) + st.fx;
+          const crowd = (st.soft.some((zi) => Z[zi].k !== ri) ? 70 : 0) + (st.pz.some((pi) => !myP.has(pi)) ? 220 : 0) + (st.ray.some((xi) => RAY[xi].k !== ri) ? 90 + Math.abs(qx - px) * 2 + Math.max(0, ...st.ray.map((xi) => (RAY[xi].k !== ri ? RAY[xi].c : 0))) : 0) + st.fx;
           const len = Math.abs(qx - px) + Math.abs(qy - py);
           const ori = nd < 2 ? 1 : 2, un = (usedH[q] ? 1 : 0) | (usedV[q] ? 2 : 0), ue = usedE[ek];
           let c = len + crowd + (nd !== d ? 34 : 0) + (ue ? 80 + len * 3 : 0) + (un & (3 - ori) ? 45 : 0) + (un & ori && !ue ? 30 : 0);
