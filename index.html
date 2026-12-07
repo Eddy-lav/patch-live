@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "da350cc5b4";</script>
+<script>window.PL_VER = "8b2dbe6ee7";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -12955,7 +12955,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     $("#synZoomVal").textContent = Math.round(z * 100) + " %";
   }
   // Ajuster : tout le synoptique dans la partie visible (en plein écran, l'écran entier)
-  function synFit() {
+  function synFitView() {
     const st = $("#synStage"), svg = $("#synSvg"), vb = svg && svg.viewBox && svg.viewBox.baseVal; if (!vb || !vb.width) return;
     const cs = getComputedStyle(st), px = (k) => parseFloat(cs[k]) || 0;
     const w = st.clientWidth - px("paddingLeft") - px("paddingRight"), h = (synFullOn() ? st.clientHeight : Math.max(st.clientHeight, innerHeight * 0.7)) - px("paddingTop") - px("paddingBottom");
@@ -13295,7 +13295,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     });
     $("#synZoomIn").addEventListener("click", () => synZoomTo(SYN_ZOOMS.find((z) => z > synZoom + 0.001) || Math.min(SYN_ZMAX, synZoom * 1.25)));
     $("#synZoomOut").addEventListener("click", () => synZoomTo([...SYN_ZOOMS].reverse().find((z) => z < synZoom - 0.001) || Math.max(SYN_ZMIN, synZoom / 1.25)));
-    $("#synFit").addEventListener("click", synFit);
+    $("#synFit").addEventListener("click", synFitView);
     $("#synStage").addEventListener("dblclick", (e) => { const g = e.target.closest && e.target.closest("#synSvg g.nd"); if (g && g.dataset.nid.startsWith("hr:")) synHfGo(g.dataset.nid); });
     synFullBind();
     $("#synLinks").addEventListener("change", (e) => {
