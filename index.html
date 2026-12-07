@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "90fc8fb43f";</script>
+<script>window.PL_VER = "e64869779f";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -1198,7 +1198,7 @@ html.ro body { padding: 0 !important; background: #dfe7ea; }
 #roView .robar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left)); background: #373737; color: #fff; }
 #roView .rot { flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: 10px; }
 /* Bout de gaffer jasmine, comme sur la couverture du PDF */
-#roView .rotag { flex: none; padding: 3px 10px 4px; background: #fce694; color: #373737; font: 700 13px/1.1 "Barlow Semi Condensed", var(--font-ui); transform: rotate(-2deg); clip-path: polygon(2% 0, 100% 6%, 98% 100%, 0 94%); }
+:is(#roView, .roallbar) .rotag { flex: none; padding: 3px 10px 4px; background: #fce694; color: #373737; font: 700 13px/1.1 "Barlow Semi Condensed", var(--font-ui); transform: rotate(-2deg); clip-path: polygon(2% 0, 100% 6%, 98% 100%, 0 94%); }
 #roView .rotx { min-width: 0; display: flex; flex-direction: column; }
 #roView .ronm { font: 700 19px/1.1 "Barlow Semi Condensed", var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #roView .ropg { font-size: 13px; line-height: 1.25; color: #c1dbe3; }
@@ -1224,6 +1224,20 @@ html.ro body { padding: 0 !important; background: #dfe7ea; }
 @media (max-width: 759px) { #chLive #chLiveShare { width: 40px; padding: 0; justify-content: center; } #chLive .chlsl { display: none; } }
 @media (max-width: 760px) { #roView .pr .cols, #roView .pr .cols.wide { grid-template-columns: 1fr; } #roView .pr .chgrid { grid-template-columns: 1fr 1fr; } #roView .rpblk { grid-template-columns: 1fr; } #roView .roact { width: 100%; } #roView .roact button { flex: 1 1 auto; justify-content: center; } }
 @media print { #roView { display: none !important; } }
+/* Tout le dossier en lecture seule : l'appli entière, sans ce qui sert à modifier ou enregistrer */
+html.roall :is(#docMenuBtn, #docMenu, #dbxBtn, #dbxState, #saveBtn, #saveState, #undoBtn, #redoBtn, #exportBtn, #shareBtn, #shareAllBtn, #guide, #cover, #exampleTag) { display: none !important; }
+html.roall :is(nav.tabs button[data-v="todo"], nav.tabs button[data-v="journal"], #cTodoS) { display: none !important; }
+html.roall :is(.roedit, label.addn, #rangeBtn, #selAssign, #synAuto) { display: none !important; }
+html.roall header.top .field.lieu:has(input:placeholder-shown) { display: none; }
+html.roall :is(input[readonly], textarea[readonly]) { caret-color: transparent; cursor: default; }
+.roallbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; margin: 0 0 8px; padding: 8px 12px; background: #373737; color: #fff; border-radius: var(--r-md); }
+.roallbar .rowhen { margin: 0; font-size: var(--fs-sm); line-height: 1.3; color: #c1dbe3; }
+@media (max-width: 760px) { .roallbar { gap: 6px 10px; padding: 6px 10px; } .roallbar .rowhen { font-size: var(--fs-xs, 12px); } .roallbar #roFwd { width: 40px; min-height: 40px; padding: 0; justify-content: center; } .roallbar #roFwd span { display: none; } }
+.roallbar .rowhen.ronew { animation: ronew 2.4s ease-out; }
+.roallbar .btn { display: inline-flex; align-items: center; gap: 6px; color: #fff; background: transparent; border-color: rgb(255 255 255 / 0.35); }
+.roallbar .btn:hover { background: rgb(255 255 255 / 0.1); }
+.roallbar .btn svg { width: 16px; height: 16px; }
+@media print { .roallbar { display: none !important; } }
 .rodlg { padding: 14px 16px; }
 .rodlg form { display: flex; flex-direction: column; gap: 10px; }
 .rodlg input { width: 100%; font-family: var(--font-mono, monospace); font-size: var(--fs-sm); }
@@ -2112,6 +2126,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   <button id="exportBtn" type="button" role="menuitem" hidden>Enregistrer une copie Excel sur l'appareil</button>
   <button id="printBtn" type="button" role="menuitem" aria-expanded="false">Imprimer ou faire un PDF…</button>
   <button id="shareBtn" type="button" role="menuitem">Partager cette page en lecture seule…<small>un lien à ouvrir sur un téléphone, sans compte ni appli</small></button>
+  <button id="shareAllBtn" type="button" role="menuitem">Partager tout le dossier en lecture seule…<small>l'appli avec tous ses onglets, rien ne s'y modifie</small></button>
   <hr>
   <button id="themeMi" type="button" role="menuitem">Changer de thème</button>
   <button id="wakeMi" type="button" role="menuitemcheckbox" aria-checked="false">Écran toujours allumé<small>pas de mise en veille, pratique en câblant</small></button>
@@ -15077,11 +15092,12 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   const RO_BASE = /(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? location.origin + location.pathname : "https://eddy-lav.github.io/patch-live/";
   const RO_ICO = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="15" cy="4.5" r="2.4" fill="currentColor"/><circle cx="5" cy="10" r="2.4" fill="currentColor"/><circle cx="15" cy="15.5" r="2.4" fill="currentColor"/><path d="M7.2 8.9l5.6-3.2M7.2 11.1l5.6 3.2" stroke="currentColor" stroke-width="1.7"/></svg>';
   let roData = null;
-  // Ce qui part dans le lien : la page, sans les données personnelles du dossier (journal, to-do, photo de couverture, étiquettes)
+  // Ce qui part dans le lien : la page, sans les données personnelles du dossier (journal, to-do, photo de couverture, étiquettes).
+  // « all » = tout le dossier, ouvert dans l'appli avec tous ses onglets (étiquettes comprises), toujours sans journal ni to-do.
   function roSnap(part) {
     const s = JSON.parse(JSON.stringify(state));
     if (part === "charge") Object.keys(s).forEach((k) => { if (!["v", "dossier", "chargement", "rackplan", "racks"].includes(k)) delete s[k]; });
-    ["bibliotheque", "etiq", "savedAt", "exemple", "partages"].forEach((k) => delete s[k]);
+    ["bibliotheque", "savedAt", "exemple", "partages"].concat(part === "all" ? [] : ["etiq"]).forEach((k) => delete s[k]);
     if (part !== "todo") delete s.todos;
     if (part !== "journal") delete s.journal;
     if (s.dossier) delete s.dossier.cover;
@@ -15105,7 +15121,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return JSON.parse(new TextDecoder().decode(raw));
   }
   async function roLink(part) { return RO_BASE + "#voir=" + (await roPack({ p: part, at: new Date().toISOString(), s: roSnap(part) })); }
-  const roTitle = (part) => (PRINT_PARTS.find((x) => x[0] === part) || [, "Page"])[1];
+  const roTitle = (part) => (part === "all" ? "Dossier entier" : (PRINT_PARTS.find((x) => x[0] === part) || [, "Page"])[1]);
   async function roShare(part) {
     part = part || RO_PART[view] || "";
     if (!part) { notice("Cette page ne se partage pas encore en lecture seule. On peut partager : master patch, sorties, HF, boîtiers, racks, liste matériel, plan de scène, synoptique, plans de rack, chargement, local console, intercom, réseau, to-do, journal.", true); return; }
@@ -15130,10 +15146,11 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     $("#roSys").hidden = !navigator.share;
     const live = /#voir=d/.test(url);
     $("#roStop").hidden = !live; $("#roStop").dataset.p = part; $("#roStop").classList.remove("armed"); $("#roStop").textContent = "Arrêter ce partage";
-    $("#roNote").innerHTML = esc((part === "charge" ? "Le lien ouvre la fiche en mode chargement plein écran, avec l'écran allumé et le verrou poche. " : "Le lien ouvre cette page, lisible sur téléphone. ")
+    $("#roNote").innerHTML = esc((part === "charge" ? "Le lien ouvre la fiche en mode chargement plein écran, avec l'écran allumé et le verrou poche. "
+      : part === "all" ? "Le lien ouvre tout le dossier dans l'appli, avec tous ses onglets (sauf To-do et Journal, qui restent à toi), sur téléphone comme sur ordinateur. " : "Le lien ouvre cette page, lisible sur téléphone. ")
       + "Personne ne peut rien y modifier, et il n'y a besoin ni de compte ni de l'appli. ")
       + (live ? "<b>Le lien suit le dossier</b> : chaque modif enregistrée dans Dropbox (par toi ou un collègue) y arrive toute seule, en moins d'une minute. Pas besoin de renvoyer le lien."
-        : esc("Il garde la page telle qu'elle est maintenant : après une modif, renvoie un nouveau lien.") + (roWhy ? `<br><b>${esc(roWhy)}</b>` : "")
+        : esc(part === "all" ? "Il garde le dossier tel qu'il est maintenant : après une modif, renvoie un nouveau lien." : "Il garde la page telle qu'elle est maintenant : après une modif, renvoie un nouveau lien.") + (roWhy ? `<br><b>${esc(roWhy)}</b>` : "")
           + (url.length > 20000 ? esc(` Lien long (${Math.round(url.length / 1000)} 000 caractères) : envoie-le par WhatsApp, Messages ou mail plutôt que par SMS.`) : ""));
     try { d.showModal(); } catch (e) { d.setAttribute("open", ""); }
     $("#roUrl").select();
@@ -15235,7 +15252,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (roUrl) try { o = await roFetch(roUrl); roOk = Date.now(); try { localStorage.setItem(ck, JSON.stringify(o)); } catch (e) { /* ignore */ } } catch (e) { roFail = e; if (roGone(e)) { o = null; try { localStorage.removeItem(ck); } catch (err) { /* ignore */ } } }
       if (roUrl) roPoll(ck);
     } else try { o = await roUnpack(tok); } catch (e) { o = null; }
-    if (!o || !o.s || !PRINT_SRC[o.p]) {
+    if (!o || !o.s || !(PRINT_SRC[o.p] || o.p === "all")) {
       if (roGone(roFail)) {
         host.insertAdjacentHTML("afterbegin", `<header class="robar"><div class="rot"><span class="rotag">Lecture seule</span><div class="rotx"><b class="ronm">Patch Live</b></div></div></header><main class="ropaper"><p class="roempty">Ce partage a été arrêté par la personne qui l'a envoyé.</p></main>`);
         return;
@@ -15247,6 +15264,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       host.insertAdjacentHTML("afterbegin", `<header class="robar"><div class="rot"><span class="rotag">Lecture seule</span><div class="rotx"><b class="ronm">Patch Live</b></div></div></header><main class="ropaper"><p class="roempty">Ce lien est incomplet : il a sans doute été coupé en route. Demande à la personne qui l'a envoyé de le renvoyer (par WhatsApp, Messages ou mail plutôt que par SMS).</p></main>`);
       return;
     }
+    if (o.p === "all") { roAllStart(o); return; }
     roSet(o);
     roPaint();
     if (o.p === "charge" && chState().camions.some((t) => t.cases.some((c) => c.rang))) chLiveShow(true);
@@ -15255,7 +15273,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   const roGone = (e) => !!e && [404, 409, 410].includes(e.status);
   function roSet(o) {
     roData = o;
-    state = Object.assign(vide(), o.s, { exemple: false });
+    // Copie : la version reçue reste intacte (« tout le dossier » y revient après chaque essai de modif)
+    state = Object.assign(vide(), JSON.parse(JSON.stringify(o.s)), { exemple: false });
     state.sorties = state.sorties || []; state.musiciens = state.musiciens || [];
     try { tidyPersons(state); } catch (e) { /* ignore */ }
     document.title = `${state.dossier.nom || "Dossier"} · ${roTitle(o.p)}`;
@@ -15267,14 +15286,15 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (document.hidden || (!force && Date.now() - last < 25000)) return; last = Date.now();
       try {
         const o = await roFetch(roUrl); roOk = Date.now(); roFail = null;
-        if (!o || !o.s || !PRINT_SRC[o.p]) return;
+        if (!o || !o.s || !(PRINT_SRC[o.p] || o.p === "all")) return;
         const same = roData && JSON.stringify(roData.s) === JSON.stringify(o.s);
         try { localStorage.setItem(ck, JSON.stringify(o)); } catch (e) { /* ignore */ }
         if (!roData) { location.reload(); return; }
         if (same) { roData.at = o.at; roStamp(); return; }
-        const y = scrollY; roSet(o); roPaint(); scrollTo(0, y);
+        if (roAll) roAllSet(o);
+        else { const y = scrollY; roSet(o); roPaint(); scrollTo(0, y); }
         if (chLiveOn()) chLiveRender();
-        const f = $("#roView .rowhen"); if (f) { f.classList.remove("ronew"); void f.offsetWidth; f.classList.add("ronew"); }
+        const f = document.querySelector("#roView .rowhen, #roAllBar .rowhen"); if (f) { f.classList.remove("ronew"); void f.offsetWidth; f.classList.add("ronew"); }
       } catch (e) { roFail = e; if (roGone(e)) { try { localStorage.removeItem(ck); } catch (err) { /* ignore */ } location.reload(); return; } roStamp(); }
     };
     setInterval(() => tick(), 30000);
@@ -15283,7 +15303,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   function roWhen(at) { return at ? new Date(at).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : ""; }
   function roStamp() {
-    const f = $("#roView .rowhen"); if (!f || !roData) return;
+    const f = document.querySelector("#roView .rowhen, #roAllBar .rowhen"); if (!f || !roData) return;
     f.textContent = roUrl
       ? (roFail && !roOk ? `Pas de réseau : version du ${roWhen(roData.at)} gardée sur cet appareil.` : roFail ? `Pas de réseau pour l'instant : version du ${roWhen(roData.at)}. Elle se mettra à jour au retour du réseau.` : `Version du ${roWhen(roData.at)}. Elle se met à jour toute seule.`)
       : `Copie envoyée le ${roWhen(roData.at)}. Elle ne se met pas à jour toute seule.`;
@@ -15310,6 +15330,62 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       }
     });
   }
+  // ---------- Tout le dossier en lecture seule ----------
+  // Le lien ouvre l'appli elle-même, avec ses onglets, ses filtres, le synoptique, l'impression… Rien ne s'enregistre
+  // (ni sur l'appareil, ni dans Dropbox : RO coupe tout ça dès le démarrage), les cases de saisie sont en lecture seule
+  // et toute modif qui passerait quand même (menu, glisser, case à cocher) est annulée au réaffichage suivant.
+  let roAll = false, roBase = "", roDepth = 0, roNoT = 0, roLockP = false;
+  const RO_TYPE = "input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=range]):not([type=file]):not([type=color]):not([type=search]):not(.seltyp):not([readonly]), textarea:not([readonly])";
+  function roLock() {
+    document.querySelectorAll(RO_TYPE).forEach((i) => { i.readOnly = true; });
+    // Les boutons « + Source », « + Ligne », « + Zone »… n'ont rien à faire ici (le « + » seul du zoom reste)
+    document.querySelectorAll("button:not(.roedit)").forEach((b) => { if (/^[+＋]\s*\S/.test(b.textContent.trim())) b.classList.add("roedit"); });
+    document.querySelectorAll("select:not(.roedit)").forEach((s) => { if (s.options[0] && /^[+＋]\s*\S/.test(s.options[0].textContent.trim())) s.classList.add("roedit"); });
+    document.querySelectorAll('[contenteditable]:not([contenteditable="false"])').forEach((x) => { x.contentEditable = "false"; });
+  }
+  // Cases que l'appli crée vides à la première lecture d'une partie (zones du synoptique, réseau…) : ce n'est pas une modif
+  const roEmpty = (x) => x == null || x === "" || (Array.isArray(x) ? x.every(roEmpty) : typeof x === "object" && Object.values(x).every(roEmpty));
+  function roLazyOnly(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+    if (Array.isArray(a)) return a.length === b.length && a.every((x, i) => roLazyOnly(x, b[i]));
+    return Object.keys(a).every((k) => k in b && roLazyOnly(a[k], b[k])) && Object.keys(b).every((k) => k in a || roEmpty(b[k]));
+  }
+  // Vrai si l'état a changé depuis le dernier affichage (autrement qu'en créant des cases vides)
+  function roChanged() {
+    if (!roBase) return false;
+    const s = JSON.stringify(state); if (s === roBase) return false;
+    if (roLazyOnly(JSON.parse(roBase), state)) { roBase = s; return false; }
+    return true;
+  }
+  // Toutes les parties lues une fois d'avance : leurs valeurs par défaut font partie de la version affichée
+  function roWarm() { [hfState, loops, planState, chState, cdState, rpState, rpLoose, synState, etqState, netState, () => freeState("locaux"), () => freeState("com")].forEach((f) => { try { f(); } catch (e) { /* partie absente */ } }); }
+  function roNo() {
+    const t = Date.now(); if (t - roNoT < 1500) return; roNoT = t;
+    toast("<b>Lecture seule</b> : ce lien montre le dossier, rien ne s'y modifie.");
+  }
+  function roAllStart(o) {
+    roAll = true;
+    const h = document.documentElement; h.classList.remove("ro"); h.classList.add("roall");
+    $("#guide").before($("#notice")); $("#roView").remove();
+    $("header.top").insertAdjacentHTML("beforebegin", `<div id="roAllBar" class="roallbar" role="region" aria-label="Lecture seule"><span class="rotag">Lecture seule</span><p class="rowhen" aria-live="polite"></p><button type="button" class="btn small" id="roFwd" aria-label="Partager ce lien">${RO_ICO}<span>Partager</span></button></div>`);
+    $("#roFwd").addEventListener("click", roForward);
+    new MutationObserver(() => { if (roLockP) return; roLockP = true; requestAnimationFrame(() => { roLockP = false; roLock(); }); }).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("focusin", (e) => { if (e.target.matches && e.target.matches(RO_TYPE)) e.target.readOnly = true; }, true);
+    // Un fichier lâché sur la page ne s'ouvre pas à la place du dossier partagé
+    addEventListener("drop", (e) => { if (e.dataTransfer && e.dataTransfer.types && [...e.dataTransfer.types].includes("Files")) { e.preventDefault(); e.stopPropagation(); } }, true);
+    // Une modif qui ne réaffiche pas toute la page (glisser, partie redessinée seule) est annulée juste après le geste
+    const check = () => { if (!roDepth && roChanged()) render(); };
+    ["change", "click", "pointerup", "drop", "paste", "keyup"].forEach((t) => document.addEventListener(t, () => setTimeout(check, 0), true));
+    roAllSet(o, true);
+  }
+  function roAllSet(o, first) {
+    const y = scrollY;
+    roSet(o); roWarm(); roBase = "";
+    if (first) setView(view, true); else { render(); scrollTo(0, y); }
+    roLock(); roStamp();
+  }
+
   // Fichier à garder : par claude.ai quand l'appli y est ouverte, sinon téléchargement classique du navigateur
   async function saveBlob(name, blob) {
     const dl = window.claude && window.claude.use ? await window.claude.use("downloads") : null;
@@ -16140,6 +16216,13 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     state.dossier.guide = a; persist(); renderGuide();
   });
   function render() {
+    if (!roAll || roDepth) { renderView(); return; }
+    // Lien « tout le dossier » en lecture seule : une modif faite depuis le dernier affichage est annulée
+    if (roChanged()) { roSet(roData); roWarm(); roNo(); }
+    roDepth++;
+    try { renderView(); } finally { roDepth--; roBase = JSON.stringify(state); }
+  }
+  function renderView() {
     // Les tableaux reconstruits gardent leur défilement horizontal (sinon on revient tout à gauche à chaque modif)
     const sc = [...document.querySelectorAll("section:not([hidden]) .table-wrap, section:not([hidden]) .hftw, section:not([hidden]) .kb")].map((w) => w.scrollLeft);
     renderHeader();
@@ -16235,7 +16318,10 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (b && b !== a && b.setSelectionRange && s0 != null) { try { b.setSelectionRange(s0, s1); } catch (e) { /* case sans sélection */ } }
     }, 0);
   }
-  function commit(rerender) { hfMixFix(); splitFix(); record(); persist(); markSave("dirty"); if (rerender) render(); else renderHeader(); dbxDirty(); }
+  function commit(rerender) {
+    if (roAll) { if (!roDepth) render(); return; } // lecture seule : render() annule la modif
+    hfMixFix(); splitFix(); record(); persist(); markSave("dirty"); if (rerender) render(); else renderHeader(); dbxDirty();
+  }
   // Hauteur des onglets collants, pour placer les barres de sélection juste dessous
   function syncNavH() { const n = document.querySelector(".navs"); if (n) { document.documentElement.style.setProperty("--navh", Math.max(0, n.getBoundingClientRect().bottom) + "px"); document.documentElement.style.setProperty("--navstick", n.offsetHeight + "px"); } }
   addEventListener("scroll", syncNavH, { passive: true }); addEventListener("resize", syncNavH);
@@ -16292,6 +16378,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   function setView(v, fromHistory) {
     if (v === "master" && !showMaster) v = "racks";
+    if (roAll && (v === "todo" || v === "journal")) v = "infos"; // pas dans le lien partagé
     if (!fromHistory && view && v !== view) { try { history.pushState({ v }, ""); } catch (e) { /* ignore */ } }
     view = v;
     if (!RO) try { sessionStorage.setItem("patch-live-view", v); localStorage.setItem("patch-live-view", v); } catch (e) { /* ignore */ }
@@ -17177,6 +17264,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     $("#saveBtn").addEventListener("click", save);
     $("#printBtn").addEventListener("click", openPrint);
     $("#shareBtn").addEventListener("click", () => { closeMenus(); roShare(); });
+    $("#shareAllBtn").addEventListener("click", () => { closeMenus(); roShare("all"); });
     roBind();
     $("#printForm").addEventListener("submit", doPrint);
     $("#prFile").addEventListener("click", printFile);
@@ -17229,7 +17317,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   const DBX_ON = !!DBX_KEY && window.top === window.self && /^https?:$/.test(location.protocol);
   const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } };
-  const dbx = { tok: lsGet("patch-live-dbx"), file: lsGet("patch-live-dbxfile"), base: null, status: "", gen: 0, timer: null, busy: false, again: false };
+  const dbx = { tok: RO ? null : lsGet("patch-live-dbx"), file: RO ? null : lsGet("patch-live-dbxfile"), base: null, status: "", gen: 0, timer: null, busy: false, again: false };
   try { dbx.base = localStorage.getItem("patch-live-dbxbase"); } catch (e) { /* ignore */ }
   const dbxRedirect = () => location.origin + location.pathname;
   const b64url = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -17422,7 +17510,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   document.addEventListener("input", () => { dbxTypedAt = Date.now(); }, true);
   async function dbxSync(force) {
     force = force === true;
-    if (!DBX_ON || !dbx.file || !dbx.tok) return;
+    if (RO || !DBX_ON || !dbx.file || !dbx.tok) return;
     if (dbx.busy) { dbx.again = true; return; }
     if (!navigator.onLine) { dbxPaint("offline"); return; }
     // On ne reconstruit pas l'écran sous les doigts de quelqu'un qui tape. Mais une case restée active sans frappe
@@ -17704,7 +17792,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     $("#dbxQ").addEventListener("input", () => { clearTimeout(dbxQTimer); dbxQTimer = setTimeout(dbxSearch, 350); });
     $("#dbxDlg").addEventListener("close", () => { dbx.first = false; $("#dbxQ").value = ""; });
     // Cmd/Ctrl+O : changer de dossier
-    document.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === "o" || e.key === "O")) { e.preventDefault(); closeMenus(); if (dbx.tok) dbxBrowse("open", ""); else welOpen(); } });
+    document.addEventListener("keydown", (e) => { if (!RO && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === "o" || e.key === "O")) { e.preventDefault(); closeMenus(); if (dbx.tok) dbxBrowse("open", ""); else welOpen(); } });
     welBind();
     $("#dbxSaveRow").addEventListener("submit", (e) => { e.preventDefault(); $("#dbxDlg").close(); dbxSaveAs(dlgPath, $("#dbxName").value); });
     // Choisir l'autre valeur d'un conflit
