@@ -11726,6 +11726,25 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     }
     return null;
   }
+  // Liaison tirée d'appareil à appareil (sans prise) entre un boîtier et une plaque ou un éclaté (ou deux plaques qui n'ont
+  // chacune qu'un multi) : c'est forcément le multi.
+  // On remplit la prise multipaire (la seule de l'appareil), pour que le câble arrive sur la ligne « Multi 20H » et que
+  // l'éclaté ou la plaque reprenne le patch du boîtier (avant : rien, le patch n'était lu que si la prise était choisie)
+  function synFillMulti(S, nodes) {
+    const one = (N) => { const m = N ? N.ports.filter((p) => p.proto === "Multipaire") : []; return m.length === 1 ? m[0].nom : ""; };
+    const ok = (N) => N && (N.kind === "boite" || N.kind === "plaque");
+    S.links.forEach((l) => { if (l.auto || synIsPowerLink(l)) return; [[l.a, l.b], [l.b, l.a]].forEach(([e, f]) => {
+      if (!e || !f || String(e.p || "").trim() || !e.n || !f.n) return;
+      const N = nodes.find((x) => x.id === e.n), F = nodes.find((x) => x.id === f.n); if (!ok(N) || !ok(F)) return;
+      const fp = String(f.p || "").trim(), fm = fp ? (F.ports.find((q) => portKey(q.nom) === portKey(fp)) || {}).proto === "Multipaire" : !!one(F);
+      const p = one(N); if (p && fm && (!l.proto || l.proto === "Multipaire")) e.p = p; }); });
+  }
+  // Patch d'un boîtier, voie par voie (panneau du boîtier, et des plaques ou éclatés branchés sur son multi)
+  function synBoxPatchOl(b) {
+    const occ = occupancy(), rows = [];
+    for (let j = 1; j <= boxSize(b); j++) { const l = occ.box.get(`${b.id}:${j}`); rows.push(`<li><span class="bxn">${j}</span>${l ? `<b>${esc(label(l))}</b>${isOut(l) ? ` <span class="bxo">OUT</span>` : ` <span class="hint">${esc([l.micro, "n° " + canal(l)].filter(Boolean).join(" · "))}</span>`}` : `<span class="hint">libre</span>`}</li>`); }
+    return `<ol class="bxpatch">${rows.join("")}</ol>`;
+  }
   function synBoxContent(b) {
     if (!b) return "";
     const occ = occupancy(), rows = [];
@@ -11760,6 +11779,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     // Boîtiers de patch du plateau (12N, 20H…) : dès qu'une plaque a une prise multipaire, on peut les relier à la plaque (le multi du boîtier sur la prise de la plaque)
     if (out.some((n) => n.kind === "plaque" && n.ports.some((p) => p.proto === "Multipaire")) || S.links.some((l) => [l.a, l.b].some((e) => e && /^bx:/.test(e.n || ""))))
       state.boites.forEach((b) => out.push({ id: "bx:" + b.id, kind: "boite", box: b.id, title: boxTitle(b), sub: `${b.type === "20H" ? "Boîtier B20 (Best Audio)" : b.type === "12N" ? "Boîtier B12" : "Boîtier"} · ${boxSize(b)} voies${b.cote ? " · " + b.cote : ""}`, ports: [{ nom: synBoxPort(b), proto: "Multipaire", n: String(boxSize(b)) }], loop: null }));
+    synFillMulti(S, out);
     S.nodes.filter((x) => !isHfExtra(x)).forEach((x) => out.push({ id: x.id, kind: "extra", title: x.nom || "Élément", sub: x.gen ? `${(CLK_GENS.find((g) => g[0] === x.gen.model) || CLK_GENS[2])[1]} · ${x.gen.freq || "48"} kHz · ${x.gen.outs || "?"} sorties WC` : x.type || (extraModel(x) ? EXTRA_MODELS[extraModel(x)].type : ""), ports: [], sugg: extraModel(x) ? EXTRA_MODELS[extraModel(x)].ports.map((p) => p[0]) : [], loop: x.loopId ? loopById(x.loopId) : null, ref: x }));
     // Rack HF mis au synoptique : un seul bloc (ses récepteurs, émetteurs, splitters… se câblent dans HF › Câblage HF) ;
     // on le relie comme un appareil (console, réseau, secteur) et sa ligne « Câblage HF ▸ » ouvre le rack dans Câblage HF
@@ -12915,8 +12935,10 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       ${n.kind === "plaque" ? (() => { const f = rpFind(n.id), it = f ? f.it : rpLoose().find((x) => x.id === n.id); if (!it) return ""; if (isEcl(it)) return `<label>Nom<input type="text" data-sp="pnom" value="${esc(it.label || "")}" placeholder="${esc(rpLabel({ free: it.free }))}" autocomplete="off"></label><label>Attaché dans le rack<select data-sp="pecl"><option value="">Pas rangé</option>${rpState().cases.map((c) => `<option value="${c.id}"${it.case === c.id ? " selected" : ""}>${esc(c.nom || "Rack")}</option>`).join("")}</select></label><p class="hint" style="margin:0 0 8px">Un éclaté est un câble : il ne prend pas d'U, il est attaché dans le flight rack (garcette).</p><div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-speclx>${synEclOpen().has(it.id) ? "Replier les XLR" : "Afficher le détail des XLR"}</button></div>`;
         return `<label>Nom<input type="text" data-sp="pnom" value="${esc(it.label || "")}" placeholder="${esc(rpLabel({ free: it.free }))}" autocomplete="off"></label><label>Rack<select data-sp="prack"><option value="">À racker</option>${rpState().cases.map((c) => `<option value="${c.id}"${f && f.c === c ? " selected" : ""}>${esc(c.nom || "Rack")}</option>`).join("")}</select></label>${f ? "" : `<p class="hint" style="margin:0 0 8px">Pas encore dans un rack : elle est proposée en tête de la liste « Ajouter » de chaque rack, dans Plans de rack.</p>`}${(cabPortsOf(it) || []).some(([, , p]) => /^(XLR [FM]|Combo) \d+$/.test(p)) ? `<div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-speclx>${synEclOpen().has(it.id) ? "Replier les XLR" : "Afficher le détail des XLR"}</button></div>` : ""}`; })() : ""}
       ${n.kind === "rack" ? `<p class="hint" style="margin:0 0 8px">${n.loop ? "Sur " + esc(n.loop.nom) : "Hors loop"}. Ports, loop et format se règlent dans « Réglages racks ».</p>` : ""}
-      ${n.kind === "boite" ? (() => { const b = boxById(n.box); if (!b) return ""; const occ = occupancy(), rows = []; for (let j = 1; j <= boxSize(b); j++) { const l = occ.box.get(`${b.id}:${j}`); rows.push(`<li><span class="bxn">${j}</span>${l ? `<b>${esc(label(l))}</b>${isOut(l) ? ` <span class="bxo">OUT</span>` : ` <span class="hint">${esc([l.micro, "n° " + canal(l)].filter(Boolean).join(" · "))}</span>`}` : `<span class="hint">libre</span>`}</li>`); }
-        return `<p class="hint" style="margin:0">Patch du boîtier</p><ol class="bxpatch">${rows.join("")}</ol><div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-spbox="${esc(b.id)}">Voir dans Boîtiers</button> <button class="btn small" type="button" data-speclx>${synEclOpen().has(n.id) ? "Replier au schéma" : "Déplier au schéma"}</button></div>`; })() : ""}
+      ${n.kind === "plaque" ? (() => { const mp = n.ports.find((p) => p.proto === "Multipaire"), b = mp && synMultiBox(n.id, mp.nom, all); if (!b) return "";
+        return `<p class="hint" style="margin:0">Patch du multi : ${esc(boxName(b))}</p>${synBoxPatchOl(b)}<div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-spbox="${esc(b.id)}">Voir dans Boîtiers</button></div>`; })() : ""}
+      ${n.kind === "boite" ? (() => { const b = boxById(n.box); if (!b) return "";
+        return `<p class="hint" style="margin:0">Patch du boîtier</p>${synBoxPatchOl(b)}<div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-spbox="${esc(b.id)}">Voir dans Boîtiers</button> <button class="btn small" type="button" data-speclx>${synEclOpen().has(n.id) ? "Replier au schéma" : "Déplier au schéma"}</button></div>`; })() : ""}
       ${n.ports.some((p) => !p.sum) ? `<p class="hint" style="margin:0">Ports</p><ul>${n.ports.filter((p) => !p.sum).map((p) => `<li><span class="synsw" style="background:${(PROTOS[p.proto] || PROTOS.Autre).c}"></span>${esc(p.nom)} <span class="hint">${esc([p.proto, p.n].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>` : ""}
       ${(() => { const { warn } = synClock(all), c = clkOf(n), F = all.find((q) => q.id === c.from); return `<p class="hint" style="margin:8px 0 0">Horloge : <b>${esc((CLK_SRC.find((q) => q[0] === c.src) || CLK_SRC[0])[1].replace("…", ""))}${c.src === "wc" && F ? " " + esc(F.title) : ""}</b></p>${(warn.get(n.id) || []).map((t) => `<p class="hint warn" style="margin:2px 0">⚠ ${esc(t)}</p>`).join("")}${synLinkWarn(all).filter((w) => w.node === n.id).map((w) => `<p class="hint warn" style="margin:2px 0">⚠ ${esc(w.t)}</p>`).join("")}`; })()}
       <p class="hint" style="margin:8px 0 0">Liaisons (${ls.length})</p>${ls.length ? `<ul>${ls.map((l) => { const o = (l.a || {}).n === n.id ? l.b || {} : l.a || {}, me = (l.a || {}).n === n.id ? l.a : l.b; const ar = !l.dir ? "⇄" : synRecv(l, n.id) ? "←" : "→"; return `<li>${esc(me.p || "—")} ${ar} ${esc(name(o.n))}${o.p ? " · " + esc(o.p) : ""} <span class="hint">${esc(synLinkProto(l, all))}</span></li>`; }).join("")}</ul>` : ""}
