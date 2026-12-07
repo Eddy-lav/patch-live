@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "a256c380ad";</script>
+<script>window.PL_VER = "af756a2bd8";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -10022,6 +10022,23 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     else { x = rpNewSynNode(rpLabel(it)); if (it.notes && !x.notes) x.notes = it.notes; }
     it.kind = "extra"; it.ref = x.id; delete it.free; delete it.label; return x;
   }
+  // Rack entier au synoptique : chaque appareil du rack qui se câble y arrive (ou est relié à celui déjà présent) et le synoptique
+  // l'encadre avec ses voisins (cadre du flight rack, nom du rack). Les appareils HF restent dans HF › Câblage HF ; plaques de
+  // bouchage, tiroirs, tablettes ne sont pas des appareils
+  const rpCaseSynable = (c) => (c.items || []).filter(rpSynable);
+  const rpCaseHf = (c) => (c.items || []).filter((it) => it.kind === "hf" || (it.kind === "extra" && isHfExtra(rpExtra(it.ref)))).length;
+  function rpCaseToSyn(c) {
+    const r = { added: [], linked: [], hf: rpCaseHf(c), already: (c.items || []).filter((it) => (it.kind === "extra" && !isHfExtra(rpExtra(it.ref))) || it.kind === "rack" || cabPortsOf(it)).length };
+    rpCaseSynable(c).forEach((it) => { const x = rpToSyn(it); if (x) (x.linked ? r.linked : r.added).push(x.nom || "Élément"); });
+    return r;
+  }
+  function rpCaseMsg(c, r) {
+    const nm = esc(c.nom || "Rack"), parts = [];
+    if (r.added.length) parts.push(`${r.added.length} appareil${r.added.length > 1 ? "s" : ""} ajouté${r.added.length > 1 ? "s" : ""}`);
+    if (r.linked.length) parts.push(`${r.linked.length} relié${r.linked.length > 1 ? "s" : ""} à ceux déjà au synoptique (${esc(r.linked.join(", "))})`);
+    const hf = r.hf ? ` Ses ${r.hf} appareil${r.hf > 1 ? "s" : ""} HF se câblent dans HF › Câblage HF.` : "";
+    return parts.length ? `${nm} est au synoptique, dans son cadre : ${parts.join(", ")}.${hf}` : r.already ? `${nm} était déjà au synoptique.${hf}` : `${nm} n'a pas d'appareil qui se câble au synoptique.${hf}`;
+  }
   function rpLabel(it) {
     if (it.kind === "rack") { const r = rackById(it.ref); return r ? rackTitle(r) : it.label || "Appareil supprimé"; }
     if (it.kind === "extra") { const x = rpExtra(it.ref); return x ? x.nom || "Élément" : it.label || "Élément supprimé"; }
@@ -11340,6 +11357,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         <select data-rpcf="cols" aria-label="Colonnes">${[[1, "Simple"], [2, "Double"], [3, "Triple"]].map(([v, t]) => `<option value="${v}"${rpCols(c) === v ? " selected" : ""}>${t}</option>`).join("")}</select>
         <input type="text" data-rpcf="lieu" value="${esc(c.lieu || "")}" aria-label="Emplacement" placeholder="FOH, Monitor, plateau…" data-suggest="dlRpLieu" autocomplete="off" class="rplieu">
         ${rpCols(c) > 1 ? `<button class="btn small" type="button" data-rpcsplit title="Faire un rack simple par colonne, avec ses appareils">Séparer en ${rpCols(c)} simples</button>` : ""}
+        ${rpCaseSynable(c).length ? `<button class="btn small" type="button" data-rpcsyn title="Tous les appareils du rack qui se câblent arrivent au synoptique, encadrés ensemble avec le nom du rack">Au synoptique</button>` : ""}
         <button class="btn small danger xdel" type="button" data-rpcdel title="Supprimer ce rack" aria-label="Supprimer ce rack">×</button></div>
         <div class="rpadd"><input type="text" data-rpadd data-suggest="dlRpAdd" autocomplete="off" enterkeyhint="done" aria-label="Ajouter un appareil dans ce rack" placeholder="+ Ajouter : tape un nom (SD Rack, AD4Q, plaque…)" title="Tape un nom : la liste propose les appareils du dossier, les modèles et la banque de matériel. Un nom inconnu est ajouté comme élément libre (Entrée)."><span class="hint">${used}/${c.u * rpCols(c)} U occupés</span></div>
         <div class="rpstage" style="--rpn:${rpCols(c)}">${rpCaseSvg(c)}</div>${(() => { const E = rpLoose().filter((it) => isEcl(it) && it.case === c.id); return E.length ? `<p class="hint" style="margin:6px 0 0">Attachés dans le rack (sans U) : ${E.map((it) => `<span class="pchip">${esc(rpLabel(it))} <button type="button" class="btn small" data-rpecldel="${it.id}" title="Détacher du rack" aria-label="Détacher du rack" style="padding:0 5px;margin-left:4px">×</button></span>`).join(" ")}</p>` : ""; })()}</div>`;
@@ -11428,6 +11446,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (e.target.closest("[data-rptosyn]")) { const f = rpSel && rpFind(rpSel); const x = f && rpToSyn(f.it); if (x) { commit(true); notice(x.linked ? `${esc(x.nom)} : l'élément du rack est maintenant l'appareil du synoptique.` : `${esc(x.nom)} est au synoptique : câble-le dans Régie › Synoptique.`); } return; }
       const dup = e.target.closest("[data-rpdup]");
       if (dup) { const f = rpSel && rpFind(rpSel); if (f) { const r = rpDuplicate(f.c, f.it); if (typeof r === "string") { const m = $("#rpMsg"); if (m) m.textContent = r; } } return; }
+      const cs = e.target.closest("[data-rpcsyn]"); if (cs) { const c = P.cases.find((x) => x.id === cs.closest(".rpcase").dataset.rpc); if (c) { const r = rpCaseToSyn(c); commit(true); notice(rpCaseMsg(c, r)); } return; }
       const del = e.target.closest("[data-rpcdel]");
       if (del) { const id = del.closest(".rpcase").dataset.rpc; P.cases = P.cases.filter((x) => x.id !== id); commit(true); return; }
       const sp = e.target.closest("[data-rpcsplit]");
@@ -13192,11 +13211,15 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const rpFill = (t) => {
       const P = rpState(), g = P.cases.map((c) => [c.nom || "Rack", (c.items || []).filter(rpSynable)]).filter(([, L]) => L.length), lo = rpLoose().filter(rpSynable);
       if (lo.length) g.push(["À racker", lo]);
-      t.innerHTML = `<option value="">+ Du plan de rack</option>` + (g.length ? g.map(([n, L]) => `<optgroup label="${esc(n)}">${L.map((it) => { const m = rpSynMatch(it); return `<option value="${esc(it.id)}">${esc(rpLabel(it))}${m ? ` (relier à ${esc(m.nom || "Élément")})` : ""}</option>`; }).join("")}</optgroup>`).join("") : `<option value="" disabled>Tout le plan de rack est déjà au synoptique</option>`);
+      const whole = P.cases.filter((c) => rpCaseSynable(c).length);
+      t.innerHTML = `<option value="">+ Du plan de rack</option>` + (whole.length ? `<optgroup label="Rack entier (encadré)">${whole.map((c) => `<option value="case:${esc(c.id)}">${esc(c.nom || "Rack")} · tout le rack (${rpCaseSynable(c).length})</option>`).join("")}</optgroup>` : "") + (g.length ? g.map(([n, L]) => `<optgroup label="${esc(n)}">${L.map((it) => { const m = rpSynMatch(it); return `<option value="${esc(it.id)}">${esc(rpLabel(it))}${m ? ` (relier à ${esc(m.nom || "Élément")})` : ""}</option>`; }).join("")}</optgroup>`).join("") : `<option value="" disabled>Tout le plan de rack est déjà au synoptique</option>`);
     };
     ["focus", "pointerdown"].forEach((ev) => $("#synAddRp").addEventListener(ev, (e) => rpFill(e.target)));
     $("#synAddRp").addEventListener("change", (e) => {
       const id = e.target.value; e.target.value = ""; if (!id) return;
+      if (id.startsWith("case:")) { const c = rpState().cases.find((q) => q.id === id.slice(5)); if (!c) return; const r = rpCaseToSyn(c);
+        synMulti.clear(); const ids = synState().nodes.filter((x) => (c.items || []).some((it) => it.kind === "extra" && it.ref === x.id)).map((x) => x.id); synSetSel(ids); commit(true); notice(rpCaseMsg(c, r));
+        requestAnimationFrame(() => { const nd = ids[0] && document.querySelector(`#synSvg g.nd[data-nid="${CSS.escape(ids[0])}"]`); if (nd && nd.scrollIntoView) nd.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); }); return; }
       const f = rpFind(id), it = f ? f.it : rpLoose().find((q) => q.id === id), lab = it ? rpLabel(it) : "", x = it && rpToSyn(it); if (!x) return;
       synSel = x.id; synMulti.clear(); commit(true); notice(x.linked ? `${esc(x.nom)} est maintenant rangé dans le rack (l'élément « ${esc(lab)} » du plan de rack).` : `${esc(x.nom)} ajouté au synoptique (il reste à sa place dans le rack).`);
       requestAnimationFrame(() => { const nd = document.querySelector(`#synSvg g.nd[data-nid="${CSS.escape(x.id)}"]`); if (nd && nd.scrollIntoView) nd.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); });
@@ -18702,6 +18725,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return [`${c.nom || "Rack"} · U${at}${n > 1 ? " · " + RP_COLN[n][col].toLowerCase() : ""}`, [
       { t: "Ajouter ici", sub: () => optItems(rpAddOptions(), (v) => { const [kind, ref] = v.split("|"); rpPut(c, kind, ref, at, col); }) },
       { t: "Agrandir le rack d'1 U", off: c.u >= 48, fn: () => { c.u++; commit(true); } },
+      rpCaseSynable(c).length && { t: "Mettre tout le rack au synoptique", fn: () => { const r = rpCaseToSyn(c); commit(true); notice(rpCaseMsg(c, r)); } },
       n > 1 && { t: `Séparer en ${n} racks simples`, fn: () => { const b = document.querySelector(`.rpcase[data-rpc="${c.id}"] [data-rpcsplit]`); if (b) b.click(); } },
       "-", { t: "Supprimer ce rack…", danger: true, fn: () => { P.cases = P.cases.filter((x) => x !== c); commit(true); } }]];
   }
