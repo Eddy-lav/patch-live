@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "c4194c3141";</script>
+<script>window.PL_VER = "1656d60b62";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -12288,6 +12288,82 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     });
     return synNudge(out, (opt && opt.sp) || 8, opt && opt.ports ? { nodes, ports: portZ.map((z) => z.z), bk: BOf } : null);
   }
+  // Câbles qui sortent du même côté d'un appareil (Eddy 10/12, nœud devant un switch : trois câbles Dante qui se croisaient
+  // quatre fois devant ses prises) : chacun tourne dans une voie verticale ; on redistribue ces voies entre eux (mêmes voies,
+  // autre ordre) quand cela retire des croisements, sans entrer dans un appareil ni retourner un bout de câble.
+  function synUntangle(polys, reqs, nodes, ports) {
+    const P = polys.map((p) => { if (!p) return p; const q = p.map((v) => [v[0], v[1]]); if (p.fixed) q.fixed = true; return q; });
+    const E = 0.01, segs = (pts) => pts.slice(1).map((q, i) => { const p = pts[i], h = Math.abs(p[1] - q[1]) < E; return { h, c: h ? p[1] : p[0], lo: h ? Math.min(p[0], q[0]) : Math.min(p[1], q[1]), hi: h ? Math.max(p[0], q[0]) : Math.max(p[1], q[1]) }; });
+    const S = P.map((p) => (p ? segs(p) : []));
+    // Croisement : 1 ; recouvrement : 4 ; collé à moins de 9 px (deux câbles qu'on confond) : tc
+    const pair = (A, B, tc = 0) => { let n = 0; A.forEach((s) => B.forEach((t) => { if (s.h !== t.h) { if (t.c > s.lo + 0.5 && t.c < s.hi - 0.5 && s.c > t.lo + 0.5 && s.c < t.hi - 0.5) n++; return; } const dc = Math.abs(s.c - t.c), ov = Math.min(s.hi, t.hi) - Math.max(s.lo, t.lo); if (dc < 3 && ov > 3) n += 4; else if (tc && dc < 9 && ov > 8) n += tc; })); return n; };
+    const box = nodes.map((n) => ({ x0: n.x + 1, y0: n.y + 1, x1: n.x + n.w - 1, y1: n.y + n.h - 1 }));
+    // Devant une prise qui n'est pas la sienne (36 px), un câble paraît branché : compté comme 6 croisements
+    const PZ = (ports || []).map((Q) => ({ Q, x0: Math.min(Q.x, Q.x + Q.vx * 36), x1: Math.max(Q.x, Q.x + Q.vx * 36), y0: Q.y - 8, y1: Q.y + 8 }));
+    const frole = (pts, Sg) => { const a = pts[0], b = pts[pts.length - 1]; return PZ.filter((z) => ![a, b].some((e) => Math.abs(z.Q.x - e[0]) < 2 && Math.abs(z.Q.y - e[1]) < 8) && Sg.some((s) => (s.h ? s.c > z.y0 && s.c < z.y1 && s.hi > z.x0 && s.lo < z.x1 : s.c > z.x0 && s.c < z.x1 && s.hi > z.y0 && s.lo < z.y1))).length * 6; };
+    const hitBox = (Sg) => Sg.some((s) => box.some((b) => (s.h ? s.c > b.y0 && s.c < b.y1 && s.hi > b.x0 && s.lo < b.x1 : s.c > b.x0 && s.c < b.x1 && s.hi > b.y0 && s.lo < b.y1)));
+    // Bouts de câble : prise, fin du bout (même hauteur), coude (même x) ; idx = points qui prennent la voie
+    const ends = new Map();
+    P.forEach((pts, k) => {
+      const r = reqs[k]; if (!pts || pts.fixed || r.fix || !r.ids || pts.length < 4) return;
+      [[0, 1, 2, 3], [pts.length - 1, pts.length - 2, pts.length - 3, pts.length - 4]].forEach(([i0, i1, i2, i3], e) => {
+        const p0 = pts[i0], p1 = pts[i1], p2 = pts[i2];
+        if (Math.abs(p0[1] - p1[1]) > E || Math.abs(p1[0] - p2[0]) > E || Math.abs(p1[0] - p0[0]) < 1) return;
+        const key = `${r.ids[e]}|${Math.sign(p1[0] - p0[0])}|${p0[0]}`;
+        if (!ends.has(key)) ends.set(key, []);
+        ends.get(key).push({ k, i0, i1, i2, i3 });
+      });
+    });
+    const dirOk = (pts, a, b, ref) => { const d0 = Math.sign(ref[b][0] - ref[a][0]) || Math.sign(ref[b][1] - ref[a][1]), d1 = Math.sign(pts[b][0] - pts[a][0]) || Math.sign(pts[b][1] - pts[a][1]), L = Math.abs(pts[b][0] - pts[a][0]) + Math.abs(pts[b][1] - pts[a][1]); return d0 === d1 && L >= 6; };
+    ends.forEach((G) => {
+      if (G.length < 2 || G.length > 6) return;
+      const ks = [...new Set(G.map((g) => g.k))], lanes = G.map((g) => P[g.k][g.i1][0]);
+      if (new Set(lanes).size < 2) return;
+      const score = (SS, T) => { let n = 0; ks.forEach((k, i) => { n += frole((T && T.get(k)) || P[k], SS.get(k) || S[k]); P.forEach((_, j) => { if (j === k || (ks.indexOf(j) >= 0 && ks.indexOf(j) < i)) return; n += pair(SS.get(k) || S[k], SS.get(j) || S[j]); }); }); return n; };
+      const base = score(new Map());
+      let best = null, bestN = base;
+      const perms = (a) => (a.length < 2 ? [a] : a.flatMap((v, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((r) => [v, ...r])));
+      perms(lanes.map((_, i) => i)).forEach((pm) => {
+        if (pm.every((v, i) => v === i)) return;
+        const T = new Map(); let ok = true;
+        G.forEach((g, i) => { const src = T.get(g.k) || P[g.k], pts = src.map((v) => [v[0], v[1]]); pts[g.i1][0] = lanes[pm[i]]; pts[g.i2][0] = lanes[pm[i]]; T.set(g.k, pts); });
+        T.forEach((pts, k) => { const ref = P[k]; for (let i = 0; i + 1 < pts.length && ok; i++) if ((pts[i][0] !== ref[i][0] || pts[i + 1][0] !== ref[i + 1][0]) && !dirOk(pts, i, i + 1, ref)) ok = false; if (ok && hitBox(segs(pts))) ok = false; });
+        if (!ok) return;
+        const SS = new Map([...T].map(([k, pts]) => [k, segs(pts)])), n = score(SS, T);
+        if (n < bestN) { bestN = n; best = T; }
+      });
+      if (best) best.forEach((pts, k) => { const f = P[k].fixed; P[k] = pts; if (f) pts.fixed = true; S[k] = segs(pts); });
+    });
+    // Détours en U (Eddy 10/12 : USB MADIface → Mac qui descend pour remonter aussitôt) : le tronçon du milieu d'un U remonte
+    // au niveau d'un de ses bouts (ou entre les deux), si cela n'ajoute ni croisement, ni prise frôlée, ni traversée d'appareil.
+    // Les bouts de câble devant les prises ne bougent pas.
+    const clean = (pts) => { const o = []; pts.forEach((p) => { const L = o.length; if (L && Math.abs(o[L - 1][0] - p[0]) < E && Math.abs(o[L - 1][1] - p[1]) < E) return; if (L >= 2) { const [u, v] = [o[L - 2], o[L - 1]]; if ((Math.abs(u[0] - v[0]) < E && Math.abs(v[0] - p[0]) < E) || (Math.abs(u[1] - v[1]) < E && Math.abs(v[1] - p[1]) < E)) { o[L - 1] = p; return; } } o.push(p); }); return o; };
+    const back = (pts) => pts.some((p, i) => { const q = pts[i + 1], r = pts[i + 2]; if (!r) return false; return (Math.abs(p[0] - q[0]) < E && Math.abs(q[0] - r[0]) < E) || (Math.abs(p[1] - q[1]) < E && Math.abs(q[1] - r[1]) < E); });
+    const cost = (k, pts, Sg) => frole(pts, Sg) + P.reduce((n, _, j) => (j === k ? n : n + pair(Sg, S[j], 3)), 0);
+    P.forEach((pts0, k) => {
+      if (!pts0 || pts0.fixed || reqs[k].fix) return;
+      for (let guard = 0; guard < 6; guard++) {
+        const pts = P[k], n = pts.length; let done = false;
+        for (let i = 1; i + 4 <= n - 1 && !done; i++) {
+          const A = pts[i], B = pts[i + 1], C = pts[i + 2], D = pts[i + 3];
+          const ax = Math.abs(A[0] - B[0]) < E && Math.abs(C[0] - D[0]) < E && Math.abs(B[1] - C[1]) < E ? 1 : Math.abs(A[1] - B[1]) < E && Math.abs(C[1] - D[1]) < E && Math.abs(B[0] - C[0]) < E ? 0 : -1;
+          if (ax < 0) continue;
+          const m = B[ax], y1 = A[ax], y2 = D[ax];
+          if (Math.sign(m - y1) !== Math.sign(m - y2) || !Math.sign(m - y1)) continue; // pas un U
+          const old = cost(k, pts, S[k]);
+          for (const v of [y1, y2, (y1 + y2) / 2]) {
+            const q = pts.map((p) => [p[0], p[1]]); q[i + 1][ax] = v; q[i + 2][ax] = v;
+            const c2 = clean(q); if (back(q.filter((p, j) => j === 0 || Math.abs(p[0] - q[j - 1][0]) > E || Math.abs(p[1] - q[j - 1][1]) > E)) || c2.length < 2) continue;
+            if (Math.abs(c2[0][0] - pts[0][0]) > E || Math.abs(c2[1][1] - pts[1][1]) > E || Math.abs(c2[c2.length - 2][1] - pts[n - 2][1]) > E) continue;
+            const Sg = segs(c2); if (hitBox(Sg) || cost(k, c2, Sg) > old) continue;
+            if (pts.fixed) c2.fixed = true; P[k] = c2; S[k] = Sg; done = true; break;
+          }
+        }
+        if (!done) break;
+      }
+    });
+    return P;
+  }
   // Câbles côte à côte : quand plusieurs tracés empruntent le même couloir (tronçons alignés qui se recouvrent), on les écarte
   // en voies parallèles espacées de sp, rangées dans l'ordre de leurs départs et arrivées pour ne pas se croiser inutilement.
   // Les tronçons qui touchent un port ne bougent pas (le câble doit sortir du connecteur) ; décaler un tronçon allonge simplement ses voisins.
@@ -12684,7 +12760,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     reqs.forEach((r) => { if (!r.l || r.fix) return; const u = r.ids.map(unitOf); if (u[0] === u[1]) return; r.bk = u.sort().join(">") + (synIsPowerLink(r.l) ? "|p" : ""); bkN.set(r.bk, (bkN.get(r.bk) || 0) + 1); });
     reqs.forEach((r) => { if (r.bk && bkN.get(r.bk) < 2) delete r.bk; });
     const bkC = new Map(); reqs.forEach((r) => { if (r.bk) { const i = bkC.get(r.bk) || 0; r.bkI = i; bkC.set(r.bk, i + 1); } });
-    const polys = synRouteAll(nodes, reqs, { sp: 22, ports }), hops = synHops(polys);
+    const polys = synUntangle(synRouteAll(nodes, reqs, { sp: 22, ports }), reqs, nodes, ports), hops = synHops(polys);
     polys.forEach((pts) => pts.forEach(([x, y]) => { const B = synEdgeBB || (synEdgeBB = { x0: x, y0: y, x1: x, y1: y }); B.x0 = Math.min(B.x0, x); B.y0 = Math.min(B.y0, y); B.x1 = Math.max(B.x1, x); B.y1 = Math.max(B.y1, y); }));
     synLabSegs = polys.flatMap((pts, k) => pts.slice(1).map((q, i) => { const p = pts[i]; return { x: Math.min(p[0], q[0]) - 3, y: Math.min(p[1], q[1]) - 3, w: Math.abs(q[0] - p[0]) + 6, h: Math.abs(q[1] - p[1]) + 6, k: reqs[k].l ? reqs[k].l.id : reqs[k].lk || "r" + k }; }));
     // Le nom ne flotte pas loin de son anneau : les points du centre trop loin du câble sont écartés
