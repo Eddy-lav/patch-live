@@ -10033,7 +10033,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (!fresh.length || !rest.length) return;
     const zs = S.zones || [], x0 = Math.min(...fresh.map((n) => n.x)), y0 = Math.min(...fresh.map((n) => n.y));
     const fx = Math.min(...rest.map((n) => n.x), ...zs.map((z) => z.x)), fy = Math.max(...rest.map((n) => n.y + n.h), ...zs.map((z) => z.y + z.h)) + 160;
-    fresh.forEach((n) => { S.pos[n.id] = { x: Math.round(n.x - x0 + fx), y: Math.round(n.y - y0 + fy) }; });
+    fresh.forEach((n) => { S.pos[n.id] = { x: Math.round(n.x - x0 + fx), y: Math.round(n.y - (n.pushY || 0) - y0 + fy) }; });
   }
   function rpCaseMsg(c, r) {
     const nm = esc(c.nom || "Rack"), parts = [];
@@ -11754,7 +11754,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const used = new Set(S.links.flatMap((l) => [l.a, l.b]).filter((e) => e && e.n === n.id).map((e) => portKey(e.p || ""))), xs = n.ports.filter(isX);
       const grp = [...new Set(xs.map((p) => p.nom.replace(/ \d+$/, "")))].map((g) => `${xs.filter((p) => p.nom.replace(/ \d+$/, "") === g).length} ${g}`).join(" · ");
       // exp : ce que la ligne dit au PDF (pas de « détail », ni de flèche à toucher sur papier)
-      if (eclOpen.has(n.id)) { n.ports.push({ nom: "Replier les XLR ▴", proto: "Analogique", n: "", sum: true, exp: grp }); return; }
+      if (eclOpen.has(n.id)) { n.openX = xs.filter((p) => !used.has(portKey(p.nom))).length; n.ports.push({ nom: "Replier les XLR ▴", proto: "Analogique", n: "", sum: true, exp: grp }); return; }
       n.ports = n.ports.filter((p) => !isX(p) || used.has(portKey(p.nom))); n.ports.push({ nom: `${grp} ▸`, proto: "Analogique", n: "", sum: true, exp: grp }); });
     if (hidePow) for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === "plaque" && out[i].ports.every((p) => isPowProto(p.proto))) out.splice(i, 1);
     // Boîtiers de patch du plateau (12N, 20H…) : dès qu'une plaque a une prise multipaire, on peut les relier à la plaque (le multi du boîtier sur la prise de la plaque)
@@ -11778,7 +11778,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const exp = `${ls.filter(Boolean).length}/${N} voies au patch`;
       if (!eclOpen.has(n.id)) { n.ports.push({ nom: exp + " ▸", proto: "", n: "", sum: true, exp, sumTip: "Afficher la liste du patch du boîtier" }); return; }
       ls.forEach((l, i) => n.ports.push({ nom: "\u200b" + (i + 1), proto: "", n: "", sum: true, row: { j: i + 1, l }, tip: `${boxName(b)} → ${i + 1} : ${l ? (isOut(l) ? "OUT " : "") + label(l) + (!isOut(l) && l.micro ? " (" + l.micro + ")" : "") + (isOut(l) ? "" : " · n° " + canal(l)) : "libre"}` }));
-      n.ports.push({ nom: "Replier la liste ▴", proto: "", n: "", sum: true, exp, sumTip: "Replier la liste du patch" });
+      n.ports.push({ nom: "Replier la liste ▴", proto: "", n: "", sum: true, exp, sumTip: "Replier la liste du patch" }); n.openX = N;
     }); }
     // Alimentation montrée : chaque appareil a ses arrivées secteur (le SD Rack en a deux : une en direct, l'autre par l'onduleur)
     if (!hidePow) out.forEach((n) => { if (n.kind === "plaque" || n.kind === "boite") return; const ins = devType(n) === "sd" || (n.kind === "rack" && /sd\s*-?\s*rack/i.test(n.title)) ? ["Secteur", "Secteur 2"] : ["Secteur"]; ins.forEach((nom) => { if (!n.ports.some((p) => portKey(p.nom) === portKey(nom))) n.ports.push({ nom, proto: "Secteur mono", n: "" }); }); });
@@ -11948,7 +11948,28 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     // Couloirs trop étroits entre deux appareils voisins d'un flight rack : on refait la disposition une fois, couloirs élargis
     if (!gaps) { const g = synCorridors(nodes, units.filter((U) => U.rows), auto, IN); if (g.size) return synPlace(nodes, g); }
     nodes.forEach((n) => { const p = S.pos[n.id] || auto[n.id] || { x: 0, y: 0 }; n.x = p.x; n.y = p.y; });
+    synPushOpen(nodes);
     return nodes;
+  }
+  // Liste dépliée (XLR d'un éclaté, patch d'un boîtier) : l'appareil s'allonge vers le bas. Eddy 10/12 : il passait sous l'appareil
+  // posé en dessous (« quand je déplie un rack pour voir le patch ça fait ça »). Les appareils en dessous, dans sa colonne, descendent
+  // d'autant, et ceux en dessous d'eux aussi (toute la colonne, pour ne rien recouvrir plus bas) ; replié, tout reprend sa place.
+  // n.pushY : décalage d'affichage seulement, jamais enregistré (on le retire quand on pose un appareil à la main)
+  function synPushOpen(nodes) {
+    const open = nodes.filter((n) => n.openX > 0).sort((a, b) => a.y - b.y);
+    if (!open.length) return;
+    const M = 24, xo = (a, b) => a.x < b.x + b.w + M && b.x < a.x + a.w + M;
+    open.forEach((n) => {
+      const cb = n.y + n.h - n.openX * SYN_ROW, b = n.y + n.h; // bas replié, bas déplié
+      const hit = nodes.filter((m) => m !== n && m.y >= cb - 1 && xo(n, m) && m.y < b + M);
+      if (!hit.length) return;
+      const D = Math.max(...hit.map((m) => b + Math.max(M, Math.min(80, m.y - cb)) - m.y));
+      if (D <= 0) return;
+      // La colonne sous n : ce qui est sous lui et le chevauche en largeur, puis ce qui est sous ceux-là, et ainsi de suite
+      const go = new Set(hit), q = [...hit];
+      while (q.length) { const m = q.pop(); nodes.forEach((o) => { if (o !== n && !go.has(o) && o.y >= m.y + 1 && xo(m, o)) { go.add(o); q.push(o); } }); }
+      go.forEach((m) => { m.y += D; m.pushY = (m.pushY || 0) + D; });
+    });
   }
   // Couloir entre deux appareils côte à côte dans un flight rack (Eddy 07/12 : « prises face à face dans un flight rack serré ») :
   // les câbles des prises du côté droit de l'un et du côté gauche de l'autre y descendent ou y montent chacun dans sa voie.
@@ -13380,9 +13401,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         else { synPick = link; notice("Touche maintenant l'appareil d'arrivée de la liaison (ailleurs pour annuler)."); }
         return;
       }
-      if (synDrag.resize || synDrag.zone) { const d = synDrag; synDrag = null; if (d.moved) { const S = synState(); (d.inside || []).forEach((q) => { S.pos[q.n.id] = { x: q.n.x, y: q.n.y }; }); commit(true); } return; }
+      if (synDrag.resize || synDrag.zone) { const d = synDrag; synDrag = null; if (d.moved) { const S = synState(); (d.inside || []).forEach((q) => { S.pos[q.n.id] = { x: q.n.x, y: q.n.y - (q.n.pushY || 0) }; }); commit(true); } return; }
       const { n, moved, grp } = synDrag; synDrag = null;
-      if (moved) { const S = synState(); S.pos[n.id] = { x: n.x, y: n.y }; (grp || []).forEach((q) => { S.pos[q.n.id] = { x: q.n.x, y: q.n.y }; }); commit(true); } else renderSyn();
+      if (moved) { const S = synState(); S.pos[n.id] = { x: n.x, y: n.y - (n.pushY || 0) }; (grp || []).forEach((q) => { S.pos[q.n.id] = { x: q.n.x, y: q.n.y - (q.n.pushY || 0) }; }); commit(true); } else renderSyn();
     };
     host.addEventListener("pointerup", end); host.addEventListener("pointercancel", end);
     host.addEventListener("touchstart", (e) => { if (e.target.closest && e.target.closest("#synSvg g.nd, #synSvg g.zn")) e.preventDefault(); }, { passive: false });
