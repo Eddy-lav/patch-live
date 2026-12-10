@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "b35ce30b3f";</script>
+<script>window.PL_VER = "a3cf11ef24";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -672,6 +672,18 @@ html.synfull-on header.top, html.synfull-on .navs, html.synfull-on nav.spaces, h
 #synSide .bxpatch li:nth-child(odd) { background: var(--surface-2); }
 #synSide .bxpatch .bxn { min-width: 1.8em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 #synSide .bxpatch .bxo { font-size: var(--fs-xs); font-weight: 700; color: var(--warn); }
+/* Bulle au survol d'un éclaté ou d'un boîtier : son patch (Eddy 10/12) ; souris seulement, ne prend jamais le clic */
+#synTip { position: fixed; z-index: 70; pointer-events: none; max-width: 340px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: 0 10px 28px rgba(0, 0, 0, .22); padding: 8px 10px 6px; font-size: var(--fs-sm); line-height: 1.3; }
+#synTip[hidden] { display: none; }
+#synTip h4 { margin: 0 0 2px; font-size: var(--fs-sm); }
+#synTip .tsub { margin: 0 0 6px; color: var(--muted); font-size: var(--fs-xs); }
+#synTip ol { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 14px; }
+#synTip ol.one { columns: 1; }
+#synTip li { display: flex; align-items: baseline; gap: 6px; padding: 1px 0; break-inside: avoid; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#synTip li b + .hint { display: none; }
+#synTip .bxn { min-width: 1.6em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+#synTip .bxo { font-size: var(--fs-xs); font-weight: 700; color: var(--warn); }
+#synTip .tfoot { margin: 6px 0 0; color: var(--muted); font-size: var(--fs-xs); }
 #synSide .trpaths { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 #synSide .trpaths li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px 8px; border-radius: var(--r-md); background: var(--surface-2); font-size: var(--fs-sm); line-height: 1.3; }
 #synSide .trpaths li.trstart { background: transparent; padding: 0 2px; font-size: var(--fs-xs); color: var(--muted); }
@@ -11740,12 +11752,20 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     }
     return null;
   }
-  function synBoxContent(b) {
-    if (!b) return "";
+  // Patch d'un boîtier, voie par voie (panneau de droite et bulle au survol) : n°, source (micro, n° de canal) ou OUT, sinon « libre »
+  function synPatchOl(b, cls = "bxpatch") {
     const occ = occupancy(), rows = [];
-    for (let j = 1; j <= boxSize(b); j++) { const l = occ.box.get(`${b.id}:${j}`); rows.push(`${String(j).padStart(2, " ")}  ${l ? (isOut(l) ? "OUT " : "") + label(l) + (!isOut(l) && l.micro ? " (" + l.micro + ")" : "") + (isOut(l) ? "" : " · n° " + canal(l)) : "—"}`); }
-    return `${boxTitle(b)}\n${rows.join("\n")}`;
+    for (let j = 1; j <= boxSize(b); j++) { const l = occ.box.get(`${b.id}:${j}`); rows.push(`<li><span class="bxn">${j}</span>${l ? `<b>${esc(label(l))}</b>${isOut(l) ? ` <span class="bxo">OUT</span>` : ` <span class="hint">${esc([l.micro, "n° " + canal(l)].filter(Boolean).join(" · "))}</span>`}` : `<span class="hint">libre</span>`}</li>`); }
+    return `<ol class="${cls}">${rows.join("")}</ol>`;
   }
+  // Boîtier dont le patch passe par l'appareil : le boîtier lui-même, ou celui au bout du multi d'une plaque / d'un éclaté
+  function synPatchBox(n, nodes) {
+    if (n.kind === "boite") return boxById(n.box);
+    if (n.kind !== "plaque") return null;
+    const mp = n.ports.find((p) => p.proto === "Multipaire");
+    return (mp && synMultiBox(n.id, mp.nom, nodes)) || null;
+  }
+
   function synNodes(all) {
     synSyncAuto();
     const S = synState(), out = [], hidePow = !all && !synPowerGet();
@@ -11790,7 +11810,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (n.kind !== "boite") return; const b = boxById(n.box); if (!b) return;
       const N = boxSize(b), ls = []; for (let j = 1; j <= N; j++) ls.push(occ.box.get(`${b.id}:${j}`) || null);
       const exp = `${ls.filter(Boolean).length}/${N} voies au patch`;
-      if (!eclOpen.has(n.id)) { n.ports.push({ nom: exp + " ▸", proto: "", n: "", sum: true, exp, sumTip: "Afficher la liste du patch du boîtier" }); return; }
+      if (!eclOpen.has(n.id)) { n.ports.push({ nom: exp + " ▸", proto: "", n: "", sum: true, exp, sumTip: "Voir le patch dans le panneau de droite" }); return; }
       ls.forEach((l, i) => n.ports.push({ nom: "\u200b" + (i + 1), proto: "", n: "", sum: true, row: { j: i + 1, l }, tip: `${boxName(b)} → ${i + 1} : ${l ? (isOut(l) ? "OUT " : "") + label(l) + (!isOut(l) && l.micro ? " (" + l.micro + ")" : "") + (isOut(l) ? "" : " · n° " + canal(l)) : "libre"}` }));
       n.ports.push({ nom: "Replier la liste ▴", proto: "", n: "", sum: true, exp, sumTip: "Replier la liste du patch" }); n.openX = N;
     }); }
@@ -12923,7 +12943,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function synVia(nodes) {
     nodes.forEach((n) => { if (n.kind !== "plaque") return; const mp = n.ports.find((p) => p.proto === "Multipaire"), b = mp && synMultiBox(n.id, mp.nom, nodes); if (!b) return; const occ = occupancy();
       n.ports.forEach((p) => { const m = /^(?:XLR [FM]|Combo) (\d+)$/.exec(p.nom); if (!m) return; const l = occ.box.get(`${b.id}:${m[1]}`); p.via = l ? synFit(label(l), n.w * 0.55, 11, 700) : "—"; p.tip = `${boxName(b)} → ${m[1]} : ${l ? label(l) + (!isOut(l) && l.micro ? " (" + l.micro + ")" : "") : "libre"}`; }); });
-    nodes.forEach((n) => n.ports.forEach((p) => { if (p.proto !== "Multipaire") return; const b = synMultiBox(n.id, p.nom, nodes); if (b) { p.tip = synBoxContent(b); p.via = n.kind === "boite" ? "" : "← " + boxName(b); } }));
+    nodes.forEach((n) => n.ports.forEach((p) => { if (p.proto !== "Multipaire") return; const b = synMultiBox(n.id, p.nom, nodes); if (b) { p.via = n.kind === "boite" ? "" : "← " + boxName(b); } }));
   }
   // pg (PDF) : { refs } = numéro de folio de chaque zone (vue d'ensemble) ; { nodes, links, all } = un folio (appareils d'une zone, bornières de renvoi)
   function synSvg(forExport, pg) {
@@ -13056,10 +13076,10 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   const synMulti = new Set();
   const synIds = () => (synMulti.size ? [...synMulti] : synSel && !synSel.startsWith("z:") ? [synSel] : []);
   function synSetSel(ids) { synMulti.clear(); if (ids.length === 1) synSel = ids[0]; else { synSel = null; ids.forEach((i) => synMulti.add(i)); } }
-  let synSel = null, synDrag = null, synZoom = 1;
+  let synSel = null, synDrag = null, synZoom = 1, synLastNodes = null;
   const synEnd = (e) => [(e && e.n) || "", (e && e.p) || ""];
   function renderSyn() {
-    const S = synState(), stage = $("#synStage"), nodes = synPlace(synNodes());
+    const S = synState(), stage = $("#synStage"), nodes = synPlace(synNodes()); synLastNodes = nodes; synTipHide();
     if (synMulti.size) { const have = new Set(nodes.map((q) => q.id)); [...synMulti].forEach((id) => { if (!have.has(id)) synMulti.delete(id); }); if (synMulti.size < 2) synSetSel([...synMulti]); }
     if (!nodes.length) { stage.innerHTML = `<div class="empty-state">Le synoptique se dessine tout seul à partir de tes stage racks et I/O.<div class="es-go"><button class="btn small primary" type="button" data-go="materiel">Créer les stage racks</button></div></div>`; $("#synSide").innerHTML = ""; $("#synLinks").innerHTML = ""; return; }
     synTr = synFollowOn && synTrFrom ? synTraceFrom(synTrFrom, nodes) : null;
@@ -13121,11 +13141,12 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     side.innerHTML = `<h3>${esc(n.title)}</h3>${n.sub ? `<p class="hint" style="margin:0 0 8px">${esc(n.sub)}</p>` : ""}
       ${n.kind === "extra" ? `<label>Nom<input type="text" data-sp="nom" value="${esc(n.ref.nom || "")}" autocomplete="off" data-suggest="dlBqSyn"></label>${n.ref.gen ? `<label>Modèle<select data-sp="gmodel">${CLK_GENS.map(([k, t]) => `<option value="${k}"${n.ref.gen.model === k ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label><div class="row2"><label>Fréquence<select data-sp="gfreq">${["44.1", "48", "88.2", "96"].map((f) => `<option${String(n.ref.gen.freq) === f ? " selected" : ""}>${f}</option>`).join("")}</select></label><label>Sorties WC<input type="number" min="1" max="64" data-sp="gouts" value="${n.ref.gen.outs || ""}"></label></div><p class="hint" style="margin:0 0 8px">${n.wcUsed || 0} départ${(n.wcUsed || 0) > 1 ? "s" : ""} word clock utilisé${(n.wcUsed || 0) > 1 ? "s" : ""}. Choisis « Word clock depuis ${esc(n.title)} » dans le tableau Horloge pour chaque appareil branché dessus.</p>` : `<label>Modèle<select data-sp="xmodel"><option value="">Autre (façade selon le type)</option>${Object.entries(EXTRA_MODELS).map(([k, m]) => `<option value="${k}"${extraModel(n.ref) === k ? " selected" : ""}>${esc(m.t)}</option>`).join("")}</select></label><label>Type<input type="text" data-sp="type" value="${esc(n.ref.type || "")}" placeholder="${esc(extraModel(n.ref) ? EXTRA_MODELS[extraModel(n.ref)].type : "Switch, ordinateur record…")}"></label>${extraModel(n.ref) ? `<p class="hint" style="margin:0 0 8px">Ports proposés dans les liaisons : ${EXTRA_MODELS[extraModel(n.ref)].ports.map((p) => esc(p[0])).join(", ")}.</p>` : ""}${loopSel(n.loop)}`}` : ""}
       ${n.kind === "console" ? (n.cons === "ALL" ? "" : `<label>Nom<input type="text" data-sp="cnom" value="${esc(consLabel(n.cons))}" placeholder="${esc(consLabel0(n.cons))}" autocomplete="off"></label>`) + `<label>Modèle<input type="text" data-sp="cmodel" value="${esc((S.cons[n.cons] || {}).model || "")}" placeholder="ex. DiGiCo SD7" data-suggest="dlConsModelSyn" autocomplete="off"></label><datalist id="dlConsModelSyn">${consSugg().map(optFiche).join("")}</datalist>` + loopSel(n.loop) : ""}
-      ${n.kind === "plaque" ? (() => { const f = rpFind(n.id), it = f ? f.it : rpLoose().find((x) => x.id === n.id); if (!it) return ""; if (isEcl(it)) return `<label>Nom<input type="text" data-sp="pnom" value="${esc(it.label || "")}" placeholder="${esc(rpLabel({ free: it.free }))}" autocomplete="off"></label><label>Attaché dans le rack<select data-sp="pecl"><option value="">Pas rangé</option>${rpState().cases.map((c) => `<option value="${c.id}"${it.case === c.id ? " selected" : ""}>${esc(c.nom || "Rack")}</option>`).join("")}</select></label><p class="hint" style="margin:0 0 8px">Un éclaté est un câble : il ne prend pas d'U, il est attaché dans le flight rack (garcette).</p><div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-speclx>${synEclOpen().has(it.id) ? "Replier les XLR" : "Afficher le détail des XLR"}</button></div>`;
-        return `<label>Nom<input type="text" data-sp="pnom" value="${esc(it.label || "")}" placeholder="${esc(rpLabel({ free: it.free }))}" autocomplete="off"></label><label>Rack<select data-sp="prack"><option value="">À racker</option>${rpState().cases.map((c) => `<option value="${c.id}"${f && f.c === c ? " selected" : ""}>${esc(c.nom || "Rack")}</option>`).join("")}</select></label>${f ? "" : `<p class="hint" style="margin:0 0 8px">Pas encore dans un rack : elle est proposée en tête de la liste « Ajouter » de chaque rack, dans Plans de rack.</p>`}${(cabPortsOf(it) || []).some(([, , p]) => /^(XLR [FM]|Combo) \d+$/.test(p)) ? `<div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-speclx>${synEclOpen().has(it.id) ? "Replier les XLR" : "Afficher le détail des XLR"}</button></div>` : ""}`; })() : ""}
+      ${n.kind === "plaque" ? (() => { const b = synPatchBox(n, synLastNodes || nodes || [n]); return b ? `<p class="hint" style="margin:0">Patch du multi · ${esc(boxName(b))}</p>${synPatchOl(b)}<div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-spbox="${esc(b.id)}">Voir dans Boîtiers</button></div>` : ""; })() : ""}
+      ${n.kind === "plaque" ? (() => { const f = rpFind(n.id), it = f ? f.it : rpLoose().find((x) => x.id === n.id); if (!it) return ""; if (isEcl(it)) return `<label>Nom<input type="text" data-sp="pnom" value="${esc(it.label || "")}" placeholder="${esc(rpLabel({ free: it.free }))}" autocomplete="off"></label><label>Attaché dans le rack<select data-sp="pecl"><option value="">Pas rangé</option>${rpState().cases.map((c) => `<option value="${c.id}"${it.case === c.id ? " selected" : ""}>${esc(c.nom || "Rack")}</option>`).join("")}</select></label><p class="hint" style="margin:0 0 8px">Un éclaté est un câble : il ne prend pas d'U, il est attaché dans le flight rack (garcette).</p><div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-speclx>${synEclOpen().has(it.id) ? "Replier les XLR au schéma" : "Déplier les XLR au schéma"}</button></div>`;
+        return `<label>Nom<input type="text" data-sp="pnom" value="${esc(it.label || "")}" placeholder="${esc(rpLabel({ free: it.free }))}" autocomplete="off"></label><label>Rack<select data-sp="prack"><option value="">À racker</option>${rpState().cases.map((c) => `<option value="${c.id}"${f && f.c === c ? " selected" : ""}>${esc(c.nom || "Rack")}</option>`).join("")}</select></label>${f ? "" : `<p class="hint" style="margin:0 0 8px">Pas encore dans un rack : elle est proposée en tête de la liste « Ajouter » de chaque rack, dans Plans de rack.</p>`}${(cabPortsOf(it) || []).some(([, , p]) => /^(XLR [FM]|Combo) \d+$/.test(p)) ? `<div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-speclx>${synEclOpen().has(it.id) ? "Replier les XLR au schéma" : "Déplier les XLR au schéma"}</button></div>` : ""}`; })() : ""}
       ${n.kind === "rack" ? `<p class="hint" style="margin:0 0 8px">${n.loop ? "Sur " + esc(n.loop.nom) : "Hors loop"}. Ports, loop et format se règlent dans « Réglages racks ».</p>` : ""}
-      ${n.kind === "boite" ? (() => { const b = boxById(n.box); if (!b) return ""; const occ = occupancy(), rows = []; for (let j = 1; j <= boxSize(b); j++) { const l = occ.box.get(`${b.id}:${j}`); rows.push(`<li><span class="bxn">${j}</span>${l ? `<b>${esc(label(l))}</b>${isOut(l) ? ` <span class="bxo">OUT</span>` : ` <span class="hint">${esc([l.micro, "n° " + canal(l)].filter(Boolean).join(" · "))}</span>`}` : `<span class="hint">libre</span>`}</li>`); }
-        return `<p class="hint" style="margin:0">Patch du boîtier</p><ol class="bxpatch">${rows.join("")}</ol><div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-spbox="${esc(b.id)}">Voir dans Boîtiers</button> <button class="btn small" type="button" data-speclx>${synEclOpen().has(n.id) ? "Replier au schéma" : "Déplier au schéma"}</button></div>`; })() : ""}
+      ${n.kind === "boite" ? (() => { const b = boxById(n.box); if (!b) return "";
+        return `<p class="hint" style="margin:0">Patch du boîtier</p>${synPatchOl(b)}<div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-spbox="${esc(b.id)}">Voir dans Boîtiers</button> <button class="btn small" type="button" data-speclx>${synEclOpen().has(n.id) ? "Replier au schéma" : "Déplier au schéma"}</button></div>`; })() : ""}
       ${n.ports.some((p) => !p.sum) ? `<p class="hint" style="margin:0">Ports</p><ul>${n.ports.filter((p) => !p.sum).map((p) => `<li><span class="synsw" style="background:${(PROTOS[p.proto] || PROTOS.Autre).c}"></span>${esc(p.nom)} <span class="hint">${esc([p.proto, p.n].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>` : ""}
       ${(() => { const { warn } = synClock(all), c = clkOf(n), F = all.find((q) => q.id === c.from); return `<p class="hint" style="margin:8px 0 0">Horloge : <b>${esc((CLK_SRC.find((q) => q[0] === c.src) || CLK_SRC[0])[1].replace("…", ""))}${c.src === "wc" && F ? " " + esc(F.title) : ""}</b></p>${(warn.get(n.id) || []).map((t) => `<p class="hint warn" style="margin:2px 0">⚠ ${esc(t)}</p>`).join("")}${synLinkWarn(all).filter((w) => w.node === n.id).map((w) => `<p class="hint warn" style="margin:2px 0">⚠ ${esc(w.t)}</p>`).join("")}`; })()}
       <p class="hint" style="margin:8px 0 0">Liaisons (${ls.length})</p>${ls.length ? `<ul>${ls.map((l) => { const o = (l.a || {}).n === n.id ? l.b || {} : l.a || {}, me = (l.a || {}).n === n.id ? l.a : l.b; const ar = !l.dir ? "⇄" : synRecv(l, n.id) ? "←" : "→"; return `<li>${esc(me.p || "—")} ${ar} ${esc(name(o.n))}${o.p ? " · " + esc(o.p) : ""} <span class="hint">${esc(synLinkProto(l, all))}</span></li>`; }).join("")}</ul>` : ""}
@@ -13228,6 +13249,31 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       b.style.left = p.x + "px"; b.style.top = p.y + "px"; synFbClamp(b);
     });
   }
+  const synSideShow = () => synFbOpen("S");
+  // Bulle au survol (souris) d'un éclaté, d'une plaque reliée à un boîtier ou d'un boîtier : le patch voie par voie, après un court arrêt
+  let synTipT = 0, synTipId = "";
+  function synTipHide() { clearTimeout(synTipT); synTipT = 0; synTipId = ""; const t = $("#synTip"); if (t) t.hidden = true; }
+  function synTipAt(e) {
+    const g = e.target.closest && e.target.closest("#synSvg g.nd"), id = g ? g.dataset.nid : "";
+    if (!id || synDrag || e.buttons) { synTipHide(); return; }
+    const t = $("#synTip");
+    if (id === synTipId) { if (t && !t.hidden) synTipPlace(t, e); return; }
+    synTipHide(); synTipId = id;
+    const x = e.clientX, y = e.clientY;
+    synTipT = setTimeout(() => {
+      const nodes = synLastNodes || [], n = nodes.find((q) => q.id === id), b = n && synPatchBox(n, nodes); if (!b) return;
+      let el = $("#synTip"); if (!el) { el = document.createElement("div"); el.id = "synTip"; el.setAttribute("role", "tooltip"); document.body.appendChild(el); }
+      el.innerHTML = `<h4>${esc(n.title)}</h4><p class="tsub">${n.kind === "boite" ? "Patch du boîtier" : "Patch du multi · " + esc(boxName(b))}</p>${synPatchOl(b, boxSize(b) > 12 ? "" : "one")}<p class="tfoot">Clic : le patch dans le panneau de droite</p>`;
+      el.hidden = false; synTipPlace(el, { clientX: x, clientY: y });
+    }, 450);
+  }
+  function synTipPlace(el, e) {
+    const W = innerWidth, H = innerHeight, w = el.offsetWidth, h = el.offsetHeight;
+    let x = e.clientX + 16, y = e.clientY + 14;
+    if (x + w > W - 8) x = Math.max(8, e.clientX - w - 16);
+    if (y + h > H - 8) y = Math.max(8, H - h - 8);
+    el.style.left = x + "px"; el.style.top = y + "px";
+  } // plein écran : rouvre la boîte Réglages si elle était repliée
   function synFbOpen(k) { const b = $("#synFb" + k); if (!b || b.hidden) return; b.classList.remove("shut"); b.querySelector("[data-fshut]").setAttribute("aria-expanded", "true"); synFbClamp(b); synFbSave(); }
   function synFullShow(on, noBack) {
     const v = $("#v-syn");
@@ -13306,13 +13352,18 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function synHfDevs(c) { return (c.items || []).map((it) => (it.kind === "hf" ? (hfDevById(it.ref) || {}).nom : it.kind === "extra" && isHfExtra(rpExtra(it.ref)) ? (rpExtra(it.ref) || {}).nom : null)).filter(Boolean); }
   function synBind() {
     const host = $("#v-syn");
+    host.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") synTipAt(e); });
+    host.addEventListener("pointerleave", synTipHide);
+    host.addEventListener("wheel", synTipHide, { passive: true });
     host.addEventListener("pointerdown", (e) => { if (e.button === 2) return; // clic droit : menu, pas de glisser
       if (!e.target.closest("#synSvg")) return;
       const hg = e.target.closest("[data-hfgo]"); if (hg && !synPickPort && !synPick) { e.preventDefault(); synHfGo(hg.closest("g.nd").dataset.nid); return; } // rack HF : ouvrir Câblage HF
       // Suivre un signal : toucher une prise ou un appareil (le fond : on efface)
       if (synFollowOn) { const g = e.target.closest("g.nd"), pr = e.target.closest("g.prt"); e.preventDefault(); if (e.target.closest("[data-eclx]") && g) { synEclToggle(g.dataset.nid); renderSyn(); return; }
         synTrFrom = g ? { n: g.dataset.nid, p: pr ? pr.dataset.port : "" } : null; renderSyn(); return; }
-      const ex = e.target.closest("[data-eclx]"); if (ex) { synEclToggle(ex.closest("g.nd").dataset.nid); e.preventDefault(); renderSyn(); return; } // ligne « 20 XLR F ▸ » d'un éclaté : déplier / replier
+      // Ligne « 20 XLR F ▸ » d'un éclaté, « 14/20 voies au patch ▸ » d'un boîtier : le patch s'affiche dans le panneau de droite
+      // (Eddy 10/12 : déplié dans le schéma, il recouvrait les voisins) ; déplié (clic droit ou bouton du panneau), elle le replie
+      const ex = e.target.closest("[data-eclx]"); if (ex) { const id = ex.closest("g.nd").dataset.nid; e.preventDefault(); if (synEclOpen().has(id)) synEclToggle(id); else { synSetSel([id]); synSideShow(); } renderSyn(); return; }
       // Bout d'une prise : on tire un câble jusqu'à la prise d'arrivée (ou on touche, puis on touche l'arrivée)
       if (synPickPort) { const to = synPortAt(e.target), from = synPickPort; if (to && !(to.n === from.n && portKey(to.p) === portKey(from.p))) { synPortLink(from, to); e.preventDefault(); return; } synPickPort = null; renderSyn(); if (!to) return; }
       const ph = e.target.closest("rect.prth");
