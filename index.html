@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "0e0546e4f0";</script>
+<script>window.PL_VER = "4a11420984";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -611,6 +611,34 @@ svg, svg text { letter-spacing: normal; word-spacing: normal; }
 /* Synoptique en plein écran (mode édition) : le schéma prend tout l'écran, les outils flottent dans des boîtes qu'on déplace par leur barre graphite et qu'on replie */
 html.synfull-on, html.synfull-on body { overflow: hidden; }
 html.synfull-on header.top, html.synfull-on .navs, html.synfull-on nav.spaces, html.synfull-on .selbar { display: none !important; }
+/* Synoptiques du dossier : un onglet par synoptique, sur sa propre ligne en tête de la barre */
+.synviews { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-bottom: 2px; }
+.synviews .svt { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: var(--r-pill); padding: 4px 12px; font-size: var(--fs-md); font-weight: 600; line-height: 1.3; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.synviews .svt[aria-selected="true"] { background: #373737; border-color: #373737; color: #fff; }
+.synviews .svt .svn { font-weight: 400; font-size: var(--fs-xs); opacity: 0.75; }
+.synviews .svt .svm { border: 0; background: transparent; color: inherit; padding: 0 2px; margin: -2px -6px -2px 0; font-size: var(--fs-md); cursor: pointer; line-height: 1; }
+.synviews .svadd { border-style: dashed; color: var(--muted); font-weight: 600; }
+@media (pointer: coarse) { .synviews .svt { min-height: 36px; } }
+#synFbT .synviews { flex-wrap: nowrap; }
+#synSvg g.bg.edit image { cursor: move; }
+#synSvg g.bg.edit rect.bgrs { cursor: nwse-resize; }
+.plan-side ul.synbgl { list-style: none; margin: 4px 0 8px; padding: 0; }
+.synbgl li { border: 1px solid var(--line); border-radius: var(--r-md); padding: 6px 8px; margin-bottom: 6px; }
+.synbgl li.on { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb inset; }
+.synbgl .bgn { display: block; font-weight: 600; font-size: var(--fs-md); overflow-wrap: anywhere; }
+.plan-side .synbgl label.bgop { flex-direction: row; display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--muted); margin: 4px 0; }
+.synbgl .bgop input { flex: 1 1 auto; width: auto; }
+.synbgl .actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.bgdlg { width: min(1180px, calc(100vw - 24px)); }
+.bgtools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; margin-bottom: 6px; }
+.bgtools .seg { display: inline-flex; gap: 0; }
+.bgtools .seg .btn { border-radius: 0; } .bgtools .seg .btn:first-child { border-radius: var(--r-md) 0 0 var(--r-md); } .bgtools .seg .btn:last-child { border-radius: 0 var(--r-md) var(--r-md) 0; margin-left: -1px; }
+.bgtools .seg .btn[aria-pressed="true"] { background: #373737; color: #fff; border-color: #373737; }
+.bgtools .bgchk { display: inline-flex; gap: 6px; align-items: center; font-size: var(--fs-md); min-height: 32px; }
+.bgprev { position: relative; background: #e5e7eb; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.bgprev canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
+.bgcrop { position: absolute; border: 2px dashed #2563eb; box-shadow: 0 0 0 9999px rgb(15 23 42 / 0.45); pointer-events: none; }
+.bgcrop.erase { border-color: #dc2626; box-shadow: none; background: rgb(255 255 255 / 0.7); }
 #v-syn.synfull { position: fixed; inset: 0; z-index: 46; margin: 0; padding: 0; max-width: none; background: var(--bg); }
 #v-syn.synfull > :not(.plan-wrap):not(.synfbox) { display: none !important; }
 #v-syn.synfull .plan-wrap { position: absolute; inset: 0; display: block; }
@@ -2245,6 +2273,26 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   </div>
   <p class="welnote">Pas de Dropbox ? Tu peux tout faire sans : « Découvrir avec un exemple », puis Dossier › Nouveau dossier. Tu enregistres alors en Excel.</p>
 </dialog>
+<dialog id="bgDlg" class="impdlg bgdlg" aria-labelledby="bgTitle">
+  <div class="imptop"><div><strong id="bgTitle">Préparer le plan de salle</strong><span id="bgFileName" class="impfile"></span></div><button class="btn small" type="button" data-bgclose>Annuler</button></div>
+  <div class="impbody">
+    <div class="bgtools">
+      <label class="field" id="bgPageF" hidden><span>Page du PDF</span><select id="bgPage"></select></label>
+      <div class="field"><span>Avec la souris ou le doigt</span><div class="seg" role="radiogroup" aria-label="Outil"><button type="button" class="btn small" data-bgtool="crop" aria-pressed="true">Recadrer</button><button type="button" class="btn small" data-bgtool="erase" aria-pressed="false">Effacer une zone</button></div></div>
+      <label class="inl bgchk"><input type="checkbox" id="bgNoCol"> Retirer les couleurs</label>
+      <label class="inl bgchk"><input type="checkbox" id="bgLight"> Retirer les aplats gris clair</label>
+      <button type="button" class="btn small" id="bgUndo" disabled>Annuler le dernier effacement</button>
+      <button type="button" class="btn small" id="bgAll">Toute la page</button>
+    </div>
+    <p class="hint" id="bgHint">Trace un cadre sur la partie à garder. « Retirer les couleurs » enlève ce qui est en couleur (diffusion, passerelles, cotes en rouge ou en bleu) et garde les traits gris et noirs (gradins, murs). « Effacer une zone » blanchit ce que tu encadres (cartouche, étiquettes).</p>
+    <div class="bgprev" id="bgPrev"><canvas id="bgCv"></canvas><div class="bgcrop" id="bgCrop" hidden></div></div>
+  </div>
+  <div class="impfoot">
+    <label class="field" style="flex:1 1 220px"><span>Nom du plan</span><input id="bgName" type="text" autocomplete="off"></label>
+    <span class="hint" id="bgSize"></span>
+    <button class="btn small primary" type="button" id="bgOk">Poser sous le synoptique</button>
+  </div>
+</dialog>
 <dialog id="impDlg" class="impdlg" aria-labelledby="impTitle">
   <div class="imptop"><div><strong id="impTitle">Reprendre un ancien Excel</strong><span id="impFile" class="impfile"></span></div><button class="btn small" type="button" data-iclose>Fermer</button></div>
   <div class="impbody">
@@ -2643,11 +2691,15 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
 
 <section id="v-syn" hidden>
   <div class="toolbar planbar">
+    <div id="synViews" class="synviews" role="tablist" aria-label="Synoptiques du dossier"></div>
     <button id="synAddLink" class="btn small primary" type="button">+ Liaison</button>
     <button id="synAddNode" class="btn small" type="button" title="Switch, ordinateur record, processeur… tout ce qui n'est pas dans Racks et I/O">+ Élément</button>
     <select id="synAddPlaque" class="btn small" style="padding-right:24px" aria-label="Poser une plaque" title="Plaque secteur ou audio (P20, PS32M…) : posée ici, elle sera « à racker » dans Plans de rack"><option value="">+ Plaque</option></select>
     <select id="synAddRp" class="btn small" style="padding-right:24px;max-width:180px" aria-label="Ajouter un appareil du plan de rack" title="Un appareil rangé dans Plans de rack (convertisseur, switch, ordinateur…) qui n'est pas encore au synoptique"><option value="">+ Du plan de rack</option></select>
+    <select id="synAddShow" class="btn small" style="padding-right:24px;max-width:200px" aria-label="Mettre dans ce synoptique un appareil du dossier" title="Un appareil du dossier qui n'est pas dans ce synoptique (il garde ses câbles)" hidden><option value="">+ Appareil du dossier</option></select>
     <button id="synAddZone" class="btn small" type="button" title="Encadrer une partie du schéma : FOH, Monitor, Stage…">+ Zone</button>
+    <button id="synBgBtn" class="btn small" type="button" title="Poser le plan de la salle (PDF ou image) sous le synoptique, et le caler">Plan de salle</button>
+    <input id="synBgFile" type="file" accept="application/pdf,.pdf,image/*" hidden>
     <button id="synAddClk" class="btn small" type="button" title="Rosendahl Nanoclocks, Nanosyncs HD ou autre générateur de word clock">+ Horloge</button>
     <button id="synAuto" class="btn small" type="button">Disposition auto</button>
     <select id="synTrace" class="syntrace" aria-label="Tracé des câbles" title="Tracé des câbles"><option value="ortho">Lignes à angle droit</option><option value="courbe">Lignes courbes</option></select>
@@ -3737,7 +3789,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
 
   // ---------- Stockage local ----------
-  function persist() { if (RO) return; try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* stockage indisponible */ } }
+  // Stockage plein (plans de salle lourds…) : on le dit une fois, au lieu de perdre l'enregistrement de cet appareil sans prévenir
+  let persistWarned = false;
+  function persist() { if (RO) return; try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); persistWarned = false; } catch (e) { if (!persistWarned && e && (e.name === "QuotaExceededError" || e.code === 22 || e.code === 1014)) { persistWarned = true; setTimeout(() => notice("La mémoire de ce navigateur est pleine : le dossier n'est plus gardé sur cet appareil (il l'est dans Dropbox ou dans ton Excel). Retire les plans de salle qui ne servent plus (Synoptique, panneau de droite).", true), 0); } } }
   function restore() { try { const s = localStorage.getItem(STORE_KEY); if (s) { const o = JSON.parse(s); if (o && o.v === 1) return o; } } catch (e) { /* ignore */ } return null; }
 
   // ---------- Adresses ----------
@@ -10032,7 +10086,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     let x = rpSynMatch(it);
     if (x) x = { ...x, linked: true };
     else { x = rpNewSynNode(rpLabel(it)); if (it.notes && !x.notes) x.notes = it.notes; }
-    it.kind = "extra"; it.ref = x.id; delete it.free; delete it.label; return x;
+    it.kind = "extra"; it.ref = x.id; delete it.free; delete it.label; synShowAdd([x.id]); return x;
   }
   // Rack entier au synoptique : chaque appareil du rack qui se câble y arrive (ou est relié à celui déjà présent) et le synoptique
   // l'encadre avec ses voisins (cadre du flight rack, nom du rack). Les appareils HF restent dans HF › Câblage HF ; plaques de
@@ -10044,7 +10098,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const r = { added: [], linked: [], hf: rpCaseHf(c), already: (c.items || []).filter((it) => (it.kind === "extra" && !isHfExtra(rpExtra(it.ref))) || it.kind === "rack" || cabPortsOf(it)).length };
     r.newIds = [];
     rpCaseSynable(c).forEach((it) => { const x = rpToSyn(it); if (x) { (x.linked ? r.linked : r.added).push(x.nom || "Élément"); if (!x.linked) r.newIds.push(x.id); } });
-    if (r.hf) { const S = synState(); S.hfRacks = S.hfRacks || []; r.hfNew = !S.hfRacks.includes(c.id); if (r.hfNew) S.hfRacks.push(c.id); }
+    if (r.hf) { const S = synState(); S.hfRacks = S.hfRacks || []; r.hfNew = !S.hfRacks.includes(c.id); if (r.hfNew) S.hfRacks.push(c.id); synShowAdd(["hr:" + c.id]); }
     synPinNew([...r.newIds, ...(r.hfNew ? ["hr:" + c.id] : [])]);
     return r;
   }
@@ -11615,7 +11669,63 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (!Array.isArray(S.zones)) S.zones = [];
     if (!S.pos || typeof S.pos !== "object") S.pos = {};
     if (!S.cons || typeof S.cons !== "object") S.cons = {};
-    return S;
+    const V = synViewCur(); if (!V) return S;
+    return synViewProxy(S, V);
+  }
+  // ---- Plusieurs synoptiques dans un dossier (Eddy 19/12 : « sur les Enfoirés je ne peux pas tout faire apparaître sur le même ») ----
+  // Le synoptique « Général » montre tout le dossier (sauf ce qu'on en retire : S.hide). Chaque autre synoptique (S.views) montre
+  // seulement les appareils qu'on y met (V.show), avec SES positions, SES zones et SES plans de salle. Les liaisons, les appareils et
+  // leurs réglages restent ceux du dossier : un câble tiré dans un synoptique existe partout. Un câble vers un appareil qui n'est pas
+  // dans ce synoptique finit sur un renvoi « → Appareil · prise (synoptique où il est) ».
+  // Le synoptique affiché est un choix de cet appareil (pas du dossier) : chacun regarde celui qu'il veut, sans gêner les autres.
+  let synViewId = (() => { try { return localStorage.getItem("patch-live-synview") || ""; } catch (e) { return ""; } })();
+  const synViews = () => { if (!state.syn) state.syn = {}; if (!Array.isArray(state.syn.views)) state.syn.views = []; return state.syn.views; };
+  function synViewCur() {
+    const L = state && state.syn && Array.isArray(state.syn.views) ? state.syn.views : null, V = synViewId && L ? L.find((v) => v.id === synViewId) : null; if (!V) return null;
+    if (!V.pos || typeof V.pos !== "object") V.pos = {}; if (!Array.isArray(V.zones)) V.zones = []; if (!Array.isArray(V.show)) V.show = [];
+    return V;
+  }
+  function synViewSet(id) { synViewId = id || ""; try { localStorage.setItem("patch-live-synview", synViewId); } catch (e) { /* ignore */ } synSel = null; synMulti.clear(); synPick = null; synPickPort = null; synBgEdit = null; }
+  // Le dossier vu depuis un synoptique : positions (pos), zones et plans de salle (bgs) sont les siens, tout le reste est celui du dossier
+  const SYN_VIEW_KEYS = new Set(["pos", "zones", "bgs"]);
+  let synVProx = null;
+  function synViewProxy(S, V) {
+    if (synVProx && synVProx.S === S && synVProx.V === V) return synVProx.p;
+    const p = new Proxy(S, {
+      get: (t, k) => (SYN_VIEW_KEYS.has(k) ? V[k] : t[k]),
+      set: (t, k, v) => { if (SYN_VIEW_KEYS.has(k)) V[k] = v; else t[k] = v; return true; },
+      deleteProperty: (t, k) => { if (SYN_VIEW_KEYS.has(k)) delete V[k]; else delete t[k]; return true; },
+      has: (t, k) => (SYN_VIEW_KEYS.has(k) ? k in V : k in t)
+    });
+    synVProx = { S, V, p }; return p;
+  }
+  const synViewName = (V) => (V ? String(V.nom || "").trim() || "Synoptique" : "Général");
+  // Appareil visible dans le synoptique affiché
+  function synShownFn() {
+    const V = synViewCur(); if (V) { const s = new Set(V.show); return (id) => s.has(id); }
+    const h = new Set((state.syn && state.syn.hide) || []); return (id) => !h.has(id);
+  }
+  // Où trouver un appareil absent d'ici : le premier synoptique qui le montre (Général d'abord)
+  function synViewOf(id) {
+    const V = synViewCur(), h = new Set((state.syn && state.syn.hide) || []);
+    if (V && !h.has(id)) return "Général";
+    const o = synViews().find((v) => v !== V && (v.show || []).includes(id)); return o ? synViewName(o) : "";
+  }
+  // Ajouter des appareils au synoptique affiché (un appareil créé ici y apparaît ; « + Appareil du dossier » ; ce qui est relié)
+  function synShowAdd(ids) {
+    ids = (ids || []).filter(Boolean); if (!ids.length) return;
+    const V = synViewCur();
+    if (V) ids.forEach((id) => { if (!V.show.includes(id)) V.show.push(id); });
+    else if (state.syn && Array.isArray(state.syn.hide)) { state.syn.hide = state.syn.hide.filter((x) => !ids.includes(x)); if (!state.syn.hide.length) delete state.syn.hide; }
+  }
+  // Retirer d'ici (l'appareil et ses câbles restent dans le dossier et dans les autres synoptiques)
+  function synShowDel(ids) {
+    ids = (ids || []).filter(Boolean); if (!ids.length) return;
+    const V = synViewCur(), S = synState();
+    if (V) V.show = V.show.filter((x) => !ids.includes(x));
+    else { const S0 = state.syn; S0.hide = [...new Set([...(S0.hide || []), ...ids])]; }
+    ids.forEach((id) => { delete S.pos[id]; });
+    if (synSel && ids.includes(synSel)) synSel = null; ids.forEach((id) => synMulti.delete(id));
   }
   const loopById = (id) => loops().find((L) => L.id === id) || null;
   // Une console est sur la loop de ses stages, sauf réglage contraire
@@ -11764,6 +11874,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return (mp && synMultiBox(n.id, mp.nom, nodes)) || null;
   }
 
+  let synOff = new Map();
   function synNodes(all) {
     synSyncAuto();
     const S = synState(), out = [], hidePow = !all && !synPowerGet();
@@ -11817,6 +11928,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       n.fr = k >= 0 ? { nom: cases[k].nom || `Rack ${k + 1}`, col: SYN_FR_COLS[k % SYN_FR_COLS.length], k } : { nom: "À ranger", col: "#6b7280", k: 9999, dash: true }; }); // plaques posées au synoptique, pas encore dans un rack : cadre en pointillé
     // Une console sur une loop montre son port Optocore : sans lui, on ne voyait que ses autres ports (Dante, MADI…) alors que la loop y arrive
     out.forEach((n) => { if (n.kind === "console" && n.loop && !n.ports.some((p) => p.proto === "Optocore")) n.ports.unshift({ nom: "Optocore (loop)", proto: "Optocore", n: "" }); });
+    // Synoptique affiché : seulement ses appareils (les autres sont gardés pour nommer les renvois des câbles qui y vont)
+    if (!all) { synOff = new Map(); const shown = synShownFn(); for (let i = out.length - 1; i >= 0; i--) if (!shown(out[i].id)) { synOff.set(out[i].id, out[i]); out.splice(i, 1); } }
     out.forEach((n) => { n.w = Math.max(SYN_W, Math.min(340, Math.ceil(SYN_IX + Math.max(synTextW(n.title, 14, 700) + (n.loop ? 82 : 66), synTextW(n.sub, 11) + 16))));
       // Façade de l'appareil en bandeau en haut, aux vraies proportions (40 px de haut au plus)
       const ph = n.kind === "rack" ? (rackById(n.id) || {}).photo : n.kind === "extra" ? n.ref.photo : (S.cons[n.cons] || {}).photo;
@@ -12514,6 +12627,20 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   // Renvoi : petit bout de câble qui sort du port et finit sur une flèche étiquetée « vers tel appareil · tel port » (connecteur hors schéma)
   // neutral : étiquette sans pointe (secteur, dont on ne dessine pas le sens)
+  // Câble vers un appareil qui n'est pas dans ce synoptique : un renvoi au bout de la prise, « → Appareil · prise (Plateau) »,
+  // la flèche dans le sens du signal (comme le tracé « Renvoi » d'une liaison)
+  function synCrossStub(N, me, oe, l, isA, nodes, at) {
+    const O = synOff.get((oe || {}).n); if (!O) return "";
+    const pr = synLinkProto(l, nodes), P = PROTOS[pr] || PROTOS.Autre, pow = synIsPowerLink(l) || isPowProto(pr), where = synViewOf(O.id);
+    // Le renvoi part vers l'extérieur du schéma (du côté où il ne traverse pas les autres appareils)
+    const mx = nodes.reduce((t, n) => t + n.x + n.w / 2, 0) / Math.max(1, nodes.length), left = N.x + N.w / 2 < mx;
+    const ghost = { x: left ? N.x - 400 : N.x + N.w + 400, y: N.y + 10, w: 10, h: 10, ports: [] }, p = at(N, me.p, ghost, me);
+    const txt = `${pow ? "" : "→ "}${O.title}${oe.p ? " · " + oe.p : ""}${where ? " (" + where + ")" : ""}`, out = isA ? l.dir !== "ba" : l.dir === "ba" || !l.dir;
+    const W = 22 + synTextW(txt, 11, 600) + 24, B = synEdgeBB || (synEdgeBB = { x0: p.x, y0: p.y, x1: p.x, y1: p.y });
+    B.x0 = Math.min(B.x0, p.x - (p.vx < 0 ? W : 0) - 4); B.x1 = Math.max(B.x1, p.x + (p.vx > 0 ? W : 0) + 4); B.y0 = Math.min(B.y0, p.y - 14); B.y1 = Math.max(B.y1, p.y + 14);
+    const sel = synSel, hot = sel && sel === N.id, dim = sel && !hot && !synMulti.size ? ' opacity="0.25"' : "";
+    return `<g class="ln xview${hot ? " hot" : ""}" data-lk="${esc(l.id)}"${dim}><title>${esc(`${synNum(l, synState().links.indexOf(l))} · ${O.title}${where ? " : dans le synoptique " + where : " : dans aucun synoptique"}`)}</title>${synRenvoi(p, txt, P.c, P.w, out, pow)}</g>`;
+  }
   function synRenvoi(p, txt, c, w0, out, neutral) {
     const L = 22, ex = p.x + p.vx * L, ey = p.y + p.vy * L, fs = 11, tw = synTextW(txt, fs, 600) + 14, h = 20, tip = neutral ? 0 : 9;
     // la flèche pointe vers l'extérieur si le signal part, vers le port s'il arrive
@@ -12745,7 +12872,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const isPow = synIsPowerLink(l0); if (isPow && !showPow) return;
       // Secteur : toujours un seul sens, de la sortie vers l'arrivée (même pour un câble enregistré sans sens) : jamais de double flèche
       const l = isPow ? Object.assign(synPowerOrient({ ...l0 }), { id: l0.id }) : l0;
-      const A = byId.get((l.a || {}).n), B = byId.get((l.b || {}).n); if (!A || !B || A === B) return;
+      const A = byId.get((l.a || {}).n), B = byId.get((l.b || {}).n);
+      if (!synPg && !A !== !B) { const x = synCrossStub(A || B, A ? l.a : l.b, A ? l.b : l.a, l, !!A, nodes, (n, p, o, e) => end(n, p, o, e, l.id)); if (x) renv += x; return; }
+      if (!A || !B || A === B) return;
       const r = { a: end(A, l.a.p, B, l.a, l.id), b: end(B, l.b.p, A, l.b, l.id), pr: synLinkProto(l, nodes), l, num: synNum(l0, li), ids: [A.id, B.id], hot: tr ? tr.links.has(l.id) : sel && (sel === A.id || sel === B.id) };
       r.pow = isPow || isPowProto(r.pr);
       if (l.aff === "renvoi") {
@@ -12839,7 +12968,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const links = LK.map((l0) => {
       const isPow = synIsPowerLink(l0); if (isPow && !showPow) return ""; // secteur caché : ses câbles aussi
       const l = isPow ? Object.assign(synPowerOrient({ ...l0 }), { id: l0.id }) : l0; // secteur : un seul sens
-      const A = byId.get((l.a || {}).n), B = byId.get((l.b || {}).n); if (!A || !B || A === B) return "";
+      const A = byId.get((l.a || {}).n), B = byId.get((l.b || {}).n);
+      if (!synPg && !A !== !B) return synCrossStub(A || B, A ? l.a : l.b, A ? l.b : l.a, l, !!A, nodes, (n, p, o) => { const q = synAnchor(n, p, o); synPortMark(n.id, p, q.dir); return q.dir ? { x: q.x, y: q.y, vx: q.dir, vy: 0 } : synSide(n, o); });
+      if (!A || !B || A === B) return "";
       if (l.aff === "renvoi") { // renvoi : même dessin qu'en tracé à angle droit
         const pr0 = synLinkProto(l, nodes), P0 = PROTOS[pr0] || PROTOS.Autre, pw0 = isPow || isPowProto(pr0), at = (n, e, o) => { const q = synAnchor(n, e.p, o); synPortMark(n.id, e.p, q.dir); return q.dir ? { x: q.x, y: q.y, vx: q.dir, vy: 0 } : synSide(n, o); }, lab = (n, e) => `${pw0 ? "" : "→ "}${n.title}${e.p ? " · " + e.p : ""}`;
         return `<g class="ln" data-lk="${l.id}">${synRenvoi(at(A, l.a, B), lab(B, l.b), P0.c, P0.w, l.dir !== "ba", pw0)}${synRenvoi(at(B, l.b, A), lab(A, l.a), P0.c, P0.w, l.dir === "ba" || !l.dir, pw0)}</g>`;
@@ -12918,16 +13049,162 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       n.ports.forEach((p) => { const m = /^(?:XLR [FM]|Combo) (\d+)$/.exec(p.nom); if (!m) return; const l = occ.box.get(`${b.id}:${m[1]}`); p.via = l ? synFit(label(l), n.w * 0.55, 11, 700) : "—"; p.tip = `${boxName(b)} → ${m[1]} : ${l ? label(l) + (!isOut(l) && l.micro ? " (" + l.micro + ")" : "") : "libre"}`; }); });
     nodes.forEach((n) => n.ports.forEach((p) => { if (p.proto !== "Multipaire") return; const b = synMultiBox(n.id, p.nom, nodes); if (b) { p.via = n.kind === "boite" ? "" : "← " + boxName(b); } }));
   }
+  // ---- Plans de salle sous le synoptique (Eddy 19/12 : « faire le synoptique à partir du plan de la salle ») ----
+  // Une image (page de PDF ou photo) préparée à l'import (page, recadrage, couleurs retirées, zones effacées) est gardée une fois dans le
+  // dossier (S.fonds : { id, nom, img, w, h }) ; chaque synoptique pose ses plans (bgs : { id, f, x, y, w, op, hide }) : position, taille,
+  // transparence. Le même plan peut servir à plusieurs synoptiques sans être recopié. Il passe dans le fichier Excel (donc Dropbox) et au PDF.
+  const synFonds = () => { if (!state.syn) state.syn = {}; if (!Array.isArray(state.syn.fonds)) state.syn.fonds = []; return state.syn.fonds; };
+  const synFond = (id) => ((state.syn && state.syn.fonds) || []).find((f) => f.id === id) || null;
+  function synBgList() { const S = synState(), L = Array.isArray(S.bgs) ? S.bgs : []; return L.filter((b) => b && !b.hide && synFond(b.f) && synFond(b.f).img && b.w > 0); }
+  const synBgH = (b) => { const F = synFond(b.f); return F && F.w ? Math.round((b.w * F.h) / F.w) : b.w; };
+  const synBgBox = (b) => ({ x: b.x, y: b.y, w: b.w, h: synBgH(b) });
+  // À l'écran, l'image passe par une adresse blob (le texte de l'image n'est pas recopié dans la page à chaque dessin) ; à l'export, l'image elle-même
+  const synBgUrls = new Map();
+  function synBgUrl(F, forExport) {
+    if (forExport) return F.img;
+    const c = synBgUrls.get(F.id); if (c && c.len === F.img.length) return c.url;
+    try {
+      const m = /^data:([^;,]+);base64,(.*)$/.exec(F.img); if (!m) return F.img;
+      const bin = atob(m[2]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      if (c) URL.revokeObjectURL(c.url);
+      const url = URL.createObjectURL(new Blob([u], { type: m[1] })); synBgUrls.set(F.id, { len: F.img.length, url }); return url;
+    } catch (e) { return F.img; }
+  }
+  const synBgHs = (b) => Math.max(28, Math.round(b.w / 45)); // poignée d'agrandissement : visible même dézoomé
+  let synBgEdit = null; // plan en cours de calage (id du plan dans le synoptique affiché)
+  function synBgMarkup(bgs, forExport) {
+    if (!bgs.length) return "";
+    return `<g id="synBg">${bgs.map((b) => { const F = synFond(b.f), h = synBgH(b), ed = !forExport && synBgEdit === b.id, op = b.op == null ? 0.45 : b.op;
+      return `<g class="bg${ed ? " edit" : ""}" data-bg="${esc(b.id)}"><image href="${synBgUrl(F, forExport)}" x="${b.x}" y="${b.y}" width="${b.w}" height="${h}" preserveAspectRatio="none" opacity="${op}"${ed ? "" : ' pointer-events="none"'}/>${ed ? `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${h}" fill="none" stroke="#2563eb" stroke-width="3" stroke-dasharray="12 8" pointer-events="none"/><rect class="bgrs" x="${b.x + b.w - synBgHs(b) / 2}" y="${b.y + h - synBgHs(b) / 2}" width="${synBgHs(b)}" height="${synBgHs(b)}" rx="${synBgHs(b) / 5}" fill="#2563eb" stroke="#fff" stroke-width="${synBgHs(b) / 9}"><title>Glisser pour agrandir ou réduire le plan</title></rect>` : ""}</g>`; }).join("")}</g>`;
+  }
+  // ---- Import d'un plan de salle : PDF (pdf.js, chargé à la demande) ou image, préparé avant d'être posé ----
+  const PDFJS_URL = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", PDFJS_WORKER = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  let pdfjsLoading = null;
+  function pdfjsLoad() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (!pdfjsLoading) pdfjsLoading = new Promise((res, rej) => { const s = document.createElement("script"); s.src = PDFJS_URL; s.onload = () => { try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; res(window.pdfjsLib); } catch (e) { pdfjsLoading = null; rej(e); } }; s.onerror = () => { pdfjsLoading = null; rej(new Error("pdfjs")); }; document.head.appendChild(s); });
+    return pdfjsLoading;
+  }
+  // Taille de travail : 3000 px sur le grand côté (les sièges d'un plan de gradins restent lisibles en zoomant), réduite si le fichier serait trop lourd
+  const BG_MAXPX = 3000, BG_MAXLEN = 1100000;
+  const BGD = { pdf: null, src: null, crop: null, er: [], tool: "crop", name: "", drag: null };
+  async function bgRenderPage(k) {
+    const pg = await BGD.pdf.getPage(k), v0 = pg.getViewport({ scale: 1 }), sc = Math.min(4, BG_MAXPX / Math.max(v0.width, v0.height)), v = pg.getViewport({ scale: sc });
+    const cv = document.createElement("canvas"); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
+    const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
+    await pg.render({ canvasContext: cx, viewport: v }).promise; return cv;
+  }
+  async function synBgImport(file) {
+    const isPdf = /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name);
+    BGD.pdf = null; BGD.src = null; BGD.er = []; BGD.crop = null; BGD.name = file.name.replace(/\.[^.]+$/, "");
+    notice(isPdf ? "Lecture du PDF…" : "Lecture de l'image…");
+    try {
+      if (isPdf) {
+        const lib = await pdfjsLoad();
+        BGD.pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+        BGD.src = await bgRenderPage(1);
+      } else {
+        const url = URL.createObjectURL(file), img = new Image();
+        await new Promise((ok, ko) => { img.onload = ok; img.onerror = ko; img.src = url; });
+        const k = Math.min(1, BG_MAXPX / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement("canvas");
+        cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+        const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+        BGD.src = cv;
+      }
+    } catch (e) { notice(isPdf ? "Ce PDF n'a pas pu être lu (il faut une connexion la première fois, pour charger le lecteur de PDF)." : "Cette image n'a pas pu être lue. Essaie un PDF, un JPEG ou un PNG.", true); return; }
+    const d = $("#bgDlg");
+    $("#bgFileName").textContent = file.name; $("#bgName").value = BGD.name; $("#bgNoCol").checked = false; $("#bgLight").checked = false;
+    const n = BGD.pdf ? BGD.pdf.numPages : 1; $("#bgPageF").hidden = n < 2;
+    $("#bgPage").innerHTML = Array.from({ length: n }, (_, i) => `<option value="${i + 1}">Page ${i + 1}</option>`).join("");
+    bgTool("crop"); bgDraw();
+    try { d.showModal(); } catch (e) { d.setAttribute("open", ""); }
+  }
+  function bgTool(t) { BGD.tool = t; document.querySelectorAll("[data-bgtool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.bgtool === t))); }
+  // Image préparée (pleine page) : couleurs et aplats clairs retirés, zones effacées en blanc
+  function bgProcessed() {
+    const S = BGD.src, cv = document.createElement("canvas"); cv.width = S.width; cv.height = S.height;
+    const cx = cv.getContext("2d"); cx.drawImage(S, 0, 0);
+    const noCol = $("#bgNoCol").checked, light = $("#bgLight").checked;
+    if (noCol || light) {
+      const im = cx.getImageData(0, 0, cv.width, cv.height), d = im.data;
+      for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        if ((noCol && mx - mn > 40) || (light && mn > 205)) { d[i] = d[i + 1] = d[i + 2] = 255; } }
+      cx.putImageData(im, 0, 0);
+    }
+    cx.fillStyle = "#fff"; BGD.er.forEach((r) => cx.fillRect(r.x, r.y, r.w, r.h));
+    return cv;
+  }
+  function bgDraw() {
+    const P = bgProcessed(), cv = $("#bgCv"), W = Math.min(P.width, 1600), k = W / P.width;
+    cv.width = Math.round(P.width * k); cv.height = Math.round(P.height * k); cv.getContext("2d").drawImage(P, 0, 0, cv.width, cv.height);
+    BGD.proc = P; $("#bgUndo").disabled = !BGD.er.length; bgCropBox();
+    const c = BGD.crop || { w: P.width, h: P.height }; $("#bgSize").textContent = `${Math.round(c.w)} × ${Math.round(c.h)} px`;
+  }
+  function bgCropBox(r) {
+    const el = $("#bgCrop"), cv = $("#bgCv"), c = r || BGD.crop; if (!c) { el.hidden = true; return; }
+    const k = cv.clientWidth / BGD.src.width; el.hidden = false; el.classList.toggle("erase", !!(r && BGD.tool === "erase"));
+    Object.assign(el.style, { left: c.x * k + "px", top: c.y * k + "px", width: c.w * k + "px", height: c.h * k + "px" });
+    if (!r && BGD.tool === "erase") el.classList.remove("erase");
+  }
+  function bgFinal() {
+    const P = BGD.proc || bgProcessed(), c = BGD.crop || { x: 0, y: 0, w: P.width, h: P.height };
+    let k = 1, out = null;
+    for (let t = 0; t < 6; t++) {
+      const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(c.w * k)); cv.height = Math.max(1, Math.round(c.h * k));
+      const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(P, c.x, c.y, c.w, c.h, 0, 0, cv.width, cv.height);
+      // Un plan au trait se compresse mieux en PNG (net) ; une photo en JPEG : on garde le plus léger
+      const png = cv.toDataURL("image/png"), jpg = cv.toDataURL("image/jpeg", 0.85), best = png.length <= jpg.length * 1.4 ? png : jpg;
+      out = { img: best, w: cv.width, h: cv.height }; if (best.length <= BG_MAXLEN) break; k *= 0.8;
+    }
+    return out;
+  }
+  function synBgPose() {
+    const r = bgFinal(); if (!r) return;
+    const S = synState(), F = { id: nid(), nom: $("#bgName").value.trim() || BGD.name || "Plan de salle", ...r }; synFonds().push(F);
+    synBgAdd(F);
+    $("#bgDlg").close(); BGD.src = BGD.proc = null; BGD.pdf = null;
+    const tot = synFonds().reduce((t, f) => t + (f.img || "").length, 0);
+    notice(`Plan « ${esc(F.nom)} » posé. Fais-le glisser pour le caler, le carré bleu en bas à droite l'agrandit ; « Terminer le calage » quand c'est bon.${tot > 2600000 ? " Le dossier contient déjà plusieurs plans lourds : retire ceux qui ne servent plus (panneau de droite)." : ""}`);
+    void S;
+  }
+  // Pose un plan du dossier dans le synoptique affiché, sous les appareils (assez grand pour les couvrir), prêt à être calé
+  function synBgAdd(F) {
+    const S = synState(), ns = synPlace(synNodes()), bb = ns.length ? { x0: Math.min(...ns.map((n) => n.x)), y0: Math.min(...ns.map((n) => n.y)), x1: Math.max(...ns.map((n) => n.x + n.w)), y1: Math.max(...ns.map((n) => n.y + n.h)) } : { x0: 0, y0: 0, x1: 2400, y1: 1600 };
+    const bw = bb.x1 - bb.x0, bh = bb.y1 - bb.y0, w = Math.round(Math.max(2400, bw * 1.15, (bh * 1.15 * F.w) / F.h) / 10) * 10, h = (w * F.h) / F.w;
+    const b = { id: nid(), f: F.id, x: Math.round((bb.x0 + bw / 2 - w / 2) / 10) * 10, y: Math.round((bb.y0 + bh / 2 - h / 2) / 10) * 10, w, op: 0.45 };
+    if (!Array.isArray(S.bgs)) S.bgs = []; S.bgs.push(b); synBgEdit = b.id; synSel = null; synMulti.clear(); commit(true);
+  }
+  function bgBind() {
+    const d = $("#bgDlg");
+    d.addEventListener("click", (e) => {
+      if (e.target.closest("[data-bgclose]")) { d.close(); return; }
+      const t = e.target.closest("[data-bgtool]"); if (t) bgTool(t.dataset.bgtool);
+    });
+    d.addEventListener("cancel", () => { BGD.src = BGD.proc = null; });
+    $("#bgNoCol").addEventListener("change", bgDraw); $("#bgLight").addEventListener("change", bgDraw);
+    $("#bgUndo").addEventListener("click", () => { BGD.er.pop(); bgDraw(); });
+    $("#bgAll").addEventListener("click", () => { BGD.crop = null; bgDraw(); });
+    $("#bgOk").addEventListener("click", () => { try { synBgPose(); } catch (e) { notice("Le plan n'a pas pu être préparé.", true); } });
+    $("#bgPage").addEventListener("change", async (e) => { try { BGD.src = await bgRenderPage(Number(e.target.value) || 1); BGD.crop = null; BGD.er = []; bgDraw(); } catch (err) { notice("Cette page n'a pas pu être lue.", true); } });
+    const cv = $("#bgCv"), at = (e) => { const r = cv.getBoundingClientRect(), k = BGD.src.width / r.width; return [Math.max(0, Math.min(BGD.src.width, (e.clientX - r.left) * k)), Math.max(0, Math.min(BGD.src.height, (e.clientY - r.top) * k))]; };
+    cv.addEventListener("pointerdown", (e) => { if (!BGD.src) return; e.preventDefault(); BGD.drag = at(e); try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } });
+    const rect = (e) => { const [x0, y0] = BGD.drag, [x1, y1] = at(e); return { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) }; };
+    cv.addEventListener("pointermove", (e) => { if (BGD.drag) bgCropBox(rect(e)); });
+    const up = (e) => { if (!BGD.drag) return; const r = rect(e); BGD.drag = null; const big = r.w > BGD.src.width * 0.02 && r.h > BGD.src.height * 0.02;
+      if (big) { if (BGD.tool === "crop") BGD.crop = r; else BGD.er.push(r); } bgDraw(); };
+    cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", () => { BGD.drag = null; bgCropBox(); });
+    addEventListener("resize", () => { if (d.open) bgCropBox(); });
+  }
   // pg (PDF) : { refs } = numéro de folio de chaque zone (vue d'ensemble) ; { nodes, links, all } = un folio (appareils d'une zone, bornières de renvoi)
   function synSvg(forExport, pg) {
-    const sub = pg && pg.nodes, nodes = sub ? pg.nodes : synPlace(synNodes()); if (!nodes.length) return "";
+    const sub = pg && pg.nodes, nodes = sub ? pg.nodes : synPlace(synNodes()), bgs = synBgList(), bgb = sub ? [] : bgs.map(synBgBox); if (!nodes.length && !bgb.length) return "";
     if (!sub) synVia(nodes);
     // Sur un folio : seulement les zones dessinées à la main qui entourent un de ses appareils (sinon le cadre étendrait la page)
     const inZ = (z) => nodes.some((n) => { const [x, y] = synCenter(n); return x > z.x && x < z.x + z.w && y > z.y && y < z.y + z.h; });
-    const zones = (synState().zones || []).filter((z) => !sub || inZ(z)), frames = synFrames(nodes), az = synAutoZones(nodes, frames, zones), boxes = [...nodes, ...zones, ...az, ...frames.map((f) => ({ ...f, y: f.y - 12, h: f.h + 12 }))];
+    const zones = (synState().zones || []).filter((z) => !sub || inZ(z)), frames = synFrames(nodes), az = synAutoZones(nodes, frames, zones), boxes = [...nodes, ...zones, ...az, ...frames.map((f) => ({ ...f, y: f.y - 12, h: f.h + 12 })), ...bgb];
     const refs = (pg && pg.refs) || null;
     // Câbles d'abord : le cadre du dessin englobe aussi ceux qui font le tour par l'extérieur (sinon ils sortaient de la page)
-    synPg = sub ? pg : null; let edges = ""; try { edges = synEdges(nodes, forExport); } finally { synPg = null; }
+    synPg = sub ? pg : null; let edges = ""; try { edges = nodes.length ? synEdges(nodes, forExport) : ""; } finally { synPg = null; }
     const EB = synEdgeBB, ebox = EB ? [{ x: EB.x0 - 12, y: EB.y0 - 12, w: EB.x1 - EB.x0 + 24, h: EB.y1 - EB.y0 + 24 }] : [];
     const pad = 24, x0 = Math.min(...boxes.map((n) => n.x - pad), ...ebox.map((b) => b.x)), x1 = Math.max(...boxes.map((n) => n.x + n.w + pad), ...ebox.map((b) => b.x + b.w));
     const y1 = Math.max(...boxes.map((n) => n.y + n.h + pad), ...ebox.map((b) => b.y + b.h));
@@ -12953,14 +13230,14 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     })();
     const W = Math.max(x1 - x0, lx - x0), H = y1 - top;
     const size = forExport ? `width="${Math.round(W * 1.5)}" height="${Math.round(H * 1.5)}"` : `width="${Math.round(W * synZoom)}" height="${Math.round(H * synZoom)}"`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${legend}${legX}<g id="synZones">${az.map(synAutoZoneMarkup).join("")}${zones.map((z) => synZoneMarkup(z, forExport)).join("")}${frames.map(synFrameMarkup).join("")}</g><g id="synEdges">${edges}</g><g id="synTags" pointer-events="none">${az.map((z) => synAutoZoneTag(z, refs && refs.get(z.nom))).join("")}${frames.map(synFrameTag).join("")}</g><g id="synNodes">${nodes.map((n) => synNodeMarkup(n, forExport)).join("")}</g><g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${synBgMarkup(bgs, forExport)}${legend}${legX}<g id="synZones">${az.map(synAutoZoneMarkup).join("")}${zones.map((z) => synZoneMarkup(z, forExport)).join("")}${frames.map(synFrameMarkup).join("")}</g><g id="synEdges">${edges}</g><g id="synTags" pointer-events="none">${az.map((z) => synAutoZoneTag(z, refs && refs.get(z.nom))).join("")}${frames.map(synFrameTag).join("")}</g><g id="synNodes">${nodes.map((n) => synNodeMarkup(n, forExport)).join("")}</g><g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
   }
   // ---- Synoptique en folios (PDF A3) : une vue d'ensemble, puis une page par zone (FOH, Monitor, Plateau, car TV…) à une échelle lisible ----
   // Un câble qui continue dans une autre zone finit sur un bornier de renvoi « Vers PLATEAU · folio 3 », posé au bord de la page du côté
   // de cette zone, avec le même numéro de câble aux deux bouts (comme les renvois de folio des schémas électriques).
   // Sans lieu saisi au plan de rack, les pages suivent les blocs de la disposition (une console et ce qui en dépend), sans parler de zone.
-  function synFolios() {
-    const all = synPlace(synNodes()); if (!all.length) return [];
+  function synFolios(off = 0) {
+    const all = synPlace(synNodes()); if (!all.length) return synBgList().length ? [{ title: "Synoptique", zone: "", svg: synSvg(true) }] : [];
     synVia(all);
     const S = synState(), showPow = synPowerGet(), byId = new Map(all.map((n) => [n.id, n])), hasPl = all.some((n) => n.zone), key = (n) => n.blk || "";
     const zr = (z) => SYN_ZORD.indexOf(z) + 1 || 99, keys = [...new Set(all.map(key))].sort((a, b) => (a === "") - (b === "") || zr(a) - zr(b) || a.localeCompare(b, "fr"));
@@ -12971,7 +13248,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     all.forEach((n) => { if (n.loop && all.filter((m) => m.loop === n.loop).length > 1) wired.add(n.id); }); synClock(all).edges.forEach(({ from, to }) => { wired.add(from.id); wired.add(to.id); });
     keys.splice(0, keys.length, ...keys.filter((k) => k || all.some((n) => !key(n) && wired.has(n.id))));
     const multi = keys.length > 1, refs = new Map(), fol = new Map();
-    keys.forEach((k, i) => { fol.set(k, String(i + 2)); if (hasPl && k) refs.set(k, String(i + 2)); });
+    keys.forEach((k, i) => { fol.set(k, String(i + 2 + off)); if (hasPl && k) refs.set(k, String(i + 2 + off)); });
     const out = [{ title: multi ? "Vue d'ensemble" : "Synoptique", zone: "", svg: synSvg(true, multi ? { refs } : null) }];
     if (!multi) return out;
     keys.forEach((k) => {
@@ -13052,20 +13329,30 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   let synSel = null, synDrag = null, synZoom = 1, synLastNodes = null;
   const synEnd = (e) => [(e && e.n) || "", (e && e.p) || ""];
   function renderSyn() {
+    if (synViewId && !synViewCur()) synViewSet(""); // synoptique supprimé (ici ou par un collègue) : retour au général
     const S = synState(), stage = $("#synStage"), nodes = synPlace(synNodes()); synLastNodes = nodes; synTipHide();
+    renderSynViews();
+    if (synBgEdit && !(S.bgs || []).some((b) => b.id === synBgEdit && !b.hide)) synBgEdit = null;
     if (synMulti.size) { const have = new Set(nodes.map((q) => q.id)); [...synMulti].forEach((id) => { if (!have.has(id)) synMulti.delete(id); }); if (synMulti.size < 2) synSetSel([...synMulti]); }
-    if (!nodes.length) { stage.innerHTML = `<div class="empty-state">Le synoptique se dessine tout seul à partir de tes stage racks et I/O.<div class="es-go"><button class="btn small primary" type="button" data-go="materiel">Créer les stage racks</button></div></div>`; $("#synSide").innerHTML = ""; $("#synLinks").innerHTML = ""; return; }
+    if (!nodes.length && !synBgList().length) {
+      const V = synViewCur(), any = synOff.size > 0;
+      stage.innerHTML = V || any ? `<div class="empty-state">${V ? `Le synoptique « ${esc(synViewName(V))} » est vide.` : "Tous les appareils ont été retirés de ce synoptique."} Mets-y les appareils du dossier avec « + Appareil du dossier », ou pose d'abord le plan de la salle.<div class="es-go"><button class="btn small primary" type="button" data-svbg>Poser un plan de salle…</button></div></div>`
+        : `<div class="empty-state">Le synoptique se dessine tout seul à partir de tes stage racks et I/O.<div class="es-go"><button class="btn small primary" type="button" data-go="materiel">Créer les stage racks</button></div></div>`;
+      renderSynSide([]); $("#synLinks").innerHTML = ""; synAddShowFill(); return; }
+    synAddShowFill();
     synTr = synFollowOn && synTrFrom ? synTraceFrom(synTrFrom, nodes) : null;
     synMb = synMontage();
     stage.innerHTML = synSvg(false).replace("<svg ", `<svg id="synSvg" role="img" aria-label="Synoptique" `);
     stage.classList.toggle("follow", synFollowOn); $("#synFollow").setAttribute("aria-pressed", String(synFollowOn));
     $("#synZoomVal").textContent = Math.round(synZoom * 100) + " %"; $("#synTrace").value = synTraceGet(); $("#synPower").setAttribute("aria-pressed", String(synPowerGet()));
-    const opts = (cur) => `<option value="">—</option>` + nodes.map((n) => `<option value="${esc(n.id)}"${n.id === cur ? " selected" : ""}>${esc(n.title)}</option>`).join("");
+    const offN = [...synOff.values()];
+    const opts = (cur) => `<option value="">—</option>` + nodes.map((n) => `<option value="${esc(n.id)}"${n.id === cur ? " selected" : ""}>${esc(n.title)}</option>`).join("") + (offN.length ? `<optgroup label="Dans d'autres synoptiques">${offN.map((n) => `<option value="${esc(n.id)}"${n.id === cur ? " selected" : ""}>${esc(n.title)}</option>`).join("")}</optgroup>` : "");
     const protoOpts = (l) => `<option value="">Auto (${esc(synLinkProto({ ...l, proto: "" }, nodes))})</option>` + Object.keys(PROTOS).map((k) => `<option${l.proto === k ? " selected" : ""}>${esc(k)}</option>`).join("");
     const dls = nodes.map((n, i) => `<datalist id="dlSynP_${i}">${[...n.ports.filter((p) => !p.added).map((p) => p.nom), ...(n.sugg || []).filter((q) => !n.ports.some((p) => portKey(p.nom) === portKey(q)))].map((v) => `<option value="${esc(v)}">`).join("")}</datalist>`).join("");
     const dlFor = (id) => { const i = nodes.findIndex((n) => n.id === id); return i < 0 ? "" : ` data-suggest="dlSynP_${i}"`; };
     // Les câbles HF (racks vus de dos) se gèrent dans Câblage HF
-    const hfIds = hfNodeIds(), LS = S.links.filter((l) => !isHfLink(l, hfIds) && (synPowerGet() || !synIsPowerLink(l)));
+    const hfIds = hfNodeIds(), shown = new Set(nodes.map((n) => n.id)), mine = (l) => !synOff.size || [l.a, l.b].some((e) => !e || !e.n || shown.has(e.n) || !synOff.has(e.n));
+    const LS = S.links.filter((l) => !isHfLink(l, hfIds) && (synPowerGet() || !synIsPowerLink(l)) && mine(l));
     $("#synLinks").innerHTML = dls + (LS.length ? `<div class="table-wrap"><table class="master syntbl"><thead><tr><th>N°</th><th>De</th><th>Port</th><th>Vers</th><th>Port</th><th>Protocole</th><th>Sens</th><th>Tracé</th><th>Câble / notes</th><th></th></tr></thead><tbody>${LS.map((l) => { const li = S.links.indexOf(l);
       const [an, ap] = synEnd(l.a), [bn, bp] = synEnd(l.b), pr = synLinkProto(l, nodes), P = PROTOS[pr] || PROTOS.Autre;
       const pw = synPowerWarn(l);
@@ -13087,12 +13374,91 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     renderSynClock(nodes);
     renderSynCables();
   }
+  // ---- Onglets des synoptiques, panneau du synoptique affiché ----
+  function renderSynViews() {
+    const box = $("#synViews"); if (!box) return;
+    const L = (state.syn && state.syn.views) || [], cur = synViewCur();
+    if (!L.length) { box.innerHTML = `<button type="button" class="svt svadd" data-svadd title="Un autre synoptique dans ce dossier (FOH, plateau, HF…) : il montre seulement les appareils que tu y mets, avec ses positions et son plan de salle ; les câbles restent ceux du dossier">+ Synoptique</button>`; return; }
+    const tab = (V) => { const on = V === cur || (!V && !cur), nb = V ? (V.show || []).length : null;
+      return `<button type="button" class="svt" role="tab" aria-selected="${on}" data-svid="${V ? esc(V.id) : ""}" title="${V ? "Clic droit ou ⋯ : renommer, dupliquer, supprimer" : "Tous les appareils du dossier"}">${esc(synViewName(V))}${nb != null ? `<span class="svn">${nb}</span>` : ""}${on ? `<span class="svm" data-svmenu role="button" aria-label="Options du synoptique">⋯</span>` : ""}</button>`; };
+    box.innerHTML = [null, ...L].map(tab).join("") + `<button type="button" class="svt svadd" data-svadd title="Nouveau synoptique dans ce dossier">+ Synoptique</button>`;
+  }
+  function synViewSideHtml() {
+    const V = synViewCur(), S = synState(), bgs = Array.isArray(S.bgs) ? S.bgs : [], F = synFonds();
+    const unused = F.filter((f) => f.img && !bgs.some((b) => b.f === f.id));
+    const li = bgs.map((b) => { const f = synFond(b.f); if (!f) return ""; const op = Math.round((b.op == null ? 0.45 : b.op) * 100), ed = synBgEdit === b.id;
+      return `<li data-bgl="${esc(b.id)}"${ed ? ' class="on"' : ""}><span class="bgn">${esc(f.nom || "Plan")}</span><label class="bgop">Visibilité<input type="range" min="10" max="100" step="5" value="${op}" data-bgop aria-label="Visibilité du plan"><span>${op} %</span></label>
+        <div class="actions"><button class="btn small${ed ? " primary" : ""}" type="button" data-bgedit${b.hide ? " disabled" : ""}>${ed ? "Terminer le calage" : "Caler"}</button><button class="btn small" type="button" data-bghide>${b.hide ? "Afficher" : "Masquer"}</button><button class="btn small danger" type="button" data-bgdel>Retirer</button></div></li>`; }).join("");
+    return `<h3>${V ? `Synoptique « ${esc(synViewName(V))} »` : (state.syn && state.syn.views || []).length ? "Synoptique général" : "Synoptique"}</h3>
+      ${V ? `<label>Nom<input type="text" data-sv="nom" value="${esc(V.nom || "")}" placeholder="Synoptique" autocomplete="off"></label><p class="hint" style="margin:0 0 8px">${(V.show || []).length} appareil${(V.show || []).length > 1 ? "s" : ""}. Ses câbles vers un autre synoptique finissent sur un renvoi « → appareil · prise (synoptique) ».</p>` : (state.syn && (state.syn.hide || []).length ? `<p class="hint" style="margin:0 0 8px">${state.syn.hide.length} appareil${state.syn.hide.length > 1 ? "s" : ""} retiré${state.syn.hide.length > 1 ? "s" : ""} de ce synoptique : « + Appareil du dossier » les remet.</p>` : "")}
+      <p class="hint" style="margin:8px 0 2px"><b>Plan de salle</b></p>
+      ${li ? `<ul class="synbgl">${li}</ul>` : `<p class="hint" style="margin:0 0 6px">Pose le plan de la salle (PDF ou image) sous le schéma pour placer les régies, les racks et les boîtiers à leur vraie place.</p>`}
+      <div class="actions" style="flex-wrap:wrap;gap:4px;margin:0 0 8px"><button class="btn small" type="button" data-svbg>Importer un plan (PDF, image)…</button>${unused.length ? `<select class="btn small" data-bgreuse aria-label="Poser un plan déjà dans le dossier"><option value="">Plan du dossier…</option>${unused.map((f) => `<option value="${esc(f.id)}">${esc(f.nom || "Plan")}</option>`).join("")}</select>` : ""}</div>
+      ${V ? `<div class="actions" style="flex-wrap:wrap;gap:4px;margin:0 0 10px"><button class="btn small" type="button" data-svdup>Dupliquer</button><button class="btn small danger" type="button" data-svdel>Supprimer ce synoptique</button></div>` : ""}`;
+  }
+  // Panneau d'un appareil : ce synoptique (retirer d'ici, amener ce qui y est relié)
+  function synViewNodeHtml(n) {
+    const many = (state.syn && state.syn.views || []).length > 0, nb = synNeighOff(n.id).length;
+    if (!many && !nb) return `<div class="actions" style="margin-top:6px"><button class="btn small" type="button" data-svhide title="L'appareil et ses câbles restent dans le dossier : « + Appareil du dossier » le remet">Retirer de ce synoptique</button></div>`;
+    return `<div class="actions" style="margin-top:6px;flex-wrap:wrap;gap:4px">${nb ? `<button class="btn small" type="button" data-svneigh title="Les appareils câblés à celui-ci qui ne sont pas dans ce synoptique">Amener ce qui y est relié (${nb})</button>` : ""}<button class="btn small" type="button" data-svhide title="L'appareil et ses câbles restent dans le dossier et dans les autres synoptiques">Retirer de ce synoptique</button></div>`;
+  }
+  const synNeighOff = (id) => [...new Set(synState().links.flatMap((l) => { const a = (l.a || {}).n, b = (l.b || {}).n; return a === id ? [b] : b === id ? [a] : []; }).filter((x) => x && synOff.has(x)))];
+  // « + Appareil du dossier » : ce qui n'est pas dans le synoptique affiché, rangé par sorte
+  function synAddShowFill() {
+    const t = $("#synAddShow"); if (!t) return;
+    const off = [...synOff.values()]; t.hidden = !off.length; if (!off.length) return;
+    const G = [["console", "Consoles"], ["rack", "Racks et I/O"], ["extra", "Éléments"], ["plaque", "Plaques et éclatés"], ["boite", "Boîtiers"], ["hfrack", "Racks HF"]];
+    t.innerHTML = `<option value="">+ Appareil du dossier</option><option value="*all">Tous (${off.length})</option>` + G.map(([k, lab]) => { const L = off.filter((n) => n.kind === k); return L.length ? `<optgroup label="${lab}">${L.map((n) => { const w = synViewOf(n.id); return `<option value="${esc(n.id)}">${esc(n.title)}${w ? ` (${esc(w)})` : ""}</option>`; }).join("")}</optgroup>` : ""; }).join("");
+  }
+  // Nouveau synoptique : vide, avec la sélection, une zone de la disposition, ou une copie de celui affiché
+  function synViewNew(how) {
+    const L = synViews(), S = synState(), cur = synViewCur(), nodes = synLastNodes || [], used = new Set(L.map((v) => synViewName(v)));
+    let nom = how.nom || "Synoptique", k = 2; while (used.has(nom)) nom = `${how.nom || "Synoptique"} ${k++}`;
+    const V = { id: nid(), nom, show: [], pos: {}, zones: [] };
+    if (how.ids) V.show = [...how.ids];
+    if (how.copy) { V.show = nodes.map((n) => n.id); V.pos = JSON.parse(JSON.stringify(S.pos || {})); V.zones = JSON.parse(JSON.stringify(S.zones || [])).map((z) => ({ ...z, id: nid() })); if (Array.isArray(S.bgs)) V.bgs = S.bgs.map((b) => ({ ...b, id: nid() })); }
+    // Les appareils gardent la place qu'ils avaient (la disposition auto du nouveau synoptique ne les ferait pas sauter ailleurs)
+    else if (V.show.length && Object.keys(S.pos || {}).length) V.show.forEach((id) => { const n = nodes.find((q) => q.id === id); if (n) V.pos[id] = { x: n.x, y: n.y }; });
+    if (how.bgs && Array.isArray(S.bgs)) V.bgs = S.bgs.map((b) => ({ ...b, id: nid() }));
+    void cur; L.push(V); synViewSet(V.id); commit(true);
+    notice(`Synoptique « ${esc(nom)} » créé${V.show.length ? ` avec ${V.show.length} appareil${V.show.length > 1 ? "s" : ""}` : " : mets-y les appareils avec « + Appareil du dossier »"}. Les câbles restent ceux du dossier.`);
+  }
+  function synViewMenu(x, y) { return ctxOpen(x, y, "Nouveau synoptique", synViewMenuItems()); }
+  function synViewMenuItems() {
+    const nodes = synLastNodes || [], sel = synIds(), blks = [...new Set(nodes.map((n) => n.zone || n.blk).filter(Boolean))];
+    return [
+      { t: "Vide (j'y mets les appareils)", fn: () => synViewNew({}) },
+      sel.length && { t: `Avec les ${sel.length} appareil${sel.length > 1 ? "s" : ""} sélectionné${sel.length > 1 ? "s" : ""}`, fn: () => synViewNew({ ids: sel }) },
+      blks.length > 1 && { head: "Une zone de ce synoptique" },
+      ...(blks.length > 1 ? blks.map((z) => ({ t: z, fn: () => synViewNew({ nom: z, ids: nodes.filter((n) => (n.zone || n.blk) === z).map((n) => n.id), bgs: true }) })) : []),
+      "-",
+      { t: `Copie de « ${synViewName(synViewCur())} »`, fn: () => synViewNew({ nom: synViewName(synViewCur()), copy: true }) }];
+  }
+  function synViewTabMenu(x, y) { const m = synViewTabItems(x, y); return ctxOpen(x, y, m[0], m[1]); }
+  function synViewTabItems(x, y) {
+    const V = synViewCur(); if (!V) return ["Synoptique général", [{ t: "Copie dans un nouveau synoptique", fn: () => synViewNew({ nom: "Général", copy: true }) }, { t: "Nouveau synoptique", sub: synViewMenuItems }]];
+    const L = synViews(), i = L.indexOf(V);
+    return [synViewName(V), [
+      { t: "Renommer…", fn: () => { synSel = null; synMulti.clear(); renderSyn(); if (synFullOn()) synSideShow(); const inp = $('#synSide [data-sv="nom"]'); if (inp) { inp.focus(); inp.select(); } } },
+      { t: "Dupliquer", fn: () => synViewNew({ nom: synViewName(V), copy: true }) },
+      { t: "Déplacer à gauche", off: i < 1, fn: () => { L.splice(i, 1); L.splice(i - 1, 0, V); commit(true); } },
+      { t: "Déplacer à droite", off: i >= L.length - 1, fn: () => { L.splice(i, 1); L.splice(i + 1, 0, V); commit(true); } },
+      "-", { t: "Supprimer ce synoptique", danger: true, fn: () => synViewDel() }]];
+  }
+  function synViewDel() {
+    const V = synViewCur(); if (!V) return; const L = synViews(), nom = synViewName(V);
+    state.syn.views = L.filter((v) => v !== V); if (!state.syn.views.length) delete state.syn.views;
+    synViewSet(""); commit(true); notice(`Synoptique « ${esc(nom)} » supprimé (ses appareils et ses câbles restent dans le dossier). Annuler : ⌘Z ou Ctrl+Z.`);
+  }
+  // Le synoptique affiché le temps d'un calcul (PDF, Excel), sans changer celui que regarde la personne
+  function synWithView(id, fn) { const k = synViewId, e = synBgEdit, s = synSel; synViewId = id || ""; synBgEdit = null; synSel = null; try { return fn(); } finally { synViewId = k; synBgEdit = e; synSel = s; } }
   function renderSynSide(nodes) {
     const side = $("#synSide");
     if (synFollowOn) { synFollowSide(nodes); return; }
     if (synMulti.size) {
       side.innerHTML = `<h3>${synMulti.size} appareils sélectionnés</h3><p class="hint">Fais glisser l'un d'eux pour déplacer tout le groupe. Maj+clic ou Cmd+clic : ajouter ou retirer un appareil. Échap : désélectionner.</p>
-        <div class="actions" style="flex-wrap:wrap;gap:4px;margin-top:10px"><button class="btn small" type="button" data-smzone>Zone autour</button><button class="btn small" type="button" data-smauto>Remettre en place</button><button class="btn small" type="button" data-smclear>Désélectionner</button></div>`;
+        <div class="actions" style="flex-wrap:wrap;gap:4px;margin-top:10px"><button class="btn small" type="button" data-smzone>Zone autour</button><button class="btn small" type="button" data-smauto>Remettre en place</button><button class="btn small" type="button" data-smclear>Désélectionner</button></div>
+        <div class="actions" style="flex-wrap:wrap;gap:4px;margin-top:6px"><button class="btn small" type="button" data-smnew>Nouveau synoptique avec eux</button><button class="btn small" type="button" data-smhide>Retirer de ce synoptique</button></div>`;
       return;
     }
     if (synSel && synSel.startsWith("z:")) {
@@ -13100,13 +13466,13 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (z) { side.innerHTML = `<h3>Zone</h3><label>Nom<input type="text" data-sp="znom" value="${esc(z.nom || "")}" data-suggest="dlZone" autocomplete="off"></label><datalist id="dlZone">${ZONE_PRESETS.map((v) => `<option value="${esc(v)}">`).join("")}</datalist><div class="actions" style="flex-wrap:wrap;gap:4px;margin:6px 0">${ZONE_PRESETS.slice(0, 3).map((v) => `<button class="btn small" type="button" data-zpre="${esc(v)}">${esc(v)}</button>`).join("")}</div><p class="hint" style="margin:6px 0">Fais glisser le cadre pour le déplacer, avec les appareils qui sont dedans. Le carré noir en bas à droite le redimensionne.</p><div class="actions"><button class="btn small danger" type="button" data-zdel>Supprimer la zone</button></div>`; return; }
     }
     const n = (nodes || synPlace(synNodes())).find((x) => x.id === synSel);
-    if (!n) { side.innerHTML = `${synMontageHtml()}<h3>Synoptique</h3><p class="hint">Touche un appareil pour voir ses ports et ses liaisons. Fais-le glisser pour l'arranger ; « Disposition auto » remet tout en place. Le bouton + qui apparaît à côté de l'appareil tire une liaison vers un autre. À la souris, cliquer-glisser sur le fond sélectionne plusieurs appareils. « + Zone » encadre une partie du schéma (FOH, Monitor, Stage…).</p>`; return; }
+    if (!n) { side.innerHTML = `${synMontageHtml()}${synViewSideHtml()}<p class="hint">Touche un appareil pour voir ses ports et ses liaisons. Fais-le glisser pour l'arranger ; « Disposition auto » remet tout en place. Le bouton + qui apparaît à côté de l'appareil tire une liaison vers un autre. À la souris, cliquer-glisser sur le fond sélectionne plusieurs appareils. « + Zone » encadre une partie du schéma (FOH, Monitor, Stage…).</p>`; return; }
     if (n.kind === "hfrack") { const c = rpState().cases.find((q) => q.id === n.hfc), L = c ? synHfDevs(c) : [], ls = synState().links.filter((l) => (l.a || {}).n === n.id || (l.b || {}).n === n.id);
       side.innerHTML = `${synMontageHtml()}<h3>${esc(n.title)}</h3><p class="hint" style="margin:0 0 8px">Rack HF vu comme un seul appareil : relie-le ici à la console, au réseau, au secteur. Ses appareils HF se câblent entre eux dans HF › Câblage HF (double-clic ou ligne « Câblage HF ▸ »).</p>
         <button class="btn small primary" type="button" data-sphfgo>Ouvrir dans Câblage HF</button>
         <p class="hint" style="margin:10px 0 0">Appareils HF (${L.length})</p><ul>${L.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
         <p class="hint" style="margin:8px 0 0">Liaisons (${ls.length})</p>
-        <div class="actions" style="margin-top:10px;flex-wrap:wrap;gap:4px"><button class="btn small" type="button" data-splink>+ Liaison depuis ici</button>${synState().pos[n.id] ? ` <button class="btn small" type="button" data-spauto>Remettre en place</button>` : ""}<button class="btn small danger" type="button" data-sphfdel>Retirer du synoptique</button></div>`;
+        <div class="actions" style="margin-top:10px;flex-wrap:wrap;gap:4px"><button class="btn small" type="button" data-splink>+ Liaison depuis ici</button>${synState().pos[n.id] ? ` <button class="btn small" type="button" data-spauto>Remettre en place</button>` : ""}<button class="btn small danger" type="button" data-sphfdel>Retirer du synoptique</button></div>${synViewNodeHtml(n)}`;
       return; }
     const S = synState(), ls = S.links.filter((l) => (l.a || {}).n === n.id || (l.b || {}).n === n.id);
     const all = synNodes(true), name = (id) => (all.find((x) => x.id === id) || {}).title || "?";
@@ -13123,7 +13489,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       ${n.ports.some((p) => !p.sum) ? `<p class="hint" style="margin:0">Ports</p><ul>${n.ports.filter((p) => !p.sum).map((p) => `<li><span class="synsw" style="background:${(PROTOS[p.proto] || PROTOS.Autre).c}"></span>${esc(p.nom)} <span class="hint">${esc([p.proto, p.n].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>` : ""}
       ${(() => { const { warn } = synClock(all), c = clkOf(n), F = all.find((q) => q.id === c.from); return `<p class="hint" style="margin:8px 0 0">Horloge : <b>${esc((CLK_SRC.find((q) => q[0] === c.src) || CLK_SRC[0])[1].replace("…", ""))}${c.src === "wc" && F ? " " + esc(F.title) : ""}</b></p>${(warn.get(n.id) || []).map((t) => `<p class="hint warn" style="margin:2px 0">⚠ ${esc(t)}</p>`).join("")}${synLinkWarn(all).filter((w) => w.node === n.id).map((w) => `<p class="hint warn" style="margin:2px 0">⚠ ${esc(w.t)}</p>`).join("")}`; })()}
       <p class="hint" style="margin:8px 0 0">Liaisons (${ls.length})</p>${ls.length ? `<ul>${ls.map((l) => { const o = (l.a || {}).n === n.id ? l.b || {} : l.a || {}, me = (l.a || {}).n === n.id ? l.a : l.b; const ar = !l.dir ? "⇄" : synRecv(l, n.id) ? "←" : "→"; return `<li>${esc(me.p || "—")} ${ar} ${esc(name(o.n))}${o.p ? " · " + esc(o.p) : ""} <span class="hint">${esc(synLinkProto(l, all))}</span></li>`; }).join("")}</ul>` : ""}
-      <div class="actions" style="margin-top:10px"><button class="btn small" type="button" data-splink>+ Liaison depuis ici</button>${S.pos[n.id] ? ` <button class="btn small" type="button" data-spauto>Remettre en place</button>` : ""}${n.kind === "plaque" && n.loose ? ` <button class="btn small danger" type="button" data-sppdel>Supprimer</button>` : ""}${n.kind === "extra" ? ` <button class="btn small danger" type="button" data-spdel>Supprimer</button>` : ""}</div>`;
+      <div class="actions" style="margin-top:10px"><button class="btn small" type="button" data-splink>+ Liaison depuis ici</button>${S.pos[n.id] ? ` <button class="btn small" type="button" data-spauto>Remettre en place</button>` : ""}${n.kind === "plaque" && n.loose ? ` <button class="btn small danger" type="button" data-sppdel>Supprimer</button>` : ""}${n.kind === "extra" ? ` <button class="btn small danger" type="button" data-spdel>Supprimer</button>` : ""}</div>
+      ${synViewNodeHtml(n)}`;
   }
   function synPoint(e) {
     const svg = $("#synSvg"), pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
@@ -13331,6 +13698,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     host.addEventListener("pointerdown", (e) => { if (e.button === 2) return; // clic droit : menu, pas de glisser
       if (!e.target.closest("#synSvg")) return;
       const hg = e.target.closest("[data-hfgo]"); if (hg && !synPickPort && !synPick) { e.preventDefault(); synHfGo(hg.closest("g.nd").dataset.nid); return; } // rack HF : ouvrir Câblage HF
+      // Plan de salle en cours de calage : glisser l'image la déplace, le carré bleu l'agrandit (proportions gardées)
+      const bgg = synBgEdit && !synPickPort && !synPick && e.target.closest("#synSvg g.bg.edit");
+      if (bgg) { const b = (synState().bgs || []).find((q) => q.id === bgg.dataset.bg); if (b) { const p = synPoint(e); synDrag = { bg: b, g: bgg, rs: !!e.target.closest("rect.bgrs"), px: p.x, py: p.y, x: b.x, y: b.y, w: b.w, moved: false }; try { e.target.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } e.preventDefault(); return; } }
       // Suivre un signal : toucher une prise ou un appareil (le fond : on efface)
       if (synFollowOn) { const g = e.target.closest("g.nd"), pr = e.target.closest("g.prt"); e.preventDefault();
         synTrFrom = g ? { n: g.dataset.nid, p: pr ? pr.dataset.port : "" } : null; renderSyn(); return; }
@@ -13397,6 +13767,14 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         document.querySelectorAll("#synSvg g.nd").forEach((x) => x.classList.toggle("on", hit.has(x.dataset.nid) || (d.add && d.base.includes(x.dataset.nid))));
         return;
       }
+      if (synDrag.bg) {
+        const d = synDrag, b = d.bg, p = synPoint(e), dx = p.x - d.px, dy = p.y - d.py; if (!d.moved && Math.hypot(dx, dy) < 3) return; d.moved = true;
+        if (d.rs) b.w = Math.max(200, Math.round(d.w + dx)); else { b.x = Math.round(d.x + dx); b.y = Math.round(d.y + dy); }
+        const h = synBgH(b), [im, fr, rs] = d.g.querySelectorAll("image, rect");
+        [im, fr].forEach((el) => { if (el) { el.setAttribute("x", b.x); el.setAttribute("y", b.y); el.setAttribute("width", b.w); el.setAttribute("height", h); } });
+        if (rs) { const hs = synBgHs(b); ["width", "height"].forEach((k) => rs.setAttribute(k, hs)); rs.setAttribute("x", b.x + b.w - hs / 2); rs.setAttribute("y", b.y + h - hs / 2); }
+        return;
+      }
       if (synDrag.link || synDrag.plink) { const p = synPoint(e); synDrag.line.setAttribute("x2", p.x); synDrag.line.setAttribute("y2", p.y); synDrag.moved = true; return; }
       if (synDrag.resize) {
         const p = synPoint(e), z = synDrag.resize;
@@ -13420,6 +13798,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     });
     const end = (e) => {
       if (!synDrag) return;
+      if (synDrag.bg) { const d = synDrag; synDrag = null; if (d.moved) commit(true); return; }
       if (synDrag.marq) {
         const d = synDrag; synDrag = null; if (d.el) d.el.remove();
         if (!d.moved || !d.r) { if (!d.add && (synSel || synMulti.size)) { synSel = null; synMulti.clear(); renderSyn(); } return; }
@@ -13444,11 +13823,12 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (moved) { const S = synState(); S.pos[n.id] = { x: n.x, y: n.y }; (grp || []).forEach((q) => { S.pos[q.n.id] = { x: q.n.x, y: q.n.y }; }); commit(true); } else renderSyn();
     };
     host.addEventListener("pointerup", end); host.addEventListener("pointercancel", end);
-    host.addEventListener("touchstart", (e) => { if (e.target.closest && e.target.closest("#synSvg g.nd, #synSvg g.zn")) e.preventDefault(); }, { passive: false });
+    host.addEventListener("touchstart", (e) => { if (e.target.closest && e.target.closest("#synSvg g.nd, #synSvg g.zn, #synSvg g.bg.edit")) e.preventDefault(); }, { passive: false });
     document.addEventListener("keydown", (e) => {
       if (view !== "syn" || !$("#synSvg") || /INPUT|SELECT|TEXTAREA/.test((document.activeElement && document.activeElement.tagName) || "")) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") { e.preventDefault(); synSetSel(synPlace(synNodes()).map((q) => q.id)); renderSyn(); }
       else if (e.key === "Escape" && synFollowOn) synFollowSet(false);
+      else if (e.key === "Escape" && synBgEdit) { synBgEdit = null; renderSyn(); }
       else if (e.key === "Escape" && (synMulti.size || synSel)) { synMulti.clear(); synSel = null; renderSyn(); }
       else if (e.key === "Escape" && synFullOn()) synFullShow(false);
     });
@@ -13473,7 +13853,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const i = $('#synSide [data-sp="znom"]'); if (i) { i.focus(); i.select(); }
     });
     $("#synAddPlaque").addEventListener("focus", (e) => { const t = e.target; if (t.options.length > 1) return; const g = {}; rpPlaqueTypes().forEach((f) => (g[f[4] || "Autres"] = g[f[4] || "Autres"] || []).push(f)); t.insertAdjacentHTML("beforeend", Object.entries(g).map(([k, L]) => `<optgroup label="${esc(k)}">${L.map(([id, tt, u]) => `<option value="${id}">${esc(tt)} · ${u} U</option>`).join("")}</optgroup>`).join("") + `<optgroup label="Éclatés (câbles, sans U)">${ECL_TYPES.map(([id, tt]) => `<option value="${id}">${esc(tt)}</option>`).join("")}</optgroup>`); });
-    $("#synAddPlaque").addEventListener("change", (e) => { const k = e.target.value; e.target.value = ""; if (ECL_TYPES.some((q) => q[0] === k)) { const it = { id: nid(), kind: "free", free: k, h: 1, at: 1 }; rpLoose().push(it); synSel = it.id; commit(true); return; } const fr = RP_FREE.find((f) => f[0] === k); if (!fr) return; const it = { id: nid(), kind: "free", free: k, h: fr[2], at: 1 }; rpLoose().push(it); if (rpPlaqueTypes().some((f) => f[0] === k) && cabPortsOf(it).every(([, , p, t]) => isPowProto(cabProto({ p, t }) || "")) && !synPowerGet()) $("#synPower").click(); synSel = it.id; commit(true); });
+    $("#synAddPlaque").addEventListener("change", (e) => { const k = e.target.value; e.target.value = ""; if (ECL_TYPES.some((q) => q[0] === k)) { const it = { id: nid(), kind: "free", free: k, h: 1, at: 1 }; rpLoose().push(it); synShowAdd([it.id]); synSel = it.id; commit(true); return; } const fr = RP_FREE.find((f) => f[0] === k); if (!fr) return; const it = { id: nid(), kind: "free", free: k, h: fr[2], at: 1 }; rpLoose().push(it); synShowAdd([it.id]); if (rpPlaqueTypes().some((f) => f[0] === k) && cabPortsOf(it).every(([, , p, t]) => isPowProto(cabProto({ p, t }) || "")) && !synPowerGet()) $("#synPower").click(); synSel = it.id; commit(true); });
     // Appareils du plan de rack pas encore au synoptique, rangés par flight rack (la liste se refait à chaque ouverture)
     const rpFill = (t) => {
       const P = rpState(), g = P.cases.map((c) => [c.nom || "Rack", (c.items || []).filter(rpSynable)]).filter(([, L]) => L.length), lo = rpLoose().filter(rpSynable);
@@ -13491,11 +13871,11 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       synSel = x.id; synMulti.clear(); commit(true); notice(x.linked ? `${esc(x.nom)} est maintenant rangé dans le rack (l'élément « ${esc(lab)} » du plan de rack).` : `${esc(x.nom)} ajouté au synoptique (il reste à sa place dans le rack).`);
       requestAnimationFrame(() => { const nd = document.querySelector(`#synSvg g.nd[data-nid="${CSS.escape(x.id)}"]`); if (nd && nd.scrollIntoView) nd.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); });
     });
-    $("#synAddNode").addEventListener("click", () => { const x = { id: nid(), nom: "Switch Dante", type: "Réseau", loopId: "" }; synState().nodes.push(x); synSel = x.id; commit(true); const i = $('#synSide [data-sp="nom"]'); if (i) { i.focus(); i.select(); } });
+    $("#synAddNode").addEventListener("click", () => { const x = { id: nid(), nom: "Switch Dante", type: "Réseau", loopId: "" }; synState().nodes.push(x); synShowAdd([x.id]); synSel = x.id; commit(true); const i = $('#synSide [data-sp="nom"]'); if (i) { i.focus(); i.select(); } });
     $("#synAuto").addEventListener("click", () => { synState().pos = {}; commit(true); });
     $("#synTrace").addEventListener("change", (e) => { try { localStorage.setItem("patch-live-syntrace", e.target.value); } catch (err) {} renderSyn(); });
     $("#synPower").addEventListener("click", () => { try { localStorage.setItem("patch-live-synpower", synPowerGet() ? "" : "1"); } catch (err) {} renderSyn(); });
-    $("#synAddClk").addEventListener("click", () => { const x = { id: nid(), nom: "Nanoclocks", type: "Horloge", loopId: "", gen: { model: "nanoclocks", outs: 12, freq: loops()[0].freq || "48" }, clk: { src: "int", from: "" } }; synState().nodes.push(x); synSel = x.id; commit(true); });
+    $("#synAddClk").addEventListener("click", () => { const x = { id: nid(), nom: "Nanoclocks", type: "Horloge", loopId: "", gen: { model: "nanoclocks", outs: 12, freq: loops()[0].freq || "48" }, clk: { src: "int", from: "" } }; synState().nodes.push(x); synShowAdd([x.id]); synSel = x.id; commit(true); });
     $("#synClock").addEventListener("toggle", (e) => { if (e.target.classList && e.target.classList.contains("clkhide")) clkHideOpen = e.target.open; }, true);
     $("#synClock").addEventListener("change", (e) => {
       const tr = e.target.closest("tr[data-ck]"), f = e.target.dataset.ckf; if (!tr || !f) return;
@@ -13516,7 +13896,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     $("#synZoomOut").addEventListener("click", () => synZoomTo([...SYN_ZOOMS].reverse().find((z) => z < synZoom - 0.001) || Math.max(SYN_ZMIN, synZoom / 1.25)));
     $("#synFit").addEventListener("click", synFitView);
     $("#synStage").addEventListener("dblclick", (e) => { const g = e.target.closest && e.target.closest("#synSvg g.nd"); if (g && g.dataset.nid.startsWith("hr:")) synHfGo(g.dataset.nid); });
-    synFullBind();
+    synFullBind(); synViewBind();
     $("#synLinks").addEventListener("change", (e) => {
       const tr = e.target.closest("tr[data-lk]"), f = e.target.dataset.sl; if (!tr || !f) return;
       const l = synState().links.find((x) => x.id === tr.dataset.lk); if (!l) return;
@@ -13570,9 +13950,58 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (e.target.closest("[data-spdel]")) { const id = synSel; S.nodes = S.nodes.filter((x) => x.id !== id); rpState().cases.forEach((c) => { c.items = c.items.filter((i) => !(i.kind === "extra" && i.ref === id)); }); S.links = S.links.filter((l) => (l.a || {}).n !== id && (l.b || {}).n !== id); delete S.pos[id]; synSel = null; commit(true); }
     });
   }
+  function synViewBind() {
+    const fit = () => requestAnimationFrame(() => { if ($("#synSvg")) synFitView(); });
+    $("#synViews").addEventListener("click", (e) => {
+      const a = e.target.closest("[data-svadd]"); if (a) { e.stopPropagation(); const r = a.getBoundingClientRect(); synViewMenu(r.left, r.bottom + 4); return; }
+      const t = e.target.closest("[data-svid]"); if (!t) return;
+      if (e.target.closest("[data-svmenu]")) { e.stopPropagation(); const r = t.getBoundingClientRect(); synViewTabMenu(r.left, r.bottom + 4); return; }
+      if ((t.dataset.svid || "") === synViewId) return;
+      synViewSet(t.dataset.svid); renderSyn(); fit();
+    });
+    const pick = () => $("#synBgFile").click();
+    $("#synBgBtn").addEventListener("click", () => { const S = synState(); if (!(S.bgs || []).length && !synFonds().some((f) => f.img)) { pick(); return; } synSel = null; synMulti.clear(); renderSyn(); if (synFullOn()) synSideShow(); const p = $("#synSide .synbgl, #synSide [data-svbg]"); if (p && p.scrollIntoView) p.scrollIntoView({ block: "nearest", behavior: "smooth" }); });
+    $("#synBgFile").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) synBgImport(f); });
+    $("#synStage").addEventListener("click", (e) => { if (e.target.closest("[data-svbg]")) pick(); });
+    $("#synAddShow").addEventListener("change", (e) => {
+      const v = e.target.value; e.target.value = ""; if (!v) return;
+      const ids = v === "*all" ? [...synOff.keys()] : [v], had = Object.keys(synState().pos || {}).length;
+      synShowAdd(ids); if (had) synPinNew(ids); synSetSel(ids.length === 1 ? ids : []); commit(true);
+      if (ids.length === 1) requestAnimationFrame(() => { const nd = document.querySelector(`#synSvg g.nd[data-nid="${CSS.escape(ids[0])}"]`); if (nd && nd.scrollIntoView) nd.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); });
+    });
+    const side = $("#synSide");
+    side.addEventListener("click", (e) => {
+      const S = synState(), li = e.target.closest("[data-bgl]"), b = li && (S.bgs || []).find((q) => q.id === li.dataset.bgl);
+      if (e.target.closest("[data-svbg]")) { pick(); return; }
+      if (b && e.target.closest("[data-bgedit]")) { synBgEdit = synBgEdit === b.id ? null : b.id; renderSyn(); if (synBgEdit) notice("Fais glisser le plan pour le caler sous les appareils ; le carré bleu en bas à droite l'agrandit ou le réduit (proportions gardées)."); return; }
+      if (b && e.target.closest("[data-bghide]")) { if (b.hide) delete b.hide; else { b.hide = true; if (synBgEdit === b.id) synBgEdit = null; } commit(true); return; }
+      if (b && e.target.closest("[data-bgdel]")) { S.bgs = S.bgs.filter((q) => q !== b); if (!S.bgs.length) delete S.bgs; if (synBgEdit === b.id) synBgEdit = null;
+        // Plan qui ne sert plus dans aucun synoptique : retiré du dossier (il pèse lourd dans le fichier)
+        const used = [state.syn.bgs || [], ...synViews().map((v) => v.bgs || [])].some((L) => L.some((q) => q.f === b.f));
+        if (!used) { state.syn.fonds = synFonds().filter((f) => f.id !== b.f); if (!state.syn.fonds.length) delete state.syn.fonds; }
+        commit(true); notice(used ? "Plan retiré de ce synoptique (il reste dans les autres)." : "Plan retiré du dossier. Annuler : ⌘Z ou Ctrl+Z."); return; }
+      if (e.target.closest("[data-svdup]")) { synViewNew({ nom: synViewName(synViewCur()), copy: true }); return; }
+      if (e.target.closest("[data-svdel]")) { synViewDel(); return; }
+      if (e.target.closest("[data-svhide]") && synSel) { const id = synSel; synShowDel([id]); commit(true); notice(`Retiré de ce synoptique. Il reste dans le dossier${synViewOf(id) ? " et dans le synoptique " + esc(synViewOf(id)) : ""} : « + Appareil du dossier » le remet.`); return; }
+      if (e.target.closest("[data-svneigh]") && synSel) { const ids = synNeighOff(synSel), had = Object.keys(S.pos || {}).length; synShowAdd(ids); if (had) synPinNew(ids); commit(true); return; }
+      if (e.target.closest("[data-smhide]") && synMulti.size) { synShowDel([...synMulti]); commit(true); return; }
+      if (e.target.closest("[data-smnew]") && synMulti.size) { synViewNew({ ids: [...synMulti] }); return; }
+    });
+    side.addEventListener("input", (e) => {
+      if (!e.target.matches("[data-bgop]")) return; const li = e.target.closest("[data-bgl]"), b = li && (synState().bgs || []).find((q) => q.id === li.dataset.bgl); if (!b) return;
+      b.op = Math.max(0.1, Math.min(1, Number(e.target.value) / 100)); const sp = e.target.nextElementSibling; if (sp) sp.textContent = Math.round(b.op * 100) + " %";
+      const im = document.querySelector(`#synSvg g.bg[data-bg="${CSS.escape(b.id)}"] image`); if (im) im.setAttribute("opacity", b.op);
+    });
+    side.addEventListener("change", (e) => {
+      if (e.target.matches("[data-bgop]")) { commit(false); return; }
+      if (e.target.matches("[data-bgreuse]")) { const F = synFond(e.target.value); if (F) synBgAdd(F); return; }
+      if (e.target.matches('[data-sv="nom"]')) { const V = synViewCur(); if (V) { V.nom = e.target.value.trim(); commit(true); } }
+    });
+    bgBind();
+  }
   function synPng() {
     return new Promise((resolve) => {
-      const svg = synSvg(true); if (!svg) return resolve(null);
+      const svg = synWithView("", () => synSvg(true)); if (!svg) return resolve(null);
       const img = new Image();
       img.onload = () => { try { const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; c.getContext("2d").drawImage(img, 0, 0); resolve({ data: c.toDataURL("image/png"), w: img.width, h: img.height }); } catch (err) { resolve(null); } };
       img.onerror = () => resolve(null);
@@ -15527,12 +15956,21 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // Fin des folios A3 dans une partie (synoptique) : ce qui suit (tableaux) repart en A4 avec l'en-tête habituel
   const SHEET_END = "<!--/sheets-->";
   // Synoptique en folios A3 : chaque page a son cartouche (dossier, zone, lieu, version, date, folio n sur N), comme un plan de câblage
+  // Plusieurs synoptiques : chacun à la suite (sa vue d'ensemble puis ses zones), folios numérotés de bout en bout
+  function synFoliosAll() {
+    const L = (state.syn && state.syn.views) || [], out = [];
+    [null, ...L].forEach((V) => { const F = synWithView(V ? V.id : "", () => synFolios(out.length)); if (!F.length) return;
+      F.forEach((f, i) => { f.view = L.length ? synViewName(V) : ""; f.first = i === 0; f.nb = F.length; f.start = out.length; out.push(f); }); });
+    return out;
+  }
   function synSheets() {
-    const F = synFolios(); if (!F.length) return "";
+    const F = synFoliosAll(); if (!F.length) return "";
     const d = state.dossier || {}, today = new Date().toLocaleDateString("fr-FR"), N = F.length;
-    const toc = N > 1 ? F.slice(1).map((f, i) => `<b>${i + 2}</b> ${esc(f.title)}`).join(" · ") : "";
     return F.map((f, i) => {
-      const note = N === 1 ? "" : i === 0 ? `Vue d'ensemble. Chaque zone est détaillée sur son folio : ${toc}.` : `Un câble qui continue dans une autre zone finit sur un bornier jaune « Vers … » : il reprend sur le folio indiqué, avec le même numéro de câble.`;
+      const toc = f.first && f.nb > 1 ? F.slice(i + 1, i + f.nb).map((g, j) => `<b>${i + j + 2}</b> ${esc(g.title)}`).join(" · ") : "";
+      const xv = f.view && (state.syn.views || []).length ? " Un câble qui va vers un appareil d'un autre synoptique finit sur un renvoi « → appareil · prise (synoptique) »." : "";
+      const note = (f.nb === 1 ? "" : f.first ? `Vue d'ensemble. Chaque zone est détaillée sur son folio : ${toc}.` : `Un câble qui continue dans une autre zone finit sur un bornier jaune « Vers … » : il reprend sur le folio indiqué, avec le même numéro de câble.`) + (f.first ? xv : "");
+      f = { ...f, title: f.view ? (f.nb > 1 ? `${f.view} · ${f.title}` : f.view) : f.title };
       const cart = `<div class="cart"><div class="c-dos"><small>Dossier</small><b>${esc(d.nom || "Dossier")}</b></div><div class="c-fol"><small>Folio</small><b>${i + 1}</b><small>sur ${N}</small></div><div class="c-ti"><small>Synoptique</small><b>${esc(f.title)}</b></div><div class="c-end"><small>Lieu</small>${esc(d.lieu || "—")}</div><div class="c-end"><small>Type</small>${esc(d.type || "—")}</div><div class="c-end"><small>Version</small>${esc(d.version || "—")}</div><div class="c-end"><small>Horloge</small>${d.freq === "96" ? "96" : "48"} kHz</div><div class="c-end"><small>Imprimé le</small>${today}</div></div>`;
       // Un petit dessin n'est pas agrandi sans fin : au plus 0,3 mm par point (texte de 12 points ≈ 10 pt imprimé)
       const vb = (/viewBox="([^"]+)"/.exec(f.svg) || [])[1], [, , vw, vh] = vb ? vb.split(" ").map(Number) : [0, 0, 0, 0], cap = vw ? ` style="max-width:${Math.round(vw * 0.3)}mm;max-height:${Math.round(vh * 0.3)}mm"` : "";
@@ -15634,6 +16072,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (part !== "todo") delete s.todos;
     if (part !== "journal") delete s.journal;
     if (s.dossier) delete s.dossier.cover;
+    // Plans de salle : trop lourds pour un lien (ils restent dans le dossier Dropbox partagé)
+    if (s.syn && Array.isArray(s.syn.fonds)) s.syn.fonds.forEach((f) => { f.img = ""; });
     return s;
   }
   const b64u = {
@@ -17975,7 +18415,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const k = path[path.length - 1]; if (isObj(k)) return false;
     o[k] = v; return true;
   }
-  const FIELD_FR = { lignes: "Master", sorties: "Sorties", racks: "Racks", boites: "Boîtiers", hf: "HF", rows: "", materiel: "Matériel", dossier: "Dossier", plan: "Plan", items: "", source: "source", musicien: "musicien", micro: "micro", pied: "pied", pad: "pad", p48: "48V", notes: "notes", box: "entrée de boîtier", sr: "entrée de stage rack", nom: "nom", mix: "mix", base: "base", rf: "RF", iem: "codec ears", mic: "codec micro", dest: "destinataire", m8: "patch M8", madi: "cartes MADI", src: "provenance", dst: "destination", srcTxt: "provenance", dstTxt: "destination", type: "type", version: "version", todos: "To-do", chargement: "Chargement", camions: "", cases: "", rangs: "", txt: "tâche", done: "fait", qui: "qui", pour: "échéance", links: "liens", malles: "Conditionnement", contenu: "contenu", q: "quantité", tags: "tags" };
+  const FIELD_FR = { lignes: "Master", sorties: "Sorties", racks: "Racks", boites: "Boîtiers", hf: "HF", rows: "", materiel: "Matériel", dossier: "Dossier", plan: "Plan", items: "", source: "source", musicien: "musicien", micro: "micro", pied: "pied", pad: "pad", p48: "48V", notes: "notes", box: "entrée de boîtier", sr: "entrée de stage rack", nom: "nom", mix: "mix", base: "base", rf: "RF", iem: "codec ears", mic: "codec micro", dest: "destinataire", m8: "patch M8", madi: "cartes MADI", src: "provenance", dst: "destination", srcTxt: "provenance", dstTxt: "destination", type: "type", version: "version", todos: "To-do", chargement: "Chargement", camions: "", cases: "", rangs: "", txt: "tâche", done: "fait", qui: "qui", pour: "échéance", links: "liens", malles: "Conditionnement", contenu: "contenu", q: "quantité", tags: "tags", syn: "Synoptique", views: "synoptiques", show: "appareils", fonds: "plans de salle", bgs: "plans de salle", op: "visibilité" };
   const conflictWhere = (c) => c.labels.map((x) => (x in FIELD_FR ? FIELD_FR[x] : x)).filter(Boolean).join(" › ");
   const conflictVal = (v) => (v == null || v === "" ? "vide" : typeof v === "object" ? (v.b ? boxAddr(v) : v.r ? rackAddr(v) : "autre valeur") : v === true ? "oui" : v === false ? "non" : String(v));
   let lastConflicts = [];
@@ -19040,7 +19480,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
           { t: "Ajouter une zone autour", fn: () => $("#synAddZone").click() },
           { t: "Remettre en place", fn: () => { ids.forEach((q) => { delete S.pos[q]; }); commit(true); } },
           { t: "Retirer celui-ci de la sélection", fn: () => { synMulti.delete(id); synSetSel([...synMulti]); renderSyn(); } },
-          { t: "Désélectionner", fn: () => { synMulti.clear(); renderSyn(); } }]];
+          { t: "Désélectionner", fn: () => { synMulti.clear(); renderSyn(); } },
+          "-", { t: "Nouveau synoptique avec eux", fn: () => synViewNew({ ids }) },
+          { t: "Retirer de ce synoptique", fn: () => { synShowDel(ids); commit(true); } }]];
       }
       const prev = synIds(); synMulti.clear(); synSel = id; renderSyn();
       const x = n.kind === "extra" ? S.nodes.find((q) => q.id === id) : null;
@@ -19049,6 +19491,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         { t: "Relier à un autre appareil…", fn: () => { synPick = id; notice("Touche maintenant l'appareil d'arrivée de la liaison (ailleurs pour annuler)."); } },
         { t: (t.closest("g.prt") ? "Suivre le signal de " + t.closest("g.prt").dataset.port : "Suivre son signal"), fn: () => synFollowSet(true, { n: id, p: t.closest("g.prt") ? t.closest("g.prt").dataset.port : "" }) },
         { t: "Ajouter une zone autour", fn: () => $("#synAddZone").click() },
+        synNeighOff(id).length && { t: `Amener ce qui y est relié (${synNeighOff(id).length})`, fn: () => { const ids = synNeighOff(id), had = Object.keys(S.pos || {}).length; synShowAdd(ids); if (had) synPinNew(ids); commit(true); } },
+        { t: "Retirer de ce synoptique", fn: () => { synShowDel([id]); commit(true); } },
         n.kind === "console" && { t: "Modèle de la console…", fn: () => { const i = $('#synSide [data-sp="cmodel"]'); if (i) { i.focus(); i.select(); } } },
         "-",
         n.kind === "rack" && { t: "Voir dans Racks et I/O", fn: () => showRack(id) },
@@ -19067,13 +19511,15 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     }
     if (!$("#synSvg")) return null;
     const p = synPoint(e), r10 = (v) => Math.round(v / 10) * 10;
-    const addAt = (x) => { S.nodes.push(x); S.pos[x.id] = { x: r10(p.x - 90), y: r10(p.y - 30) }; synSel = x.id; commit(true); };
+    const addAt = (x) => { S.nodes.push(x); synShowAdd([x.id]); S.pos[x.id] = { x: r10(p.x - 90), y: r10(p.y - 30) }; synSel = x.id; commit(true); };
     return ["Synoptique", [
       { t: "Tout sélectionner", fn: () => { synSetSel(synPlace(synNodes()).map((q) => q.id)); renderSyn(); } },
       { t: "Ajouter un élément ici (switch, ordinateur…)", fn: () => { addAt({ id: nid(), nom: "Switch Dante", type: "Réseau", loopId: "" }); const i = $('#synSide [data-sp="nom"]'); if (i) { i.focus(); i.select(); } } },
       { t: "Ajouter une horloge ici", fn: () => addAt({ id: nid(), nom: "Nanoclocks", type: "Horloge", loopId: "", gen: { model: "nanoclocks", outs: 12, freq: loops()[0].freq || "48" }, clk: { src: "int", from: "" } }) },
       { t: "Ajouter une zone ici", fn: () => { const used = new Set(S.zones.map((z) => z.nom)); const id = nid(); S.zones.push({ id, nom: ZONE_PRESETS.find((v) => !used.has(v)) || "Zone", x: r10(p.x - 20), y: r10(p.y - 20), w: 420, h: 260 }); synSel = "z:" + id; commit(true); } },
-      { t: "Nouvelle liaison", fn: () => $("#synAddLink").click() }]];
+      { t: "Nouvelle liaison", fn: () => $("#synAddLink").click() },
+      "-", { t: "Poser un plan de salle…", fn: () => $("#synBgFile").click() },
+      { t: "Nouveau synoptique", sub: synViewMenuItems }]];
   }
   // Monter / descendre dans une liste, en sautant les éléments d'un autre groupe (même type d'appareil, même section…)
   function moveAmong(arr, x, d, same = () => true) { const i = arr.indexOf(x); let j = i + d; while (j >= 0 && j < arr.length && !same(arr[j])) j += d; if (i < 0 || j < 0 || j >= arr.length) return false; arr[i] = arr[j]; arr[j] = x; return true; }
@@ -19223,6 +19669,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     else if ((g = t.closest("svg.rpsvg") || (t.closest(".rpstage") && t.closest(".rpstage").querySelector("svg.rpsvg")))) m = ctxRackplan(e, g, t);
     else if (t.closest("#v-plan .plan-stage")) m = ctxPlan(e, t);
     else if (t.closest("#v-charge") && t.closest("g.chit[data-chc], .chchip[data-chc], [data-chrow]") && !t.closest("textarea")) m = ctxCharge(e, t);
+    else if ((g = t.closest("#synViews [data-svid]"))) { if ((g.dataset.svid || "") !== synViewId) { synViewSet(g.dataset.svid); renderSyn(); } m = synViewTabItems(x, y); }
     else if (t.closest("#synStage")) m = ctxSyn(e, t);
     else if (t.closest("#hfcStage")) m = ctxHfc(e, t);
     else if ((g = t.closest("#gridOut li"))) m = ctxGrid(g);
