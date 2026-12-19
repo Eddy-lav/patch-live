@@ -433,6 +433,32 @@ table.master tr.flash td { animation: flash 1.6s ease-out; }
 .box ol { list-style: none; margin: 0; padding: 0; }
 .box li { display: grid; grid-template-columns: 26px 1fr; gap: 6px; padding: 3px 10px; border-bottom: 1px solid var(--line); font-size: var(--fs-md); min-height: 26px; align-items: baseline; }
 .box li:last-child { border-bottom: 0; }
+/* Replier un boîtier (▾ / ▸), tags, boîtier non lié au master patch (texte libre) */
+.box h3 { align-items: center; }
+.box h3 .bti { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.box .bfold { border: 0; background: transparent; color: var(--muted); font-size: var(--fs-sm); width: 22px; height: 24px; padding: 0; margin: 0 -4px 0 -4px; border-radius: var(--r-sm); flex: none; cursor: pointer; }
+.box .bfold:hover, .box .bfold:focus-visible { color: var(--accent); background: var(--surface); }
+.box h3 { cursor: pointer; }
+.box h3 input, .box h3 .unb { cursor: auto; }
+.box.closed h3 { border-bottom: 0; }
+.box .bfree { font-size: var(--fs-xs); font-weight: 600; padding: 0 7px; border-radius: var(--r-pill); border: 1px dashed var(--muted); color: var(--muted); white-space: nowrap; }
+.box.bxfree { border-style: dashed; }
+.box .btagl { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+.box .btag { font-size: var(--fs-xs); font-weight: 600; padding: 0 7px; border-radius: var(--r-pill); background: #373737; color: #fce694; }
+.box .btags { margin: 0; padding: 5px 8px; border-top: 1px solid var(--line); background: var(--surface-2); }
+.box .btags .cdtag, .box .btags input[data-bnewtag] { min-height: 22px; padding: 1px 8px; }
+.box .btags input[data-bnewtag] { width: 6em; font-size: var(--fs-xs); border-radius: var(--r-pill); }
+.box li.txt { display: grid; grid-template-columns: 22px minmax(70px, 1fr) minmax(52px, 0.8fr); gap: 0 4px; align-items: center; padding-block: 1px; }
+.box li.txt > input { min-width: 0; width: 100%; height: 24px; border: 1px solid transparent; background: transparent; padding: 1px 3px; border-radius: var(--r-sm); font: inherit; color: inherit; }
+.box li.txt > input.btxt[data-bt="s"] { font-weight: 600; }
+.box li.txt > input.bmic { color: var(--muted); font-size: var(--fs-xs); }
+.box li.txt > input::placeholder { color: var(--placeholder, var(--muted)); font-weight: 400; }
+.box li.txt > input:hover { border-color: var(--line); }
+.box li.txt > input:focus { border-color: var(--accent); background: var(--surface); }
+.boxflt { margin: 8px 0 4px; }
+.boxflt .sp { flex: 1; }
+.boxflt:empty { display: none; }
+@media (max-width: 760px) { .box .bfold { width: 36px; height: 36px; } .box .btags .cdtag, .box .btags input[data-bnewtag] { min-height: 34px; } .box li.txt > input { height: 32px; } }
 .box h3 .unb { font: inherit; font-family: var(--font-sans, inherit); font-size: var(--fs-xs); margin-left: 6px; padding: 1px 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); cursor: pointer; }
 .box h3 .unb:hover { border-color: var(--accent); }
 .box .unbform { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: var(--fs-sm); background: var(--accent-soft); }
@@ -2468,7 +2494,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
 </section>
 
 <section id="v-boites" hidden>
-  <div class="toolbar"><label class="inl"><input id="boxSr" type="checkbox" checked> Afficher les stage racks</label><span class="hint">Une colonne par boîtier, rangée par côté de scène. Le nom, le micro et l'entrée de stage rack se modifient sur place ; ↗ retrouve la ligne dans le master, × dépatche l'entrée. Tape un nom ou un N° dans une case libre pour y patcher une source ou une sortie. « Dépatcher… » libère une plage d'entrées d'un boîtier (les sources restent dans le master).</span></div>
+  <div class="toolbar"><label class="inl"><input id="boxSr" type="checkbox" checked> Afficher les stage racks</label><span class="hint">Une colonne par boîtier, rangée par côté de scène. Le nom, le micro et l'entrée de stage rack se modifient sur place ; ↗ retrouve la ligne dans le master, × dépatche l'entrée. Tape un nom ou un N° dans une case libre pour y patcher une source ou une sortie. « Dépatcher… » libère une plage d'entrées d'un boîtier (les sources restent dans le master). ▾ replie un boîtier ; clic droit sur son titre pour le rendre « non lié » (texte libre, hors master patch).</span></div>
+  <div id="boxFlt" class="cdtags boxflt" role="group" aria-label="Filtrer les boîtiers par tag"></div>
   <div id="gridOut"></div>
 </section>
 
@@ -2881,7 +2908,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const o = (U || hfRxUsed()).get(`${d.id}:${k}`); occ = occ || occupancy();
     let opts = `<option value="">↪ plateau : —</option>`;
     const sides = ["Jardin", "Cour", ""];
-    [...state.boites].sort((a, b) => sides.indexOf(a.cote) - sides.indexOf(b.cote) || a.type.localeCompare(b.type) || a.num - b.num).forEach((b) => {
+    [...boxesLinked()].sort((a, b) => sides.indexOf(a.cote) - sides.indexOf(b.cote) || a.type.localeCompare(b.type) || a.num - b.num).forEach((b) => {
       let oo = "";
       for (let i = 1; i <= boxSize(b); i++) { const key = `${b.id}:${i}`, who = occ.box.get(key), mine = o && o.box && kBox(o.box) === key; if ((who || isHs(key)) && !mine) continue; oo += `<option value="${key}"${mine ? " selected" : ""}>↪ ${esc(boxName(b))} → ${i}</option>`; }
       if (oo) opts += `<optgroup label="${esc(boxTitle(b))}">${oo}</optgroup>`;
@@ -3791,6 +3818,56 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   const boxName = (b) => `${b.type} #${b.num}`;
   const boxTitle = (b) => `${boxName(b)}${b.nom ? " - " + b.nom : ""}`;
   const boxAddr = (a) => { if (!a) return ""; const b = boxById(a.b); return b ? `${boxName(b)} → ${a.i}` : ""; };
+  // Boîtier « non lié » (b.free) : ses liaisons sont du texte libre (b.txt { "n°": { s: nom, m: note } }), sans source du master patch.
+  // Il n'est proposé nulle part pour patcher une source ou une sortie.
+  const boxFree = (b) => !!(b && b.free);
+  const boxTxt = (b, i) => { const t = boxFree(b) && b.txt && b.txt[i]; return t && (t.s || t.m) ? t : null; };
+  const boxesLinked = () => state.boites.filter((b) => !boxFree(b));
+  // Ce qu'il y a sur une liaison, lié ou non : { s: nom, m: micro / OUT / note, x: source ou sortie du master (null si texte libre) }
+  function boxSlot(b, i, occ) {
+    if (boxFree(b)) { const t = boxTxt(b, i); return t ? { s: t.s || "", m: t.m || "", x: null } : null; }
+    const x = occ.box.get(`${b.id}:${i}`);
+    return x ? { s: label(x), m: x.rxv ? `↪ HF ${rxvAddr(x.rxv)}` : isOut(x) ? "OUT " + (x.type || "") : x.micro || "", x } : null;
+  }
+  const boxCount = (b, occ) => { let k = 0; for (let i = 1; i <= boxSize(b); i++) if (boxSlot(b, i, occ)) k++; return k; };
+  // Tags des boîtiers (comme ceux des malles du conditionnement) : pour filtrer la vue Boîtiers
+  const boxTags = (b) => (Array.isArray(b.tags) ? b.tags : []).filter(Boolean);
+  const boxHasTag = (b, tg) => boxTags(b).some((x) => chKey(x) === chKey(tg));
+  function boxTagsAll() { const out = []; state.boites.forEach((b) => boxTags(b).forEach((tg) => { if (!out.some((x) => chKey(x) === chKey(tg))) out.push(tg); })); return out; }
+  // Boîtiers repliés et filtre par tag : gardés dans ce navigateur
+  const closedBox = new Set((() => { try { return JSON.parse(localStorage.getItem("patch-live-closedBox") || "[]"); } catch (e) { return []; } })());
+  let boxTag = (() => { try { return localStorage.getItem("patch-live-boxtag") || ""; } catch (e) { return ""; } })();
+  function boxFoldSave() {
+    if (closedBox.size > 300) { const live = new Set(state.boites.map((x) => x.id)); [...closedBox].forEach((id) => { if (!live.has(id)) closedBox.delete(id); }); }
+    try { localStorage.setItem("patch-live-closedBox", JSON.stringify([...closedBox])); localStorage.setItem("patch-live-boxtag", boxTag); } catch (err) { /* ignore */ }
+  }
+  function boxFold(ids, open) { ids.forEach((id) => { if (open) closedBox.delete(id); else closedBox.add(id); }); boxFoldSave(); renderGrid(); }
+  // Aller voir un boîtier : on le déplie, et on retire le filtre s'il le cachait
+  // Lier / délier un boîtier du master patch. Délier : ce qui y était patché devient du texte libre (les sources restent dans le master).
+  // Lier : chaque texte qui porte le nom exact d'une source ou d'une sortie encore sans boîtier y est patché, le reste est effacé (↶ pour revenir).
+  function boxSetFree(b, on) {
+    if (!b || boxFree(b) === !!on) return;
+    if (on) {
+      const occ = occupancy(), txt = {}, moved = [];
+      for (let i = 1; i <= boxSize(b); i++) { const sl = boxSlot(b, i, occ); if (sl) { txt[i] = { s: sl.s, ...(sl.m ? { m: sl.m } : {}) }; moved.push(sl.x); } }
+      unboxItems(moved); b.free = true; if (Object.keys(txt).length) b.txt = txt; else delete b.txt;
+      log(`${boxTitle(b)} : boîtier non lié au master patch${moved.length ? ` (${moved.length} liaison${moved.length > 1 ? "s" : ""} gardée${moved.length > 1 ? "s" : ""} en texte)` : ""}.`);
+      commit(true);
+      notice(`${esc(boxTitle(b))} n'est plus lié au master patch : ses liaisons se remplissent en texte libre.${moved.length ? ` ${moved.length} liaison${moved.length > 1 ? "s" : ""} dépatchée${moved.length > 1 ? "s" : ""} du master : leur nom reste écrit dans le boîtier.` : ""} Annulable avec ↶.`);
+      return;
+    }
+    const occ = occupancy(), put = [], lost = [];
+    Object.keys(b.txt || {}).map(Number).filter((i) => i >= 1 && i <= boxSize(b)).sort((x, y) => x - y).forEach((i) => {
+      const t = b.txt[i], k = chKey(t.s); if (!k) { if (t.m) lost.push(`${i} : ${t.m}`); return; }
+      const hits = [...state.lignes.filter((l) => !l.box && chKey(l.source) === k), ...(state.sorties || []).filter((o) => !o.box && !o.to && chKey(o.mix) === k)];
+      if (hits.length === 1 && !occ.box.get(`${b.id}:${i}`) && !isHs(`${b.id}:${i}`)) { hits[0].box = { b: b.id, i }; put.push(hits[0]); } else lost.push(`${i} : ${t.s}`);
+    });
+    delete b.free; delete b.txt;
+    log(`${boxTitle(b)} : boîtier lié au master patch${put.length ? `, ${put.map((x) => label(x)).join(", ")} repatché${put.length > 1 ? "s" : ""}` : ""}.`);
+    commit(true);
+    notice(`${esc(boxTitle(b))} est lié au master patch.${put.length ? ` ${put.length} liaison${put.length > 1 ? "s" : ""} retrouvée${put.length > 1 ? "s" : ""} dans le master et patchée${put.length > 1 ? "s" : ""}.` : ""}${lost.length ? ` Texte effacé, sans source du même nom libre : ${lost.map(esc).join(", ")}.` : ""} Annulable avec ↶.`, lost.length > 0);
+  }
+  function boxShow(id) { const b = boxById(id); if (!b) return; let ch = false; if (closedBox.has(id)) { closedBox.delete(id); ch = true; } if (boxTag && (boxTag === "-" ? boxTags(b).length : !boxHasTag(b, boxTag))) { boxTag = ""; ch = true; } if (ch) { boxFoldSave(); renderGrid(); } }
   // Trois formats d'I/O : cartes SD-Rack 8 voies, entrées numérotées (DL431), ports nommés (DD4MR, Orange Box : MADI, Dante, DMI…)
   // Cartes DMI DiGiCo (Orange Box) : canaux [48 kHz, 96 kHz]. La carte Optocore est le lien vers la loop, sans canal local.
   const DMI = {
@@ -4022,7 +4099,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function boxOptions(l, occ) {
     let h = `<option value="">—</option>`;
     const sides = ["Jardin", "Cour", ""];
-    const boxes = [...state.boites].sort((a, b) => sides.indexOf(a.cote) - sides.indexOf(b.cote) || a.type.localeCompare(b.type) || a.num - b.num);
+    const boxes = [...boxesLinked()].sort((a, b) => sides.indexOf(a.cote) - sides.indexOf(b.cote) || a.type.localeCompare(b.type) || a.num - b.num);
     boxes.forEach((b) => {
       let opts = "";
       for (let i = 1; i <= boxSize(b); i++) {
@@ -4104,7 +4181,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // Affectation d'une plage : les sources N° a à b prennent les entrées libres à la suite, à partir d'une entrée donnée
   function rangeTargets() {
     const t = [];
-    state.boites.forEach((b) => t.push({ v: "b:" + b.id, label: boxTitle(b), group: "Boîtiers" }));
+    boxesLinked().forEach((b) => t.push({ v: "b:" + b.id, label: boxTitle(b), group: "Boîtiers" }));
     srCols().forEach((c) => racksFor(c.k).forEach((r) => t.push({ v: `r:${c.k}:${r.id}`, label: rackTitle(r), group: c.label })));
     return t;
   }
@@ -4423,6 +4500,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (!val) { l.box = null; }
     else {
       const [b, i] = val.split(":");
+      if (boxFree(boxById(b))) { notice(`${esc(boxTitle(boxById(b)))} n'est pas lié au master patch : écris directement dans ses liaisons, ou lie-le (clic droit sur son titre).`, true); return false; }
       const who = occ.box.get(val);
       if (who && who !== l) { notice(`L'entrée ${esc(boxAddr({ b, i: +i }))} est occupée par ${esc(label(who))}. Déplace d'abord cette ${isOut(who) ? "sortie" : "source"}.`, true); return false; }
       l.box = { b, i: +i };
@@ -4967,7 +5045,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function outTargets() {
     const t = [];
     state.racks.forEach((r) => { if (rackOutputs(r).length) t.push({ v: "o:" + r.id, label: `${rackTitle(r)} (sorties)`, group: "Départ : sorties de stage rack" }); });
-    state.boites.forEach((b) => t.push({ v: "b:" + b.id, label: boxTitle(b), group: "Arrivée : liaisons de boîtier" }));
+    boxesLinked().forEach((b) => t.push({ v: "b:" + b.id, label: boxTitle(b), group: "Arrivée : liaisons de boîtier" }));
     hfDevs().filter((d) => d.kind === "tx").forEach((d) => t.push({ v: "h:" + d.id, label: d.nom, group: "Arrivée : émetteurs ears (HF)" }));
     return t;
   }
@@ -5175,23 +5253,48 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const cols = srCols();
     out.classList.toggle("wsr", boxShowSr);
     out.style.setProperty("--nsrw", (boxShowSr ? cols.length * 76 : 0) + "px");
-    out.innerHTML = sides.map(([s, sideName]) => {
-      const bx = state.boites.filter((b) => (b.cote || "") === s).sort((a, b) => a.type.localeCompare(b.type) || a.num - b.num);
+    // Filtre par tag (barre au-dessus des boîtiers) : « Tous », chaque tag, « Sans tag »
+    const allTags = boxTagsAll(); if (boxTag && boxTag !== "-" && !allTags.some((x) => chKey(x) === chKey(boxTag))) boxTag = "";
+    if (boxTag === "-" && !state.boites.some((b) => !boxTags(b).length)) boxTag = "";
+    const N = state.boites.length, untagged = state.boites.filter((b) => !boxTags(b).length).length;
+    const nClosed = state.boites.filter((b) => closedBox.has(b.id)).length;
+    $("#boxFlt").innerHTML = (allTags.length ? `<button type="button" class="cdtag all" data-bflt="" aria-pressed="${boxTag ? "false" : "true"}">Tous <span>${N}</span></button>${allTags.map((tg) => cdChip(tg, chKey(boxTag) === chKey(tg), `data-bflt="${esc(tg)}"`).replace("</button>", ` <span>${state.boites.filter((b) => boxHasTag(b, tg)).length}</span></button>`)).join("")}${untagged ? `<button type="button" class="cdtag all" data-bflt="-" aria-pressed="${boxTag === "-" ? "true" : "false"}">Sans tag <span>${untagged}</span></button>` : ""}` : `<span class="hint">Pas encore de tag : « + tag » en bas d'un boîtier pour en mettre un (Batterie, Guitares, FOH…), puis filtre ici.</span>`)
+      + `<span class="sp"></span><button type="button" class="btn small" data-bfoldall="0"${nClosed === N ? " disabled" : ""}>Tout replier</button><button type="button" class="btn small" data-bfoldall="1"${nClosed ? "" : " disabled"}>Tout déplier</button>`;
+    const shownBox = (b) => !boxTag || (boxTag === "-" ? !boxTags(b).length : boxHasTag(b, boxTag));
+    const html = sides.map(([s, sideName]) => {
+      const bx = state.boites.filter((b) => (b.cote || "") === s && shownBox(b)).sort((a, b) => a.type.localeCompare(b.type) || a.num - b.num);
       if (!bx.length) return "";
       return `<div class="grid-side"><h2>${esc(sideName)}</h2><div class="boxes">${bx.map((b) => {
-        const n = boxSize(b);
+        const n = boxSize(b), closed = closedBox.has(b.id), free = boxFree(b);
+        const fold = `<button type="button" class="bfold" data-bfold aria-expanded="${closed ? "false" : "true"}" aria-label="${closed ? "Déplier" : "Replier"} ${esc(boxTitle(b))}" title="${closed ? "Déplier" : "Replier"} (Alt+clic : tous les boîtiers)">${closed ? "▸" : "▾"}</button>`;
+        const tagsLine = boxTags(b).length ? `<span class="btagl">${boxTags(b).map((tg) => `<span class="btag">${esc(tg)}</span>`).join("")}</span>` : "";
+        const freeMark = free ? `<span class="bfree" title="Boîtier non lié au master patch : ses liaisons sont du texte libre. Clic droit sur le titre pour le lier.">non lié</span>` : "";
+        if (free) {
+          let used = 0, li = "";
+          for (let i = 1; i <= n; i++) {
+            const t = boxTxt(b, i); if (t) used++;
+            if (!closed) li += `<li class="txt${t ? " bt" : ""}"><span class="n">${i}</span><input type="text" class="btxt" data-bt="s" data-bk="${b.id}:${i}" value="${esc(t ? t.s || "" : "")}" placeholder="libre" autocomplete="off" aria-label="Liaison ${i} de ${esc(boxName(b))}" title="Texte libre : ce boîtier n'est pas lié au master patch"><input type="text" class="btxt bmic" data-bt="m" data-bk="${b.id}:${i}" value="${esc(t ? t.m || "" : "")}" placeholder="note" autocomplete="off" aria-label="Note de la liaison ${i} de ${esc(boxName(b))}"></li>`;
+          }
+          return `<div class="box bxfree${closed ? " closed" : ""}" data-bid="${b.id}"><h3>${fold}<span class="bti">${esc(boxTitle(b))}${freeMark}${closed ? tagsLine : ""}</span><span class="used">${used}/${n}</span></h3>${closed ? "" : `<ol>${li}</ol>${boxTagRow(b, allTags)}`}</div>`;
+        }
         let used = 0, li = "";
         for (let i = 1; i <= n; i++) {
           const l = occ.box.get(`${b.id}:${i}`);
           if (l) used++;
+          if (closed) continue;
           const hit = l && !isOut(l) && matches(l, query);
           li += l ? boxLi(l, i, b, hit, occ, cols)
             : isHs(`${b.id}:${i}`) ? `<li class="hs"><span class="n">${i}</span><span class="s">HS</span><button type="button" class="unhs" data-unhs="${b.id}:${i}" title="Entrée réparée : la remettre en service">réparée</button></li>`
             : `<li class="free"><span class="n">${i}</span><input type="text" class="bquick" data-bk="${b.id}:${i}" placeholder="libre" data-suggest="dlBoxPick" autocomplete="off" aria-label="Patcher une source ou une sortie sur ${esc(boxName(b))} → ${i}" title="Tape un nom ou un N° : source ou sortie à mettre sur cette liaison, ou « ↪ » pour y renvoyer une voie de récepteur HF"></li>`;
         }
-        return `<div class="box" data-bid="${b.id}" style="--nsr:${boxShowSr ? cols.length : 0}"><h3><span>${esc(boxTitle(b))}</span><span class="used">${used}/${n}${used ? ` <button type="button" class="unb" data-unbox="${b.id}" aria-expanded="${unboxOpen === b.id}" title="Dépatcher des entrées de ce boîtier">Dépatcher…</button>` : ""}</span></h3>${unboxOpen === b.id ? `<form class="unbform" data-unbf="${b.id}">Entrées <input type="number" min="1" max="${n}" value="1" data-unf="from" aria-label="De l'entrée" inputmode="numeric"> à <input type="number" min="1" max="${n}" value="${n}" data-unf="to" aria-label="À l'entrée" inputmode="numeric"> <button class="btn small danger" type="submit">Dépatcher</button> <button class="btn small" type="button" data-unbcancel>Annuler</button></form>` : ""}<ol>${boxColsHead(cols)}${li}</ol></div>`;
+        return `<div class="box${closed ? " closed" : ""}" data-bid="${b.id}" style="--nsr:${boxShowSr ? cols.length : 0}"><h3>${fold}<span class="bti">${esc(boxTitle(b))}${closed ? tagsLine : ""}</span><span class="used">${used}/${n}${used && !closed ? ` <button type="button" class="unb" data-unbox="${b.id}" aria-expanded="${unboxOpen === b.id}" title="Dépatcher des entrées de ce boîtier">Dépatcher…</button>` : ""}</span></h3>${closed ? "" : `${unboxOpen === b.id ? `<form class="unbform" data-unbf="${b.id}">Entrées <input type="number" min="1" max="${n}" value="1" data-unf="from" aria-label="De l'entrée" inputmode="numeric"> à <input type="number" min="1" max="${n}" value="${n}" data-unf="to" aria-label="À l'entrée" inputmode="numeric"> <button class="btn small danger" type="submit">Dépatcher</button> <button class="btn small" type="button" data-unbcancel>Annuler</button></form>` : ""}<ol>${boxColsHead(cols)}${li}</ol>${boxTagRow(b, allTags)}`}</div>`;
       }).join("")}</div></div>`;
     }).join("");
+    out.innerHTML = html || `<p class="hint">Aucun boîtier avec ce tag. <button type="button" class="btn small" data-bflt="">Tout afficher</button></p>`;
+  }
+  // Ligne de tags en bas d'un boîtier déplié : chaque tag du dossier (clic = mettre / retirer) et « + tag »
+  function boxTagRow(b, all) {
+    return `<div class="cdtags btags" role="group" aria-label="Tags de ${esc(boxTitle(b))}">${all.map((tg) => cdChip(tg, boxHasTag(b, tg), `data-btg="${esc(tg)}" title="${boxHasTag(b, tg) ? "Retirer" : "Mettre"} le tag ${esc(tg)}"`)).join("")}<input type="text" data-bnewtag autocomplete="off" enterkeyhint="done" placeholder="+ tag" aria-label="Nouveau tag pour ${esc(boxTitle(b))}" title="Un tag (ex. Batterie, Guitares, FOH) puis Entrée : pour filtrer les boîtiers"></div>`;
   }
 
   // ---------- Vue stage racks ----------
@@ -8025,13 +8128,14 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         <div class="actions" style="margin-top:8px"><select id="consAddSel" aria-label="Console à ajouter">${free.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select><input type="text" id="consAddName" placeholder="Nom (ex. Broadcast 2)" aria-label="Nom de la console" ${free[0][0] === "__autre" ? "" : "hidden"}><button class="btn small" type="button" data-cadd>+ Ajouter une console</button></div>
         <datalist id="dlConsModel">${consSugg().map(optFiche).join("")}</datalist>`; }
     const usedBox = (b) => state.lignes.some((l) => l.box && l.box.b === b.id);
-    $("#boxesTbl").innerHTML = `<thead><tr><th>Multi</th><th>N°</th><th>Nom</th><th>Côté</th><th>Entrées</th><th></th></tr></thead><tbody>${state.boites.map((b) => `
+    $("#boxesTbl").innerHTML = `<thead><tr><th>Multi</th><th>N°</th><th>Nom</th><th>Côté</th><th>Entrées</th><th>Patch</th><th></th></tr></thead><tbody>${state.boites.map((b) => `
       <tr data-bid="${b.id}">
         <td><select data-bf="type" aria-label="Type de multi">${Object.keys(MULTIS).map((t) => `<option${b.type === t ? " selected" : ""}>${t}</option>`).join("")}</select></td>
         <td style="width:64px"><input type="number" min="1" data-bf="num" value="${b.num}" aria-label="Numéro du boîtier"></td>
         <td><input type="text" data-bf="nom" value="${esc(b.nom)}" aria-label="Nom du boîtier"></td>
         <td><select data-bf="cote" aria-label="Côté de scène">${[["Jardin", "Jardin"], ["Cour", "Cour"], ["", "—"]].map(([v, t]) => `<option value="${v}"${(b.cote || "") === v ? " selected" : ""}>${t}</option>`).join("")}</select></td>
         <td style="width:76px"><input type="number" min="1" max="64" data-bf="n" value="${boxSize(b)}" aria-label="Nombre d'entrées"></td>
+        <td><select data-bf="free" aria-label="Lien avec le master patch" title="Non lié : les liaisons du boîtier se remplissent en texte libre, sans source du master patch"><option value="">Lié au master</option><option value="1"${boxFree(b) ? " selected" : ""}>Non lié (texte libre)</option></select></td>
         <td><button class="btn small danger xdel" type="button" data-delbox="${b.id}" title="${usedBox(b) ? "Supprimer (ses entrées utilisées seront libérées)" : "Supprimer"} · clic droit sur la ligne aussi" aria-label="Supprimer">×</button></td>
       </tr>`).join("")}</tbody>`;
     labelCells($("#racksTbl")); labelCells($("#boxesTbl"));
@@ -8171,6 +8275,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     }
     if (br) {
       const b = boxById(br.dataset.bid); const f = t.dataset.bf;
+      if (f === "free") { boxSetFree(b, t.value === "1"); renderSetup(); return; }
       if (f === "type" || f === "n") {
         const n = f === "type" ? MULTIS[t.value] : Math.max(1, Math.min(64, Number(t.value) || 1));
         const lost = [...state.lignes, ...state.sorties].filter((l) => l.box && l.box.b === b.id && l.box.i > n);
@@ -8616,7 +8721,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const ls = state.lignes.filter((l) => l.musicien && l.musicien === it.label);
       extra = ls.length ? `<p class="hint" style="margin:0">Sources (${ls.length}) :</p><ul>${ls.map((l) => `<li>${canal(l)} · ${esc(l.source)}${l.micro ? ` <span class="hint">${esc(l.micro)}</span>` : ""}</li>`).join("")}</ul>` : `<p class="hint">Aucune source à ce nom dans le master.</p>`;
     } else if (it.kind === "boite") {
-      const b = boxById(it.ref); if (b) { const occ = occupancy(); const used = Array.from({ length: boxSize(b) }, (_, k) => occ.box.get(`${b.id}:${k + 1}`)).filter(Boolean); extra = `<p class="hint" style="margin:0">${used.length}/${boxSize(b)} liaisons utilisées${b.cote ? " · côté " + esc(b.cote) : ""}</p><ul>${used.map((x) => `<li>${esc(label(x))}</li>`).join("")}</ul>`; }
+      const b = boxById(it.ref); if (b) { const occ = occupancy(); const used = Array.from({ length: boxSize(b) }, (_, k) => boxSlot(b, k + 1, occ)).filter(Boolean); extra = `<p class="hint" style="margin:0">${used.length}/${boxSize(b)} liaisons utilisées${b.cote ? " · côté " + esc(b.cote) : ""}${boxFree(b) ? " · non lié au master" : ""}</p><ul>${used.map((x) => `<li>${esc(x.s || x.m)}</li>`).join("")}</ul>`; }
       const n = planLinkN(it), nb = planBoxPoses(it.ref).length;
       extra = (n ? `<p class="hint plink">Recopie (link) : mêmes liaisons que le boîtier, recopiées à un autre endroit de la scène. Elle ne compte qu'une fois dans le patch et les listes. <button class="btn small" type="button" data-porig>Voir l'original</button> <button class="btn small" type="button" data-pmkorig>En faire l'original</button></p>`
         : nb > 1 ? `<p class="hint plink">${nb - 1} recopie${nb > 2 ? "s" : ""} (link) sur le plan, en pointillé.</p>` : "") + extra;
@@ -11849,7 +11954,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // Patch d'un boîtier, voie par voie (panneau de droite et bulle au survol) : n°, source (micro, n° de canal) ou OUT, sinon « libre »
   function synPatchOl(b, cls = "bxpatch") {
     const occ = occupancy(), rows = [];
-    for (let j = 1; j <= boxSize(b); j++) { const l = occ.box.get(`${b.id}:${j}`); rows.push(`<li><span class="bxn">${j}</span>${l ? `<b>${esc(label(l))}</b>${isOut(l) ? ` <span class="bxo">OUT</span>` : ` <span class="hint">${esc([l.micro, "n° " + canal(l)].filter(Boolean).join(" · "))}</span>`}` : `<span class="hint">libre</span>`}</li>`); }
+    for (let j = 1; j <= boxSize(b); j++) { const l = occ.box.get(`${b.id}:${j}`), t = boxTxt(b, j); if (t) { rows.push(`<li><span class="bxn">${j}</span><b>${esc(t.s || "")}</b>${t.m ? ` <span class="hint">${esc(t.m)}</span>` : ""}</li>`); continue; } rows.push(`<li><span class="bxn">${j}</span>${l ? `<b>${esc(label(l))}</b>${isOut(l) ? ` <span class="bxo">OUT</span>` : ` <span class="hint">${esc([l.micro, "n° " + canal(l)].filter(Boolean).join(" · "))}</span>`}` : `<span class="hint">libre</span>`}</li>`); }
     return `<ol class="${cls}">${rows.join("")}</ol>`;
   }
   // Boîtier dont le patch passe par l'appareil : le boîtier lui-même, ou celui au bout du multi d'une plaque / d'un éclaté
@@ -11901,7 +12006,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     // de droite (Eddy 10/12 : la liste dépliée dans le schéma recouvrait les appareils voisins, le dépliage a été retiré)
     if (!all) { const occ = occupancy(); out.forEach((n) => {
       if (n.kind !== "boite") return; const b = boxById(n.box); if (!b) return;
-      const N = boxSize(b); let k = 0; for (let j = 1; j <= N; j++) if (occ.box.get(`${b.id}:${j}`)) k++;
+      const N = boxSize(b), k = boxCount(b, occ);
       const exp = `${k}/${N} voies au patch`;
       n.ports.push({ nom: exp + " ▸", proto: "", n: "", sum: true, exp, sumTip: "Voir le patch dans le panneau de droite" });
     }); }
@@ -13032,7 +13137,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // Éclaté : chaque queue XLR montre la source de sa paire (voie du boîtier au bout du multi)
   function synVia(nodes) {
     nodes.forEach((n) => { if (n.kind !== "plaque") return; const mp = n.ports.find((p) => p.proto === "Multipaire"), b = mp && synMultiBox(n.id, mp.nom, nodes); if (!b) return; const occ = occupancy();
-      n.ports.forEach((p) => { const m = /^(?:XLR [FM]|Combo) (\d+)$/.exec(p.nom); if (!m) return; const l = occ.box.get(`${b.id}:${m[1]}`); p.via = l ? synFit(label(l), n.w * 0.55, 11, 700) : "—"; p.tip = `${boxName(b)} → ${m[1]} : ${l ? label(l) + (!isOut(l) && l.micro ? " (" + l.micro + ")" : "") : "libre"}`; }); });
+      n.ports.forEach((p) => { const m = /^(?:XLR [FM]|Combo) (\d+)$/.exec(p.nom); if (!m) return; const sl = boxSlot(b, +m[1], occ); p.via = sl ? synFit(sl.s || sl.m, n.w * 0.55, 11, 700) : "—"; p.tip = `${boxName(b)} → ${m[1]} : ${sl ? sl.s + (sl.m && !(sl.x && isOut(sl.x)) ? " (" + sl.m + ")" : "") : "libre"}`; }); });
     nodes.forEach((n) => n.ports.forEach((p) => { if (p.proto !== "Multipaire") return; const b = synMultiBox(n.id, p.nom, nodes); if (b) { p.via = n.kind === "boite" ? "" : "← " + boxName(b); } }));
   }
   // ---- Plans de salle sous le synoptique (Eddy 19/12 : « faire le synoptique à partir du plan de la salle ») ----
@@ -13931,7 +14036,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const zp = e.target.closest("[data-zpre]"), zd = e.target.closest("[data-zdel]");
       if (zp || zd) { const z = (S.zones || []).find((q) => "z:" + q.id === synSel); if (!z) return; if (zp) z.nom = zp.dataset.zpre; else { S.zones = S.zones.filter((q) => q !== z); synSel = null; } commit(true); return; }
       if (e.target.closest("[data-spauto]")) { delete S.pos[synSel]; commit(true); }
-      const sb = e.target.closest("[data-spbox]"); if (sb) { setView("boites"); tdFlashBox(document.querySelector(`#gridOut .box[data-bid="${CSS.escape(sb.dataset.spbox)}"]`)); return; }
+      const sb = e.target.closest("[data-spbox]"); if (sb) { setView("boites"); boxShow(sb.dataset.spbox); tdFlashBox(document.querySelector(`#gridOut .box[data-bid="${CSS.escape(sb.dataset.spbox)}"]`)); return; }
       if (e.target.closest("[data-sppdel]")) { const id = synSel, P = rpState(); P.loose = rpLoose().filter((q) => q.id !== id); S.links = S.links.filter((l) => (l.a || {}).n !== id && (l.b || {}).n !== id); delete S.pos[id]; synSel = null; commit(true); return; }
       if (e.target.closest("[data-spdel]")) { const id = synSel; S.nodes = S.nodes.filter((x) => x.id !== id); rpState().cases.forEach((c) => { c.items = c.items.filter((i) => !(i.kind === "extra" && i.ref === id)); }); S.links = S.links.filter((l) => (l.a || {}).n !== id && (l.b || {}).n !== id); delete S.pos[id]; synSel = null; commit(true); }
     });
@@ -15209,7 +15314,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     S.push({ k: "boites", t: "Boîtiers et multis", cols: ["Boîtier", "Type", "N°", "Nom", "Côté", "Voies"],
       rows: state.boites.map((b) => ({ id: b.id, v: { Boîtier: boxTitle(b), Type: b.type || "", "N°": String(b.num || ""), Nom: b.nom || boxName(b), Côté: b.cote || "", Voies: String(boxSize(b)) } })) });
     S.push({ k: "voies", t: "Voies des boîtiers", cols: ["Voie", "Boîtier", "Entrée", "Source", "N°", "Micro"],
-      rows: state.boites.flatMap((b) => Array.from({ length: boxSize(b) }, (_, j) => { const l = occ.box.get(`${b.id}:${j + 1}`); return { id: `${b.id}:${j + 1}`, v: { Voie: `${boxName(b)} → ${j + 1}`, Boîtier: boxName(b), Entrée: String(j + 1), Source: l ? label(l) : "", "N°": l && !isOut(l) ? String(canal(l)) : "", Micro: l ? (isOut(l) ? "OUT " + (l.type || "") : l.micro || "") : "", Nom: l ? label(l) : "" } }; })) });
+      rows: state.boites.flatMap((b) => Array.from({ length: boxSize(b) }, (_, j) => { const sl = boxSlot(b, j + 1, occ), l = sl && sl.x; return { id: `${b.id}:${j + 1}`, v: { Voie: `${boxName(b)} → ${j + 1}`, Boîtier: boxName(b), Entrée: String(j + 1), Source: sl ? sl.s : "", "N°": l && !isOut(l) ? String(canal(l)) : "", Micro: sl ? (l && l.rxv ? "OUT " + (l.type || "") : sl.m) : "", Nom: sl ? sl.s : "" } }; })) });
     S.push({ k: "racks", t: "Stage racks et I/O", cols: ["Nom", "N°", "Console", "Repère"],
       rows: state.racks.map((r) => ({ id: r.id, v: { Nom: rackTitle(r), "N°": String(r.num || ""), Console: r.console || "", Repère: rackTag(r) } })) });
     if (hfDevs().length) S.push({ k: "hfdev", t: "Récepteurs et émetteurs HF", cols: ["Nom", "Type", "Modèle", "Plage"], rows: hfDevs().map((d) => ({ id: d.id, v: { Nom: d.nom || "", Type: HFDEV_KIND[d.kind] || "", Modèle: d.model || "", Plage: d.band || "" } })) });
@@ -15994,7 +16099,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       return [["Jardin", "Jardin"], ["Cour", "Cour"], ["", "Sans côté"]].map(([sd, nm]) => {
         const bx = state.boites.filter((b) => (b.cote || "") === sd).sort((a, b) => a.type.localeCompare(b.type) || a.num - b.num); if (!bx.length) return "";
         const max = Math.max(...bx.map(boxSize)), rows = [];
-        for (let i = 1; i <= max; i++) rows.push(`<tr>${bx.map((b) => { if (i > boxSize(b)) return "<td></td><td></td>"; const l = occ.box.get(`${b.id}:${i}`); return `<td class="muted">${i}</td><td>${l && l.rxv ? `<b class="pret" title="Renvoi plateau HF">↪ HF</b> ` : ""}${l ? esc(label(l)) : ""}</td>`; }).join("")}</tr>`);
+        for (let i = 1; i <= max; i++) rows.push(`<tr>${bx.map((b) => { if (i > boxSize(b)) return "<td></td><td></td>"; const sl = boxSlot(b, i, occ), l = sl && sl.x; return `<td class="muted">${i}</td><td>${l && l.rxv ? `<b class="pret" title="Renvoi plateau HF">↪ HF</b> ` : ""}${sl ? esc(sl.s) : ""}${sl && !l && sl.m ? ` <span class="muted">${esc(sl.m)}</span>` : ""}</td>`; }).join("")}</tr>`);
         return `<div class="blk"><h2>${esc(nm)}</h2><table><thead><tr>${bx.map((b) => `<th colspan="2">${esc(boxTitle(b))}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
       }).join("");
     },
@@ -17471,13 +17576,13 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       band.forEach((b, j) => {
         const c0 = j * bw + 1;
         const hc = g.getCell(r0, c0);
-        hc.value = `${boxTitle(b)}${b.cote ? " (" + b.cote + ")" : ""}`;
+        hc.value = `${boxTitle(b)}${b.cote ? " (" + b.cote + ")" : ""}${boxFree(b) ? " · non lié" : ""}${boxTags(b).length ? " [" + boxTags(b).join(", ") + "]" : ""}`;
         g.mergeCells(r0, c0, r0, c0 + 2);
         hc.fill = HEAD_FILL; hc.font = HEAD_FONT;
         for (let i = 1; i <= boxSize(b); i++) {
-          const l = occ.box.get(`${b.id}:${i}`);
+          const sl = boxSlot(b, i, occ), l = sl && sl.x;
           const cells = [g.getCell(r0 + i, c0), g.getCell(r0 + i, c0 + 1), g.getCell(r0 + i, c0 + 2)];
-          cells[0].value = i; cells[1].value = l ? label(l) : ""; cells[2].value = l ? (l.rxv ? `↪ HF ${rxvAddr(l.rxv)}` : isOut(l) ? "OUT " + l.type : l.micro) : "";
+          cells[0].value = i; cells[1].value = sl ? sl.s : ""; cells[2].value = sl ? sl.m : "";
           cells.forEach((c) => { c.border = BORDER; });
           cells[1].font = { bold: true };
         }
@@ -18135,7 +18240,47 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (u) { unboxOpen = unboxOpen === u.dataset.unbox ? null : u.dataset.unbox; renderGrid(); const i = document.querySelector(`form[data-unbf] input[data-unf="from"]`); if (i) { i.focus(); i.select(); } return; }
       if (e.target.closest("[data-unbcancel]")) { unboxOpen = null; renderGrid(); }
     });
+    // Replier / déplier : la flèche, ou un clic dans le vide du titre (comme les stage racks) ; Alt+clic = tous les boîtiers
+    $("#gridOut").addEventListener("click", (e) => {
+      const h = e.target.closest(".box > h3"); if (!h) return;
+      if (!e.target.closest("[data-bfold]") && (e.target.closest("input, button, select, a, label") || String(getSelection() || ""))) return;
+      const id = h.closest(".box").dataset.bid, open = closedBox.has(id);
+      boxFold(e.altKey ? state.boites.map((b) => b.id) : [id], open);
+      const nb = document.querySelector(`#gridOut .box[data-bid="${id}"] [data-bfold]`); if (nb && e.detail === 0) nb.focus();
+    });
+    // Tags : clic sur un tag = le mettre / le retirer ; « + tag » puis Entrée = nouveau tag
+    $("#gridOut").addEventListener("click", (e) => {
+      const t = e.target.closest("button[data-btg]"); if (!t) return;
+      const b = boxById(t.closest(".box").dataset.bid), tg = t.dataset.btg; if (!b) return;
+      if (boxHasTag(b, tg)) { b.tags = boxTags(b).filter((x) => chKey(x) !== chKey(tg)); if (!b.tags.length) delete b.tags; } else b.tags = [...boxTags(b), tg];
+      commit(true);
+    });
+    $("#gridOut").addEventListener("keydown", (e) => {
+      const el = e.target; if (e.key !== "Enter" || e.isComposing) return;
+      if (el.matches("[data-bnewtag]")) {
+        e.preventDefault(); const b = boxById(el.closest(".box").dataset.bid), v = el.value.trim().replace(/\s+/g, " ").slice(0, 24); if (!b || !v) return;
+        const ex = boxTagsAll().find((x) => chKey(x) === chKey(v)) || v; if (!boxHasTag(b, ex)) b.tags = [...boxTags(b), ex]; el.value = ""; commit(true);
+        const ni = document.querySelector(`#gridOut .box[data-bid="${b.id}"] [data-bnewtag]`); if (ni) ni.focus();
+        return;
+      }
+      // Liaison d'un boîtier non lié : Entrée passe à la même case de la liaison suivante
+      if (el.matches("input.btxt") && !sug.input) {
+        e.preventDefault(); const [bid, i] = el.dataset.bk.split(":"), f = el.dataset.bt;
+        el.blur(); const nx = document.querySelector(`#gridOut input.btxt[data-bk="${bid}:${+i + 1}"][data-bt="${f}"]`); if (nx) { nx.focus(); nx.select(); }
+      }
+    });
+    $("#v-boites").addEventListener("click", (e) => {
+      const f = e.target.closest("button[data-bflt]");
+      if (f) { const v = f.dataset.bflt; boxTag = f.getAttribute("aria-pressed") === "true" ? "" : v; boxFoldSave(); renderGrid(); return; }
+      const a = e.target.closest("button[data-bfoldall]"); if (a) boxFold(state.boites.map((b) => b.id), a.dataset.bfoldall === "1");
+    });
     $("#gridOut").addEventListener("change", (e) => {
+      if (e.target.classList.contains("btxt")) {
+        const [bid, i] = e.target.dataset.bk.split(":"), b = boxById(bid); if (!b || !boxFree(b)) return;
+        const t = { ...((b.txt && b.txt[i]) || {}) }; t[e.target.dataset.bt] = e.target.value.trim(); if (!t[e.target.dataset.bt]) delete t[e.target.dataset.bt];
+        b.txt = { ...(b.txt || {}) }; if (t.s || t.m) b.txt[i] = t; else delete b.txt[i];
+        commit(false); return;
+      }
       if (e.target.classList.contains("bquick")) return onQuickBox(e.target);
       const li = e.target.closest("li[data-id]"); if (!li || !e.target.dataset.f) return;
       if (isOut(findAny(li.dataset.id))) onOutChange(e); else onMasterChange(e);
@@ -19080,7 +19225,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     state.lignes = state.lignes.filter((x) => !ids.has(x.id)); ids.forEach((id) => selection.delete(id)); commit(true);
   }
   function delOuts(os) { const ids = new Set(os.map((o) => o.id)); state.sorties.forEach((x) => { if (x.pair && ids.has(x.pair) && !ids.has(x.id)) x.pair = null; }); state.sorties = state.sorties.filter((x) => !ids.has(x.id)); commit(true); }
-  function showInGrid(x) { if (!x.box) return; setView("boites"); const li = document.querySelector(`#gridOut button[data-goto="${x.id}"]`); if (li) { li.scrollIntoView({ block: "center" }); flash(li.closest("li")); } }
+  function showInGrid(x) { if (!x.box) return; setView("boites"); boxShow(x.box.b); const li = document.querySelector(`#gridOut button[data-goto="${x.id}"]`); if (li) { li.scrollIntoView({ block: "center" }); flash(li.closest("li")); } }
   function showRack(id) { setView("racks"); const d = document.querySelector(`#rackOut details.rackd[data-rd="${id}"]`); if (d) { d.open = true; d.scrollIntoView({ block: "start" }); flash(d.querySelector("summary")); } }
   function showSetupRow(sel) { const b = document.querySelector(sel); const tr = b && b.closest("tr"); if (tr) { tr.scrollIntoView({ block: "center" }); flash(tr); } }
   // Ranger un appareil dans un plan de rack (première place libre, ou à l'U demandé)
@@ -19185,6 +19330,12 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   function ctxGrid(li) {
     const bx = li.closest(".box[data-bid]"), b = bx && boxById(bx.dataset.bid); if (!b) return null;
+    if (boxFree(b)) {
+      const n = +(li.querySelector(".n") || {}).textContent, t = boxTxt(b, n);
+      return [`${boxName(b)} → ${n}${t && t.s ? " · " + t.s : ""}`, [
+        t && { t: "Vider cette liaison", fn: () => { delete b.txt[n]; commit(true); } },
+        { t: "Lier le boîtier au master patch", fn: () => boxSetFree(b, false) }].filter(Boolean)];
+    }
     const m = ctxGrid0(li, b); return m && ctxWithShift(m, shiftItems("box", b.id, 0, +(li.querySelector(".n") || {}).textContent - 1));
   }
   function ctxGrid0(li, b) {
@@ -19372,8 +19523,15 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return shiftItems(kind, rid, +c, cells.findIndex((z) => z.c === +c && z.i === +i));
   }
   function ctxBoxHead(b) {
-    const n = boxSize(b);
+    const n = boxSize(b), closed = closedBox.has(b.id), used = boxFree(b) ? boxCount(b, occupancy()) : 0;
     return [boxTitle(b), [
+      { t: closed ? "Déplier" : "Replier", fn: () => boxFold([b.id], closed) },
+      { t: "Replier tous les boîtiers", fn: () => boxFold(state.boites.map((x) => x.id), false) },
+      { t: "Déplier tous les boîtiers", fn: () => boxFold(state.boites.map((x) => x.id), true) },
+      "-",
+      boxFree(b) ? { t: "Lier au master patch", ...(used ? { danger: true, confirm: "Confirmer : lier (les textes sans source du même nom sont effacés)" } : {}), fn: () => boxSetFree(b, false) }
+        : { t: "Boîtier non lié au master patch (texte libre)", ...(boxUsed(b) ? { danger: true, confirm: "Confirmer : délier (les sources sont dépatchées, leur nom reste écrit)" } : {}), fn: () => boxSetFree(b, true) },
+      boxFree(b) && used && { t: "Vider le texte des liaisons…", danger: true, confirm: "Confirmer : tout vider", fn: () => { delete b.txt; commit(true); } },
       boxUsed(b) && { t: "Dépatcher tout le boîtier…", danger: true, confirm: "Confirmer : tout dépatcher", fn: () => unboxRange(b, 1, n) },
       { t: "Réglages du boîtier", fn: () => { setView("reglbox"); showSetupRow(`button[data-delbox="${b.id}"]`); } }]];
   }
@@ -19482,7 +19640,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         n.kind === "console" && { t: "Modèle de la console…", fn: () => { const i = $('#synSide [data-sp="cmodel"]'); if (i) { i.focus(); i.select(); } } },
         "-",
         n.kind === "rack" && { t: "Voir dans Racks et I/O", fn: () => showRack(id) },
-        n.kind === "boite" && { t: "Voir dans Boîtiers", fn: () => { setView("boites"); tdFlashBox(document.querySelector(`#gridOut .box[data-bid="${CSS.escape(n.box)}"]`)); } },
+        n.kind === "boite" && { t: "Voir dans Boîtiers", fn: () => { setView("boites"); boxShow(n.box); tdFlashBox(document.querySelector(`#gridOut .box[data-bid="${CSS.escape(n.box)}"]`)); } },
         n.kind === "rack" && { t: "Réglages de l'appareil", fn: () => { setView("materiel"); showSetupRow(`button[data-delrack="${id}"]`); } },
         n.kind === "rack" && rpPutItem("rack", id),
         x && rpPutItem("extra", id),
@@ -19594,7 +19752,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     }
     if (del && del.matches("[data-delbox]")) {
       const b = boxById(del.dataset.delbox); if (!b) return null;
-      return [boxTitle(b), [{ t: "Voir dans Boîtiers", fn: () => { setView("boites"); const d = document.querySelector(`#gridOut .box[data-bid="${b.id}"]`); if (d) { d.scrollIntoView({ block: "center" }); flash(d); } } }, boxUsed(b) && { t: "Dépatcher tout le boîtier", fn: () => unboxRange(b, 1, boxSize(b)) }, "-", ...mvItems(state.boites, b), "-", rm]];
+      return [boxTitle(b), [{ t: "Voir dans Boîtiers", fn: () => { setView("boites"); boxShow(b.id); const d = document.querySelector(`#gridOut .box[data-bid="${b.id}"]`); if (d) { d.scrollIntoView({ block: "center" }); flash(d); } } }, boxUsed(b) && { t: "Dépatcher tout le boîtier", fn: () => unboxRange(b, 1, boxSize(b)) }, "-", ...mvItems(state.boites, b), "-", rm]];
     }
     return rm ? [name || "Cette ligne", [rm]] : null;
   }
@@ -19743,7 +19901,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   const TD_K = {
     l: { k: "Source", all: () => state.lignes.map((l, i) => ({ id: l.id, t: l.source || "(sans nom)", d: [i + 1, l.musicien, l.micro, boxAddr(l.box)].filter(Boolean).join(" · ") })), go: (id) => gotoRow(homeView(), id) },
     o: { k: "Sortie", all: () => (state.sorties || []).map((o) => ({ id: o.id, t: o.mix || o.dest || "(sortie)", d: [o.dest, o.type, outFrom(o)].filter(Boolean).join(" · ") })), go: (id) => gotoRow("sorties", id) },
-    b: { k: "Boîtier", all: () => state.boites.map((b) => ({ id: b.id, t: boxTitle(b), d: b.cote || "" })), go: (id) => { setView("boites"); tdFlashBox(document.querySelector(`#gridOut .box[data-bid="${id}"]`)); } },
+    b: { k: "Boîtier", all: () => state.boites.map((b) => ({ id: b.id, t: boxTitle(b), d: b.cote || "" })), go: (id) => { setView("boites"); boxShow(id); tdFlashBox(document.querySelector(`#gridOut .box[data-bid="${id}"]`)); } },
     r: { k: "Rack / I/O", all: () => state.racks.map((r) => ({ id: r.id, t: rackTitle(r), d: r.console || "" })), go: (id) => showRack(id) },
     hg: { k: "Groupe HF", all: () => hfState().map((g) => ({ id: g.id, t: g.model || "Groupe HF", d: `${g.rows.length} ligne${g.rows.length > 1 ? "s" : ""}` })), go: (id) => { setView("hf"); if (closedHf.has(id)) hfFold([id], true); tdFlashBox(document.querySelector(`#hfOut .hfg[data-hg="${id}"]`)); } },
     h: { k: "Liaison HF", all: () => hfState().flatMap((g) => g.rows.map((r) => ({ id: r.id, t: [r.nom, r.mix].filter(Boolean).join(" · ") || g.model, d: [g.model, r.plan, r.freq].filter(Boolean).join(" · ") }))), go: (id) => { const g = hfState().find((x) => x.rows.some((r) => r.id === id)); setView("hf"); if (g && closedHf.has(g.id)) hfFold([g.id], true); tdFlashSel(`#hfOut tr[data-hr="${id}"]`); } },
@@ -20088,7 +20246,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     state.racks.forEach((r) => out.push({ k: "Rack / I/O", t: rackTitle(r), d: `${rackInputs(r).length} in / ${rackOutputs(r).length} out`, go: () => { setView("racks"); const d = document.querySelector(`details[data-rd="${r.id}"]`); if (d) { d.open = true; d.scrollIntoView({ block: "start" }); } } }));
     tds().forEach((x) => out.push({ k: x.done ? "Tâche faite" : "Tâche", t: tdShort(x.txt, 80), d: [x.qui, x.pour, tdLinksText(x)].filter(Boolean).join(" · "), go: () => tdShow(x.id) }));
     ["hd", "p", "rc", "ri", "pl", "sn", "sl", "m", "fx", "n"].forEach((k) => { try { TD_K[k].all().forEach((x) => out.push({ k: TD_K[k].k, t: x.t, d: x.d, go: () => TD_K[k].go(x.id) })); } catch (e) { /* ignore */ } });
-    state.boites.forEach((b) => out.push({ k: "Boîtier", t: boxTitle(b), d: b.cote || "", go: () => { setView("boites"); const d = document.querySelector(`[data-bid="${b.id}"]`); if (d) { d.scrollIntoView({ block: "center" }); d.classList.remove("flashbox"); void d.offsetWidth; d.classList.add("flashbox"); } } }));
+    state.boites.forEach((b) => out.push({ k: "Boîtier", t: boxTitle(b), d: [b.cote, ...boxTags(b)].filter(Boolean).join(" · "), go: () => { setView("boites"); boxShow(b.id); const d = document.querySelector(`[data-bid="${b.id}"]`); if (d) { d.scrollIntoView({ block: "center" }); d.classList.remove("flashbox"); void d.offsetWidth; d.classList.add("flashbox"); } } }));
     return out;
   }
   // Ouvre HF › Récepteurs sur l'appareil d'un renvoi plateau
