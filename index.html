@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "4aaacb378a";</script>
+<script>window.PL_VER = "be8f46a94c";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -13306,6 +13306,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (!sub) synVia(nodes);
     // Sur un folio : seulement les zones dessinées à la main qui entourent un de ses appareils (sinon le cadre étendrait la page)
     const inZ = (z) => nodes.some((n) => { const [x, y] = synCenter(n); return x > z.x && x < z.x + z.w && y > z.y && y < z.y + z.h; });
+    (synState().zones || []).forEach((z) => { if (![z.x, z.y].every((v) => Number.isFinite(v))) Object.assign(z, synZoneSpot(+z.w || 420, +z.h || 260)); if (!(z.w > 0)) z.w = 420; if (!(z.h > 0)) z.h = 260; }); // zone posée sans appareil avant le correctif : hors du dessin
     const zones = (synState().zones || []).filter((z) => !sub || inZ(z)), frames = synFrames(nodes), az = synAutoZones(nodes, frames, zones), boxes = [...nodes, ...zones, ...az, ...frames.map((f) => ({ ...f, y: f.y - 12, h: f.h + 12 })), ...bgb];
     const refs = (pg && pg.refs) || null;
     // Câbles d'abord : le cadre du dessin englobe aussi ceux qui font le tour par l'extérieur (sinon ils sortaient de la page)
@@ -13597,6 +13598,16 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       <p class="hint" style="margin:8px 0 0">Liaisons (${ls.length})</p>${ls.length ? `<ul>${ls.map((l) => { const o = (l.a || {}).n === n.id ? l.b || {} : l.a || {}, me = (l.a || {}).n === n.id ? l.a : l.b; const ar = !l.dir ? "⇄" : synRecv(l, n.id) ? "←" : "→"; return `<li>${esc(me.p || "—")} ${ar} ${esc(name(o.n))}${o.p ? " · " + esc(o.p) : ""} <span class="hint">${esc(synLinkProto(l, all))}</span></li>`; }).join("")}</ul>` : ""}
       <div class="actions" style="margin-top:10px"><button class="btn small" type="button" data-splink>+ Liaison depuis ici</button>${S.pos[n.id] ? ` <button class="btn small" type="button" data-spauto>Remettre en place</button>` : ""}${n.kind === "plaque" && n.loose ? ` <button class="btn small danger" type="button" data-sppdel>Supprimer</button>` : ""}${n.kind === "extra" ? ` <button class="btn small danger" type="button" data-spdel>Supprimer</button>` : ""}</div>
       ${synViewNodeHtml(n)}`;
+  }
+  // Synoptique sans appareil (seulement un plan de salle) : une nouvelle zone se pose au milieu de ce qu'on voit à l'écran, sinon au milieu du plan
+  function synZoneSpot(w, h) {
+    const svg = $("#synSvg"), r = svg && svg.getBoundingClientRect();
+    if (r && r.width && svg.getScreenCTM()) {
+      const cx = (Math.max(r.left, 0) + Math.min(r.right, innerWidth)) / 2, cy = (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2, p = synPoint({ clientX: cx, clientY: cy });
+      if (Number.isFinite(p.x) && Number.isFinite(p.y)) return { x: p.x - w / 2, y: p.y - h / 2 };
+    }
+    const B = synBgList().map(synBgBox)[0];
+    return B ? { x: B.x + B.w / 2 - w / 2, y: B.y + B.h / 2 - h / 2 } : { x: 0, y: 0 };
   }
   function synPoint(e) {
     const svg = $("#synSvg"), pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
@@ -13953,7 +13964,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const nodes = synPlace(synNodes()), n = nodes.find((x) => x.id === synSel), used = new Set(S.zones.map((z) => z.nom));
       const nom = ZONE_PRESETS.find((v) => !used.has(v)) || "Zone";
       const ms = nodes.filter((q) => synMulti.has(q.id)), mx = ms.length ? Math.min(...ms.map((q) => q.x)) : 0, my = ms.length ? Math.min(...ms.map((q) => q.y)) : 0;
-      const z = ms.length ? { x: mx - 30, y: my - 50, w: Math.max(...ms.map((q) => q.x + q.w)) - mx + 60, h: Math.max(...ms.map((q) => q.y + q.h)) - my + 80 } : n ? { x: n.x - 30, y: n.y - 50, w: n.w + 60, h: n.h + 80 } : { x: Math.min(...nodes.map((q) => q.x)) - 30, y: Math.min(...nodes.map((q) => q.y)) - 50, w: 420, h: 260 };
+      const z = ms.length ? { x: mx - 30, y: my - 50, w: Math.max(...ms.map((q) => q.x + q.w)) - mx + 60, h: Math.max(...ms.map((q) => q.y + q.h)) - my + 80 } : n ? { x: n.x - 30, y: n.y - 50, w: n.w + 60, h: n.h + 80 } : nodes.length ? { x: Math.min(...nodes.map((q) => q.x)) - 30, y: Math.min(...nodes.map((q) => q.y)) - 50, w: 420, h: 260 } : { ...synZoneSpot(420, 260), w: 420, h: 260 };
       Object.keys(z).forEach((k) => { z[k] = Math.round(z[k] / 10) * 10; });
       const id = nid(); S.zones.push({ id, nom, ...z }); synMulti.clear(); synSel = "z:" + id; commit(true);
       const i = $('#synSide [data-sp="znom"]'); if (i) { i.focus(); i.select(); }
