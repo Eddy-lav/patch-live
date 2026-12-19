@@ -13295,7 +13295,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const zones = (synState().zones || []).filter((z) => !sub || inZ(z)), frames = synFrames(nodes), az = synAutoZones(nodes, frames, zones), boxes = [...nodes, ...zones, ...az, ...frames.map((f) => ({ ...f, y: f.y - 12, h: f.h + 12 })), ...bgb];
     const refs = (pg && pg.refs) || null;
     // Câbles d'abord : le cadre du dessin englobe aussi ceux qui font le tour par l'extérieur (sinon ils sortaient de la page)
-    synPg = sub ? pg : null; let edges = ""; try { edges = nodes.length ? synEdges(nodes, forExport) : ""; } finally { synPg = null; }
+    // Synoptique sans appareil (seulement un plan) : vider les étiquettes et le cadre des câbles du dessin précédent
+    synPg = sub ? pg : null; let edges = ""; try { if (nodes.length) edges = synEdges(nodes, forExport); else { synLabQ = []; synLabSegs = []; synEdgeBB = null; } } finally { synPg = null; }
     const EB = synEdgeBB, ebox = EB ? [{ x: EB.x0 - 12, y: EB.y0 - 12, w: EB.x1 - EB.x0 + 24, h: EB.y1 - EB.y0 + 24 }] : [];
     const pad = 24, x0 = Math.min(...boxes.map((n) => n.x - pad), ...ebox.map((b) => b.x)), x1 = Math.max(...boxes.map((n) => n.x + n.w + pad), ...ebox.map((b) => b.x + b.w));
     const y1 = Math.max(...boxes.map((n) => n.y + n.h + pad), ...ebox.map((b) => b.y + b.h));
