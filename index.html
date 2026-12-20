@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "2e75533e40";</script>
+<script>window.PL_VER = "b88f3802b9";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -653,8 +653,8 @@ html.synfull-on header.top, html.synfull-on .navs, html.synfull-on nav.spaces, h
 .synbgl li { border: 1px solid var(--line); border-radius: var(--r-md); padding: 6px 8px; margin-bottom: 6px; }
 .synbgl li.on { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb inset; }
 .synbgl .bgn { display: block; font-weight: 600; font-size: var(--fs-md); overflow-wrap: anywhere; }
-.plan-side .synbgl label.bgop { flex-direction: row; display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--muted); margin: 4px 0; }
-.synbgl .bgop input { flex: 1 1 auto; width: auto; }
+.plan-side .synbgl label.bgop, .plan-side > label.bgop, .plan-side label.bgop { flex-direction: row; display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--muted); margin: 4px 0; }
+.synbgl .bgop input, .plan-side label.bgop input { flex: 1 1 auto; width: auto; }
 .synbgl .actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .bgdlg { width: min(1180px, calc(100vw - 24px)); }
 .bgtools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; margin-bottom: 6px; }
@@ -11795,7 +11795,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   function synViewSet(id) { synViewId = id || ""; try { localStorage.setItem("patch-live-synview", synViewId); } catch (e) { /* ignore */ } synSel = null; synMulti.clear(); synPick = null; synPickPort = null; synBgEdit = null; }
   // Le dossier vu depuis un synoptique : positions (pos), zones et plans de salle (bgs) sont les siens, tout le reste est celui du dossier
-  const SYN_VIEW_KEYS = new Set(["pos", "zones", "bgs", "bxOpen"]);
+  const SYN_VIEW_KEYS = new Set(["pos", "zones", "bgs", "bxOpen", "dev", "glob"]);
   let synVProx = null;
   function synViewProxy(S, V) {
     if (synVProx && synVProx.S === S && synVProx.V === V) return synVProx.p;
@@ -11875,9 +11875,10 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return r ? rackLoop(r) : null;
   }
   const portKey = (s) => String(s || "").trim().toLowerCase();
+  // Pastille (affichage global) : le protocole se lit sur les prises de l'appareil (n.full)
   function synLinkProto(l, nodes) {
     if (l.proto) return l.proto;
-    const find = (end) => { const n = nodes && nodes.find((x) => x.id === end.n); const p = n && n.ports.find((q) => portKey(q.nom) === portKey(end.p)); return p && p.proto !== "Autre" ? p.proto : protoOfName(end.p); };
+    const find = (end) => { const n = nodes && nodes.find((x) => x.id === end.n); const p = n && (n.full || n).ports.find((q) => portKey(q.nom) === portKey(end.p)); return p && p.proto !== "Autre" ? p.proto : protoOfName(end.p); };
     return find(l.a || {}) || find(l.b || {}) || "Autre";
   }
   // Largeur réelle d'un texte, pour que le nom ne passe jamais sous le badge d'horloge
@@ -12318,6 +12319,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   const synRectEdges = (f) => [{ x: f.x - 3, y: f.y - 3, w: f.w + 6, h: 6 }, { x: f.x - 3, y: f.y + f.h - 3, w: f.w + 6, h: 6 }, { x: f.x - 3, y: f.y - 3, w: 6, h: f.h + 6 }, { x: f.x + f.w - 3, y: f.y - 3, w: 6, h: f.h + 6 }];
   const synLabel = (pts, t, col, lk) => { synLabQ.push({ pts, ls: [t], col: col || "#374151", lk }); return ""; };
   function synLabMarkup(nodes) {
+    if (!synPg && synGlobOn()) nodes = synDots(nodes);
     const ov = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
     const rects = nodes.map((n) => ({ x: n.x, y: n.y, w: n.w, h: n.h })), placed = [];
     return synLabQ.map((L) => {
@@ -13110,6 +13112,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   let synPortSide = new Map();
   const synPortMark = (nid, port, dir) => { if (!port || !dir) return; const k = nid + "|" + portKey(port); synPortSide.set(k, (synPortSide.get(k) || 0) | (dir > 0 ? 2 : 1)); };
   function synEdges(nodes, forExport) {
+    if (!synPg && synGlobOn()) nodes = synDots(nodes);
     synPortSide = new Map(); synEdgeBB = null;
     if (synOrtho()) return synEdgesOrtho(nodes, forExport);
     const S = synState(), byId = new Map(nodes.map((n) => [n.id, n])), sel = forExport ? null : synSel, tr = forExport ? null : synTr;
@@ -13370,7 +13373,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     // Sur un folio : seulement les zones dessinées à la main qui entourent un de ses appareils (sinon le cadre étendrait la page)
     const inZ = (z) => nodes.some((n) => { const [x, y] = synCenter(n); return x > z.x && x < z.x + z.w && y > z.y && y < z.y + z.h; });
     (synState().zones || []).forEach((z) => { if (![z.x, z.y].every((v) => Number.isFinite(v))) Object.assign(z, synZoneSpot(+z.w || 420, +z.h || 260)); if (!(z.w > 0)) z.w = 420; if (!(z.h > 0)) z.h = 260; }); // zone posée sans appareil avant le correctif : hors du dessin
-    const zones = (synState().zones || []).filter((z) => !sub || inZ(z)), frames = synFrames(nodes), az = synAutoZones(nodes, frames, zones), boxes = [...nodes, ...zones, ...az, ...frames.map((f) => ({ ...f, y: f.y - 12, h: f.h + 12 })), ...bgb];
+    // Affichage global : pastilles à la place des appareils, fiches en marge
+    const glob = !sub && nodes.length > 0 && synGlobOn(), dots = glob ? synDots(nodes) : null, nums = glob ? synDotNums(dots) : null, fiches = glob ? synFiches(nodes, dots, bgb, nums) : null;
+    const zones = (synState().zones || []).filter((z) => !sub || inZ(z)), frames = glob ? [] : synFrames(nodes), az = synAutoZones(glob ? dots : nodes, frames, zones), boxes = [...(glob ? [...dots, ...fiches] : nodes), ...zones, ...az, ...frames.map((f) => ({ ...f, y: f.y - 12, h: f.h + 12 })), ...bgb];
     const refs = (pg && pg.refs) || null;
     // Câbles d'abord : le cadre du dessin englobe aussi ceux qui font le tour par l'extérieur (sinon ils sortaient de la page)
     // Synoptique sans appareil (seulement un plan) : vider les étiquettes et le cadre des câbles du dessin précédent
@@ -13400,13 +13405,14 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     })();
     const W = Math.max(x1 - x0, lx - x0), H = y1 - top;
     const size = forExport ? `width="${Math.round(W * 1.5)}" height="${Math.round(H * 1.5)}"` : `width="${Math.round(W * synZoom)}" height="${Math.round(H * synZoom)}"`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${synBgMarkup(bgs, forExport)}${legend}${legX}<g id="synZones">${az.map(synAutoZoneMarkup).join("")}${zones.map((z) => synZoneMarkup(z, forExport)).join("")}${frames.map(synFrameMarkup).join("")}</g><g id="synEdges">${edges}</g><g id="synTags" pointer-events="none">${az.map((z) => synAutoZoneTag(z, refs && refs.get(z.nom))).join("")}${frames.map(synFrameTag).join("")}</g><g id="synNodes">${/* boîtier déplié au-dessus des voisins */ [...nodes].sort((a, b) => (a.kind === "boite" && synBxOpen(a.id)) - (b.kind === "boite" && synBxOpen(b.id))).map((n) => synNodeMarkup(n, forExport)).join("")}</g><g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${synBgMarkup(bgs, forExport)}${legend}${legX}<g id="synZones">${az.map(synAutoZoneMarkup).join("")}${zones.map((z) => synZoneMarkup(z, forExport)).join("")}${frames.map(synFrameMarkup).join("")}</g>${glob ? `<g id="synLeads" pointer-events="none">${dots.map((d, i) => synLeadMarkup(d, fiches.find((f) => f.id === d.id))).join("")}</g>` : ""}<g id="synEdges">${edges}</g><g id="synTags" pointer-events="none">${az.map((z) => synAutoZoneTag(z, refs && refs.get(z.nom))).join("")}${frames.map(synFrameTag).join("")}</g>${glob ? `<g id="synFiches">${fiches.map((f) => synFicheMarkup(f, nums.get(f.id), forExport)).join("")}</g><g id="synNodes">${dots.map((d) => synDotMarkup(d, nums.get(d.id), forExport)).join("")}</g>` : `<g id="synNodes">${/* boîtier déplié au-dessus des voisins */ [...nodes].sort((a, b) => (a.kind === "boite" && synBxOpen(a.id)) - (b.kind === "boite" && synBxOpen(b.id))).map((n) => synNodeMarkup(n, forExport)).join("")}</g>`}<g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
   }
   // ---- Synoptique en folios (PDF A3) : une vue d'ensemble, puis une page par zone (FOH, Monitor, Plateau, car TV…) à une échelle lisible ----
   // Un câble qui continue dans une autre zone finit sur un bornier de renvoi « Vers PLATEAU · folio 3 », posé au bord de la page du côté
   // de cette zone, avec le même numéro de câble aux deux bouts (comme les renvois de folio des schémas électriques).
   // Sans lieu saisi au plan de rack, les pages suivent les blocs de la disposition (une console et ce qui en dépend), sans parler de zone.
   function synFolios(off = 0) {
+    if (synGlobOn()) { void off; const g = synSvg(true); return g ? [{ title: "Vue globale", zone: "", svg: g }] : []; }
     const all = synPlace(synNodes()); if (!all.length) return synBgList().length ? [{ title: "Synoptique", zone: "", svg: synSvg(true) }] : [];
     synVia(all);
     const S = synState(), showPow = synPowerGet(), byId = new Map(all.map((n) => [n.id, n])), hasPl = all.some((n) => n.zone), key = (n) => n.blk || "";
@@ -13486,7 +13492,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const all = synNodes(true), t = (id) => (all.find((x) => x.id === id) || {}).title || "?";
     notice(`Câble ${esc(synNum(l, S.links.length - 1))} : ${esc(t(a.n))} · ${esc(a.p)} → ${esc(t(b.n))} · ${esc(b.p)}.`);
   }
-  const synPortAt = (t) => { const r = t && t.closest && t.closest("g.prt"), g = r && r.closest("g.nd"); return r && g ? { n: g.dataset.nid, p: r.dataset.port } : null; };
+  const synPortAt = (t) => { const r = t && t.closest && t.closest("g.prt"), g = r && r.closest("g.nd, g.ndf"); return r && g ? { n: g.dataset.nid, p: r.dataset.port } : null; };
   function synMakeLink(a, b) {
     const S = synState(); S.links.push({ id: nid(), a: { n: a, p: "" }, b: { n: b, p: "" }, proto: "", cable: "" });
     synSel = a; commit(true);
@@ -13561,11 +13567,69 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         <div class="actions"><button class="btn small${ed ? " primary" : ""}" type="button" data-bgedit${b.hide ? " disabled" : ""}>${ed ? "Terminer le calage" : "Caler"}</button><button class="btn small" type="button" data-bghide>${b.hide ? "Afficher" : "Masquer"}</button><button class="btn small danger" type="button" data-bgdel>Retirer</button></div></li>`; }).join("");
     return `<h3>${V ? `Synoptique « ${esc(synViewName(V))} »` : (state.syn && state.syn.views || []).length ? "Synoptique général" : "Synoptique"}</h3>
       ${V ? `<label>Nom<input type="text" data-sv="nom" value="${esc(V.nom || "")}" placeholder="Synoptique" autocomplete="off"></label><p class="hint" style="margin:0 0 8px">${(V.show || []).length} appareil${(V.show || []).length > 1 ? "s" : ""}. Ses câbles vers un autre synoptique finissent sur un renvoi « → appareil · prise (synoptique) ».</p>` : (state.syn && (state.syn.hide || []).length ? `<p class="hint" style="margin:0 0 8px">${state.syn.hide.length} appareil${state.syn.hide.length > 1 ? "s" : ""} retiré${state.syn.hide.length > 1 ? "s" : ""} de ce synoptique : « + Appareil du dossier » les remet.</p>` : "")}
+      <label title="Global : une pastille numérotée à la place de chaque appareil, les câbles de pastille à pastille, les fiches complètes en marge. Même position dans les deux affichages">Affichage<select data-svglob aria-label="Affichage du synoptique"><option value="">Détaillé (boîtes complètes)</option><option value="1"${S.glob ? " selected" : ""}>Global (pastilles sur le plan)</option></select></label>
       <p class="hint" style="margin:8px 0 2px"><b>Plan de salle</b></p>
-      ${li ? `<ul class="synbgl">${li}</ul>` : `<p class="hint" style="margin:0 0 6px">Pose le plan de la salle (PDF ou image) sous le schéma pour placer les régies, les racks et les boîtiers à leur vraie place.</p>`}
+      ${li ? `<ul class="synbgl">${li}</ul>${S.glob ? "" : (() => { const d = Math.round((S.dev > 0 ? S.dev : 1) * 100); return `<label class="bgop" title="Les appareils restent à leur place sur le plan et grossissent par rapport à lui (c'est le plan qui rapetisse)">Taille des appareils<input type="range" min="50" max="400" step="25" value="${d}" data-svdev aria-label="Taille des appareils sur le plan"><span>${d} %</span></label>`; })()}` : `<p class="hint" style="margin:0 0 6px">Pose le plan de la salle (PDF ou image) sous le schéma pour placer les régies, les racks et les boîtiers à leur vraie place.</p>`}
       <div class="actions" style="flex-wrap:wrap;gap:4px;margin:0 0 8px"><button class="btn small" type="button" data-svbg>Importer un plan (PDF, image)…</button>${unused.length ? `<select class="btn small" data-bgreuse aria-label="Poser un plan déjà dans le dossier"><option value="">Plan du dossier…</option>${unused.map((f) => `<option value="${esc(f.id)}">${esc(f.nom || "Plan")}</option>`).join("")}</select>` : ""}</div>
       ${V ? `<div class="actions" style="flex-wrap:wrap;gap:4px;margin:0 0 10px"><button class="btn small" type="button" data-svdup>Dupliquer</button><button class="btn small danger" type="button" data-svdel>Supprimer ce synoptique</button></div>` : ""}`;
   }
+  // Taille des appareils sur le plan (Eddy 19/12 : posés à leur vraie place, ils étaient minuscules à côté du plan d'une salle entière).
+  // Les appareils gardent leur taille ; c'est le plan qu'on rapetisse d'autant, avec les zones et les places des appareils : chacun reste
+  // centré au même endroit du plan, et à l'écran (Ajuster) les appareils paraissent plus gros. S.dev = taille choisie (1 = 100 %)
+  function synDevScale(pct) {
+    const S = synState(), k0 = S.dev > 0 ? S.dev : 1, k1 = Math.max(0.5, Math.min(4, pct / 100)), r = k0 / k1; if (Math.abs(r - 1) < 1e-6) return;
+    const B = synBgList().map(synBgBox)[0] || { x: 0, y: 0 }, ox = B.x, oy = B.y, at = (v, o) => Math.round(o + (v - o) * r);
+    const byId = new Map((synLastNodes || []).map((n) => [n.id, n]));
+    Object.entries(S.pos || {}).forEach(([id, q]) => { if (!q) return; const n = byId.get(id), w = n ? n.w : 0, h = n ? n.h : 0; q.x = Math.round(ox + (q.x + w / 2 - ox) * r - w / 2); q.y = Math.round(oy + (q.y + h / 2 - oy) * r - h / 2); });
+    (S.zones || []).forEach((z) => { z.x = at(z.x, ox); z.y = at(z.y, oy); z.w = Math.max(40, Math.round(z.w * r)); z.h = Math.max(40, Math.round(z.h * r)); });
+    (S.bgs || []).forEach((b) => { b.x = at(b.x, ox); b.y = at(b.y, oy); b.w = Math.max(50, Math.round(b.w * r)); });
+    S.dev = k1; commit(true); requestAnimationFrame(() => { if ($("#synSvg")) synFitView(); });
+  }
+  // ---- Affichage global (Eddy 20/12) : sur le plan d'une grande salle, chaque appareil devient une pastille numérotée à sa place,
+  // les câbles vont de pastille à pastille, et la fiche complète de l'appareil est rangée en marge, reliée par un fin trait de rappel.
+  // Même position que l'affichage détaillé (S.pos) : glisser une pastille déplace l'appareil dans les deux modes. S.glob = true
+  const synGlobOn = () => !!synState().glob;
+  function synGlobSet(on) { const S = synState(); if (on) S.glob = true; else delete S.glob; synSel = null; synMulti.clear(); commit(true); requestAnimationFrame(() => { if ($("#synSvg")) synFitView(); }); }
+  // Rayon des pastilles : suit la taille du plan (lisible une fois le plan ajusté à l'écran)
+  function synDotR(nodes) {
+    const bb = synBgList().map(synBgBox), W = bb.length ? Math.max(...bb.map((b) => b.w)) : nodes.length ? Math.max(...nodes.map((n) => n.x + n.w)) - Math.min(...nodes.map((n) => n.x)) : 0;
+    return Math.round(Math.max(16, Math.min(60, W / 130)));
+  }
+  // Les appareils vus comme des pastilles (pour le tracé des câbles, les étiquettes, le cadre de sélection) ; n.full = l'appareil
+  function synDots(nodes) {
+    if (!nodes.length || nodes[0].dot) return nodes;
+    const R = synDotR(nodes);
+    return nodes.map((n) => { const [cx, cy] = synCenter(n); return { ...n, ports: [], fr: null, frIn: false, ih: 0, dy: 0, x: cx - R, y: cy - R, w: 2 * R, h: 2 * R, dot: true, R, full: n }; });
+  }
+  const synHitNodes = () => { const ns = synPlace(synNodes()); return synGlobOn() ? synDots(ns) : ns; };
+  // Numéros des pastilles : dans l'ordre de lecture du plan (de haut en bas, puis de gauche à droite)
+  function synDotNums(dots) {
+    const R = dots.length ? dots[0].R : 20, row = (d) => Math.round((d.y + R) / (R * 3));
+    return new Map([...dots].sort((a, b) => row(a) - row(b) || a.x - b.x).map((d, i) => [d.id, i + 1]));
+  }
+  // Fiches en marge : à gauche du plan pour les pastilles de sa moitié gauche, à droite pour les autres, dans l'ordre des numéros
+  // à hauteur de leur pastille quand la place est libre
+  function synFiches(nodes, dots, bgb, nums) {
+    const all = [...dots, ...bgb], X0 = Math.min(...all.map((b) => b.x)), X1 = Math.max(...all.map((b) => b.x + b.w)), mid = (X0 + X1) / 2;
+    const R = dots[0].R, G = 70 + R, byId = new Map(dots.map((d) => [d.id, d])), cy = (n) => byId.get(n.id).y + R, cx = (n) => byId.get(n.id).x + R;
+    const out = [];
+    [nodes.filter((n) => cx(n) < mid), nodes.filter((n) => cx(n) >= mid)].forEach((L, side) => {
+      let y = -Infinity;
+      L.sort((a, b) => nums.get(a.id) - nums.get(b.id)).forEach((n) => { y = Math.max(y, cy(n) - n.h / 2); out.push({ ...n, x: side ? X1 + G : X0 - G - n.w, y: Math.round(y), fside: side }); y += n.h + 24; });
+    });
+    return out;
+  }
+  function synDotMarkup(d, k, forExport) {
+    const on = !forExport && (synSel === d.id || synMulti.has(d.id)), R = d.R, tdim = !forExport && synTr && !synTr.nodes.has(d.id);
+    const n = d.full, cx = n.w / 2, cy = n.h / 2, fs = Math.round(R * (k > 9 ? 0.92 : 1.08));
+    return `<g class="nd dot${on ? " on" : ""}" data-nid="${esc(d.id)}" transform="translate(${n.x} ${n.y})"${tdim ? ' opacity="0.3"' : ""}>${on ? `<circle cx="${cx}" cy="${cy}" r="${R + 7}" fill="none" stroke="#111827" stroke-width="3"/>` : ""}<circle cx="${cx}" cy="${cy}" r="${R}" fill="#373737" stroke="${n.cp ? "#fff" : "#fce694"}" stroke-width="${Math.max(3, R * 0.17).toFixed(1)}"${n.cp ? ' stroke-dasharray="5 3"' : ""}/><text x="${cx}" y="${cy}" dominant-baseline="central" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#fff" ${SYN_FONT}>${k}</text>${forExport ? "" : `<title>${esc(k + " · " + n.title)}</title>`}${on ? `<g class="lkh" transform="translate(${cx + R + 8} ${cy - 13})"><circle cx="13" cy="13" r="13" fill="#111827"/><path d="M13 7v12M7 13h12" stroke="#fce694" stroke-width="2.4" stroke-linecap="round"/><title>Tirer une liaison vers un autre appareil (ou toucher puis toucher l'appareil d'arrivée)</title></g>` : ""}</g>`;
+  }
+  // Fiche en marge : la boîte complète de l'appareil (prises, patch…), numérotée comme sa pastille ; on y tire aussi les câbles de prise à prise
+  function synFicheMarkup(f, k, forExport) {
+    const s = synNodeMarkup(f, forExport).replace(/^<g class="nd/, '<g class="ndf'), R = 15;
+    return s.slice(0, -4) + `<g pointer-events="none"><circle cx="0" cy="0" r="${R}" fill="#373737" stroke="#fce694" stroke-width="3"/><text x="0" y="0" dominant-baseline="central" text-anchor="middle" font-size="${k > 9 ? 13 : 15}" font-weight="800" fill="#fff" ${SYN_FONT}>${k}</text></g></g>`;
+  }
+  const synLeadMarkup = (d, f) => { const cx = d.x + d.R, cy = d.y + d.R, ex = f.fside ? f.x : f.x + f.w, ey = f.y + 20; return `<path data-ld="${esc(d.id)}" d="M${cx.toFixed(1)} ${cy.toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="#5b8a99" stroke-width="1.4" stroke-dasharray="5 5"/>`; };
   // Panneau d'un appareil : ce synoptique (retirer d'ici, amener ce qui y est relié)
   function synViewNodeHtml(n) {
     const many = (state.syn && state.syn.views || []).length > 0, nb = synNeighOff(n.id).length;
@@ -13606,9 +13670,11 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   function synViewTabMenu(x, y) { const m = synViewTabItems(x, y); return ctxOpen(x, y, m[0], m[1]); }
   function synViewTabItems(x, y) {
-    const V = synViewCur(); if (!V) return ["Synoptique général", [{ t: "Dupliquer dans un nouveau synoptique", fn: () => synViewNew({ nom: "Général", copy: true }) }, { t: "Nouveau synoptique", sub: synViewMenuItems }]];
+    const gl = synGlobOn() ? { t: "Affichage détaillé (boîtes complètes)", fn: () => synGlobSet(false) } : { t: "Affichage global (pastilles sur le plan)", fn: () => synGlobSet(true) };
+    const V = synViewCur(); if (!V) return ["Synoptique général", [gl, "-", { t: "Dupliquer dans un nouveau synoptique", fn: () => synViewNew({ nom: "Général", copy: true }) }, { t: "Nouveau synoptique", sub: synViewMenuItems }]];
     const L = synViews(), i = L.indexOf(V);
     return [synViewName(V), [
+      gl, "-",
       { t: "Renommer…", fn: () => { synSel = null; synMulti.clear(); renderSyn(); if (synFullOn()) synSideShow(); const inp = $('#synSide [data-sv="nom"]'); if (inp) { inp.focus(); inp.select(); } } },
       { t: "Dupliquer dans un nouveau synoptique", fn: () => synViewNew({ nom: synViewName(V), copy: true }) },
       { t: "Nouveau synoptique", sub: synViewMenuItems },
@@ -13707,7 +13773,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     addEventListener("blur", () => { space = false; });
     st.addEventListener("pointerdown", (e) => {
       // Maj + glisser sur le fond : se déplacer, comme dans le chargement 3D (Cmd ou Ctrl + glisser garde le cadre de sélection qui ajoute)
-      const bg = !(e.target.closest && e.target.closest("#synSvg g.nd, #synSvg g.zn, #synSvg g.ln"));
+      const bg = !(e.target.closest && e.target.closest("#synSvg g.nd, #synSvg g.ndf, #synSvg g.zn, #synSvg g.ln"));
       if (e.pointerType !== "mouse" || !(e.button === 1 || (e.button === 0 && (space || (e.shiftKey && bg))))) return;
       e.preventDefault(); e.stopPropagation(); pan = { id: e.pointerId, x: e.clientX, y: e.clientY, l: st.scrollLeft, t: st.scrollTop }; st.classList.add("panning");
       try { st.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
@@ -13775,7 +13841,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   let synTipT = 0, synTipId = "";
   function synTipHide() { clearTimeout(synTipT); synTipT = 0; synTipId = ""; const t = $("#synTip"); if (t) t.hidden = true; }
   function synTipAt(e) {
-    const g = e.target.closest && e.target.closest("#synSvg g.nd"), id = g ? g.dataset.nid : "";
+    const g = e.target.closest && e.target.closest("#synSvg g.nd, #synSvg g.ndf"), id = g ? g.dataset.nid : "";
     if (!id || synDrag || e.buttons) { synTipHide(); return; }
     const t = $("#synTip");
     if (id === synTipId) { if (t && !t.hidden) synTipPlace(t, e); return; }
@@ -13878,17 +13944,17 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     host.addEventListener("wheel", synTipHide, { passive: true });
     host.addEventListener("pointerdown", (e) => { if (e.button === 2) return; // clic droit : menu, pas de glisser
       if (!e.target.closest("#synSvg")) return;
-      const hg = e.target.closest("[data-hfgo]"); if (hg && !synPickPort && !synPick) { e.preventDefault(); synHfGo(hg.closest("g.nd").dataset.nid); return; } // rack HF : ouvrir Câblage HF
+      const hg = e.target.closest("[data-hfgo]"); if (hg && !synPickPort && !synPick) { e.preventDefault(); synHfGo(hg.closest("g.nd, g.ndf").dataset.nid); return; } // rack HF : ouvrir Câblage HF
       // Plan de salle en cours de calage : glisser l'image la déplace, le carré bleu l'agrandit (proportions gardées)
       const bgg = synBgEdit && !synPickPort && !synPick && e.target.closest("#synSvg g.bg.edit");
       if (bgg) { const b = (synState().bgs || []).find((q) => q.id === bgg.dataset.bg); if (b) { const p = synPoint(e); synDrag = { bg: b, g: bgg, rs: !!e.target.closest("rect.bgrs"), px: p.x, py: p.y, x: b.x, y: b.y, w: b.w, moved: false }; try { e.target.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } e.preventDefault(); return; } }
       // Suivre un signal : toucher une prise ou un appareil (le fond : on efface)
-      if (synFollowOn) { const g = e.target.closest("g.nd"), pr = e.target.closest("g.prt"); e.preventDefault();
+      if (synFollowOn) { const g = e.target.closest("g.nd, g.ndf"), pr = e.target.closest("g.prt"); e.preventDefault();
         synTrFrom = g ? { n: g.dataset.nid, p: pr ? pr.dataset.port : "" } : null; renderSyn(); return; }
       // Ligne « 20 XLR F ▸ » d'un éclaté, « 14/20 voies au patch ▸ » d'un boîtier : le patch s'affiche dans le panneau de droite
       // (Eddy 10/12 : déplié dans le schéma, il recouvrait les voisins) ; déplié (clic droit ou bouton du panneau), elle le replie
-      const bf = e.target.closest("[data-bxfold]"); if (bf) { e.preventDefault(); synBxToggle(bf.closest("g.nd").dataset.nid, false); return; }
-      const ex = e.target.closest("[data-eclx]"); if (ex) { e.preventDefault(); synSetSel([ex.closest("g.nd").dataset.nid]); synSideShow(); renderSyn(); return; }
+      const bf = e.target.closest("[data-bxfold]"); if (bf) { e.preventDefault(); synBxToggle(bf.closest("g.nd, g.ndf").dataset.nid, false); return; }
+      const ex = e.target.closest("[data-eclx]"); if (ex) { e.preventDefault(); synSetSel([ex.closest("g.nd, g.ndf").dataset.nid]); synSideShow(); renderSyn(); return; }
       // Bout d'une prise : on tire un câble jusqu'à la prise d'arrivée (ou on touche, puis on touche l'arrivée)
       if (synPickPort) { const to = synPortAt(e.target), from = synPickPort; if (to && !(to.n === from.n && portKey(to.p) === portKey(from.p))) { synPortLink(from, to); e.preventDefault(); return; } synPickPort = null; renderSyn(); if (!to) return; }
       const ph = e.target.closest("rect.prth");
@@ -13902,8 +13968,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       }
       const lk = e.target.closest("g.lkh");
       if (lk) {
-        const from = lk.closest("g.nd").dataset.nid, nodes = synPlace(synNodes()), n = nodes.find((x) => x.id === from); if (!n) return;
-        const [cx, cy] = synCenter(n), ln = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        const from = lk.closest("g.nd, g.ndf").dataset.nid, nodes = synHitNodes(), n = nodes.find((x) => x.id === from); if (!n) return;
+        const [cx, cy] = lk.closest("g.ndf") ? (({ x, y }) => [x, y])(synPoint(e)) : synCenter(n), ln = document.createElementNS("http://www.w3.org/2000/svg", "line");
         ln.setAttribute("x1", cx); ln.setAttribute("y1", cy); ln.setAttribute("x2", cx); ln.setAttribute("y2", cy); ln.setAttribute("stroke", "#111827"); ln.setAttribute("stroke-width", "2"); ln.setAttribute("stroke-dasharray", "6 4"); ln.setAttribute("pointer-events", "none");
         $("#synSvg").appendChild(ln);
         synDrag = { link: from, line: ln, moved: false };
@@ -13911,11 +13977,17 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       }
       const zr = e.target.closest("rect.zrs");
       if (zr) { const z = (synState().zones || []).find((q) => q.id === zr.closest("g.zn").dataset.zid); if (!z) return; synDrag = { resize: z, g: zr.closest("g.zn"), moved: false }; e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId); e.preventDefault(); return; }
+      // Fiche en marge (affichage global) : la toucher sélectionne l'appareil ; elle ne se déplace pas (c'est la pastille qu'on glisse)
+      const gf = e.target.closest("g.ndf");
+      if (gf) { const id = gf.dataset.nid; e.preventDefault();
+        if (synPick) { const from = synPick; synPick = null; if (from !== id) { synMakeLink(from, id); return; } }
+        if (isMod(e)) { const ids = synIds(), k = ids.indexOf(id); if (k < 0) ids.push(id); else ids.splice(k, 1); synSetSel(ids); } else synSetSel([id]);
+        renderSyn(); return; }
       const g = e.target.closest("g.nd");
       // Souris sur le fond (ou sur une zone avec Maj / Cmd) : cadre de sélection
       if (!g && !synPick && e.pointerType === "mouse" && (!e.target.closest("g.zn") || isMod(e))) {
         const p = synPoint(e), sv = $("#synSvg");
-        synDrag = { marq: true, x0: p.x, y0: p.y, add: isMod(e), base: synIds(), nodes: synPlace(synNodes()), moved: false };
+        synDrag = { marq: true, x0: p.x, y0: p.y, add: isMod(e), base: synIds(), nodes: synHitNodes(), moved: false };
         sv.setPointerCapture && sv.setPointerCapture(e.pointerId); e.preventDefault(); return;
       }
       if (g && !synPick && isMod(e)) { const ids = synIds(), k = ids.indexOf(g.dataset.nid); if (k < 0) ids.push(g.dataset.nid); else ids.splice(k, 1); synSetSel(ids); renderSyn(); e.preventDefault(); return; }
@@ -13938,7 +14010,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const grp = synMulti.has(n.id) ? nodes.filter((q) => synMulti.has(q.id) && q !== n).map((q) => ({ n: q, x: q.x, y: q.y, g: document.querySelector(`#synSvg g.nd[data-nid="${CSS.escape(q.id)}"]`) })) : null;
       // Alt (Option sur Mac) + glisser un boîtier : on fait glisser une recopie (link), l'original reste en place (comme au plan de scène)
       const dup = e.altKey && n.kind === "boite" && !grp;
-      if (dup) { const gg = g.cloneNode(true); gg.setAttribute("opacity", "0.6"); gg.querySelector("rect.box").setAttribute("stroke-dasharray", "7 4"); g.parentNode.appendChild(gg); synDrag = { n: { ...n }, nodes, dx: p.x - n.x, dy: p.y - n.y, moved: false, g: gg, dup: true, nx: n.x, ny: n.y }; }
+      if (dup) { const gg = g.cloneNode(true), rb = gg.querySelector("rect.box"); gg.setAttribute("opacity", "0.6"); if (rb) rb.setAttribute("stroke-dasharray", "7 4"); g.parentNode.appendChild(gg); synDrag = { n: { ...n }, nodes, dx: p.x - n.x, dy: p.y - n.y, moved: false, g: gg, dup: true, nx: n.x, ny: n.y }; }
       else synDrag = { n, nodes, dx: p.x - n.x, dy: p.y - n.y, moved: false, g, grp, nx: n.x, ny: n.y };
       if (!grp && (synSel !== n.id || synMulti.size)) { synMulti.clear(); synSel = n.id; document.querySelectorAll("#synSvg g.nd.on").forEach((x) => x.classList.remove("on")); renderSynSide(nodes); }
       g.setPointerCapture && g.setPointerCapture(e.pointerId);
@@ -13979,6 +14051,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       synDrag.moved = true;
       synDrag.g.setAttribute("transform", `translate(${n.x} ${n.y})`);
       if (synDrag.grp) { const dx = n.x - synDrag.nx, dy = n.y - synDrag.ny; synDrag.grp.forEach((q) => { q.n.x = q.x + dx; q.n.y = q.y + dy; if (q.g) q.g.setAttribute("transform", `translate(${q.n.x} ${q.n.y})`); }); }
+      if (synGlobOn()) [n, ...(synDrag.grp || []).map((q) => q.n)].forEach((m) => { const ld = document.querySelector(`#synLeads path[data-ld="${CSS.escape(m.id)}"]`); if (ld) ld.setAttribute("d", ld.getAttribute("d").replace(/^M[^L]+/, `M${m.x + m.w / 2} ${m.y + m.h / 2} `)); });
       $("#synEdges").innerHTML = synEdges(synDrag.nodes); $("#synLabs").innerHTML = synLabMarkup(synDrag.nodes);
     });
     const end = (e) => {
@@ -13998,7 +14071,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       }
       if (synDrag.link) {
         const { link, line, moved } = synDrag; synDrag = null; line.remove();
-        const t = moved && e && e.clientX !== undefined ? document.elementFromPoint(e.clientX, e.clientY) : null, g = t && t.closest && t.closest("g.nd");
+        const t = moved && e && e.clientX !== undefined ? document.elementFromPoint(e.clientX, e.clientY) : null, g = t && t.closest && t.closest("g.nd, g.ndf");
         if (g && g.dataset.nid !== link) synMakeLink(link, g.dataset.nid);
         else { synPick = link; notice("Touche maintenant l'appareil d'arrivée de la liaison (ailleurs pour annuler)."); }
         return;
@@ -14009,7 +14082,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (moved) { const S = synState(); S.pos[n.id] = { x: n.x, y: n.y }; (grp || []).forEach((q) => { S.pos[q.n.id] = { x: q.n.x, y: q.n.y }; }); commit(true); } else renderSyn();
     };
     host.addEventListener("pointerup", end); host.addEventListener("pointercancel", end);
-    host.addEventListener("touchstart", (e) => { if (e.target.closest && e.target.closest("#synSvg g.nd, #synSvg g.zn, #synSvg g.bg.edit")) e.preventDefault(); }, { passive: false });
+    host.addEventListener("touchstart", (e) => { if (e.target.closest && e.target.closest("#synSvg g.nd, #synSvg g.ndf, #synSvg g.zn, #synSvg g.bg.edit")) e.preventDefault(); }, { passive: false });
     document.addEventListener("keydown", (e) => {
       if (view !== "syn" || !$("#synSvg") || /INPUT|SELECT|TEXTAREA/.test((document.activeElement && document.activeElement.tagName) || "")) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") { e.preventDefault(); synSetSel(synPlace(synNodes()).map((q) => q.id)); renderSyn(); }
@@ -14081,7 +14154,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     $("#synZoomIn").addEventListener("click", () => synZoomTo(SYN_ZOOMS.find((z) => z > synZoom + 0.001) || Math.min(SYN_ZMAX, synZoom * 1.25)));
     $("#synZoomOut").addEventListener("click", () => synZoomTo([...SYN_ZOOMS].reverse().find((z) => z < synZoom - 0.001) || Math.max(SYN_ZMIN, synZoom / 1.25)));
     $("#synFit").addEventListener("click", synFitView);
-    $("#synStage").addEventListener("dblclick", (e) => { const g = e.target.closest && e.target.closest("#synSvg g.nd"); if (g && g.dataset.nid.startsWith("hr:")) synHfGo(g.dataset.nid); });
+    $("#synStage").addEventListener("dblclick", (e) => { const g = e.target.closest && e.target.closest("#synSvg g.nd, #synSvg g.ndf"); if (g && g.dataset.nid.startsWith("hr:")) synHfGo(g.dataset.nid); });
     synFullBind(); synViewBind();
     $("#synLinks").addEventListener("change", (e) => {
       const tr = e.target.closest("tr[data-lk]"), f = e.target.dataset.sl; if (!tr || !f) return;
@@ -14178,12 +14251,15 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (e.target.closest("[data-smnew]") && synMulti.size) { synViewNew({ ids: [...synMulti] }); return; }
     });
     side.addEventListener("input", (e) => {
+      if (e.target.matches("[data-svdev]")) { const sp = e.target.nextElementSibling; if (sp) sp.textContent = e.target.value + " %"; return; }
       if (!e.target.matches("[data-bgop]")) return; const li = e.target.closest("[data-bgl]"), b = li && (synState().bgs || []).find((q) => q.id === li.dataset.bgl); if (!b) return;
       b.op = Math.max(0.1, Math.min(1, Number(e.target.value) / 100)); const sp = e.target.nextElementSibling; if (sp) sp.textContent = Math.round(b.op * 100) + " %";
       const im = document.querySelector(`#synSvg g.bg[data-bg="${CSS.escape(b.id)}"] image`); if (im) im.setAttribute("opacity", b.op);
     });
     side.addEventListener("change", (e) => {
       if (e.target.matches("[data-bgop]")) { commit(false); return; }
+      if (e.target.matches("[data-svdev]")) { synDevScale(Number(e.target.value)); return; }
+      if (e.target.matches("[data-svglob]")) { synGlobSet(!!e.target.value); return; }
       if (e.target.matches("[data-bgreuse]")) { const F = synFond(e.target.value); if (F) synBgAdd(F); return; }
       if (e.target.matches('[data-sv="nom"]')) { const V = synViewCur(); if (V) { V.nom = e.target.value.trim(); commit(true); } }
     });
@@ -18645,7 +18721,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const k = path[path.length - 1]; if (isObj(k)) return false;
     o[k] = v; return true;
   }
-  const FIELD_FR = { lignes: "Master", sorties: "Sorties", racks: "Racks", boites: "Boîtiers", hf: "HF", rows: "", materiel: "Matériel", dossier: "Dossier", plan: "Plan", items: "", source: "source", musicien: "musicien", micro: "micro", pied: "pied", pad: "pad", p48: "48V", notes: "notes", box: "entrée de boîtier", sr: "entrée de stage rack", nom: "nom", mix: "mix", base: "base", rf: "RF", iem: "codec ears", mic: "codec micro", dest: "destinataire", m8: "patch M8", madi: "cartes MADI", src: "provenance", dst: "destination", srcTxt: "provenance", dstTxt: "destination", type: "type", version: "version", todos: "To-do", chargement: "Chargement", camions: "", cases: "", rangs: "", txt: "tâche", done: "fait", qui: "qui", pour: "échéance", links: "liens", malles: "Conditionnement", contenu: "contenu", q: "quantité", tags: "tags", syn: "Synoptique", views: "synoptiques", show: "appareils", fonds: "plans de salle", bgs: "plans de salle", op: "visibilité" };
+  const FIELD_FR = { lignes: "Master", sorties: "Sorties", racks: "Racks", boites: "Boîtiers", hf: "HF", rows: "", materiel: "Matériel", dossier: "Dossier", plan: "Plan", items: "", source: "source", musicien: "musicien", micro: "micro", pied: "pied", pad: "pad", p48: "48V", notes: "notes", box: "entrée de boîtier", sr: "entrée de stage rack", nom: "nom", mix: "mix", base: "base", rf: "RF", iem: "codec ears", mic: "codec micro", dest: "destinataire", m8: "patch M8", madi: "cartes MADI", src: "provenance", dst: "destination", srcTxt: "provenance", dstTxt: "destination", type: "type", version: "version", todos: "To-do", chargement: "Chargement", camions: "", cases: "", rangs: "", txt: "tâche", done: "fait", qui: "qui", pour: "échéance", links: "liens", malles: "Conditionnement", contenu: "contenu", q: "quantité", tags: "tags", syn: "Synoptique", views: "synoptiques", show: "appareils", fonds: "plans de salle", bgs: "plans de salle", op: "visibilité", dev: "taille des appareils", bxOpen: "boîtiers dépliés", glob: "affichage global" };
   const conflictWhere = (c) => c.labels.map((x) => (x in FIELD_FR ? FIELD_FR[x] : x)).filter(Boolean).join(" › ");
   const conflictVal = (v) => (v == null || v === "" ? "vide" : typeof v === "object" ? (v.b ? boxAddr(v) : v.r ? rackAddr(v) : "autre valeur") : v === true ? "oui" : v === false ? "non" : String(v));
   let lastConflicts = [];
@@ -19714,7 +19790,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     }) }]];
   }
   function ctxSyn(e, t) {
-    const S = synState(), gn = t.closest("#synSvg g.nd"), gz = t.closest("#synSvg g.zn");
+    const S = synState(), gn = t.closest("#synSvg g.nd, #synSvg g.ndf"), gz = t.closest("#synSvg g.zn");
     if (gn) {
       const id = gn.dataset.nid, n = synNodes().find((x) => x.id === id); if (!n) return null;
       if (synMulti.has(id)) {
@@ -20040,7 +20116,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if ((g = t.closest(".rpcase[data-rpc]")) && !t.closest("g.rpit")) return { k: "rc", id: g.dataset.rpc };
     if ((g = t.closest("#planSvg g.it[data-pid]"))) return { k: "pl", id: g.dataset.pid };
     if ((g = t.closest("#planSvg g.lab[data-lid]"))) return { k: "pl", id: g.dataset.lid };
-    if ((g = t.closest("#synSvg g.nd[data-nid]"))) return rackById(g.dataset.nid) ? { k: "r", id: g.dataset.nid } : { k: "sn", id: g.dataset.nid };
+    if ((g = t.closest("#synSvg g.nd[data-nid], #synSvg g.ndf[data-nid]"))) return rackById(g.dataset.nid) ? { k: "r", id: g.dataset.nid } : { k: "sn", id: g.dataset.nid };
     if ((g = t.closest("#gridOut li")) && g.querySelector("[data-goto]")) return lo(g.querySelector("[data-goto]").dataset.goto);
     if ((g = t.closest("#gridOut .box[data-bid]")) && !t.closest("li")) return { k: "b", id: g.dataset.bid };
     if ((g = t.closest("#rackOut details.rackd[data-rd] > summary"))) return { k: "r", id: g.parentNode.dataset.rd };
