@@ -13406,13 +13406,15 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   // pg (PDF) : { refs } = numéro de folio de chaque zone (vue d'ensemble) ; { nodes, links, all } = un folio (appareils d'une zone, bornières de renvoi)
   function synSvg(forExport, pg) {
-    const sub = pg && pg.nodes, nodes = sub ? pg.nodes : synPlace(synNodes()), bgs = synBgList(), bgb = sub ? [] : bgs.map(synBgBox); if (!nodes.length && !bgb.length) return "";
-    if (!sub) synVia(nodes);
+    const sub = pg && pg.nodes, nodes0 = sub ? pg.nodes : synPlace(synNodes()), bgs = synBgList(), bgb = sub ? [] : bgs.map(synBgBox); if (!nodes0.length && !bgb.length) return "";
+    if (!sub) synVia(nodes0);
+    // Enceintes : leur dessin et leur nom, sans boîte, aussi en affichage détaillé (Eddy 20/12 : « ça prend trop de place les carrés autour »)
+    const nodes = !sub && synGlobOn() ? nodes0 : synSpkDots(nodes0);
     // Sur un folio : seulement les zones dessinées à la main qui entourent un de ses appareils (sinon le cadre étendrait la page)
     const inZ = (z) => nodes.some((n) => { const [x, y] = synCenter(n); return x > z.x && x < z.x + z.w && y > z.y && y < z.y + z.h; });
     (synState().zones || []).forEach((z) => { if (![z.x, z.y].every((v) => Number.isFinite(v))) Object.assign(z, synZoneSpot(+z.w || 420, +z.h || 260)); if (!(z.w > 0)) z.w = 420; if (!(z.h > 0)) z.h = 260; }); // zone posée sans appareil avant le correctif : hors du dessin
     // Affichage global : pastilles à la place des appareils, fiches en marge
-    const glob = !sub && nodes.length > 0 && synGlobOn(), dots = glob ? synDots(nodes) : null, nums = glob ? synDotNums(dots) : null, fiches = glob ? synFiches(nodes, dots, bgb, nums) : null;
+    const glob = !sub && nodes.length > 0 && synGlobOn(), dots = glob ? synDots(nodes) : null, nums = glob ? synDotNums(dots) : null, fiches = glob ? synFiches(nodes.filter((n) => !n.spk), dots, bgb, nums) : null;
     const zones = (synState().zones || []).filter((z) => !sub || inZ(z)), frames = glob ? [] : synFrames(nodes), az = synAutoZones(glob ? dots : nodes, frames, zones), boxes = [...(glob ? [...dots, ...fiches] : nodes), ...zones, ...az, ...frames.map((f) => ({ ...f, y: f.y - 12, h: f.h + 12 })), ...bgb];
     const refs = (pg && pg.refs) || null;
     // Câbles d'abord : le cadre du dessin englobe aussi ceux qui font le tour par l'extérieur (sinon ils sortaient de la page)
@@ -13443,7 +13445,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     })();
     const W = Math.max(x1 - x0, lx - x0), H = y1 - top;
     const size = forExport ? `width="${Math.round(W * 1.5)}" height="${Math.round(H * 1.5)}"` : `width="${Math.round(W * synZoom)}" height="${Math.round(H * synZoom)}"`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${synBgMarkup(bgs, forExport)}${legend}${legX}<g id="synZones">${az.map(synAutoZoneMarkup).join("")}${zones.map((z) => synZoneMarkup(z, forExport)).join("")}${frames.map(synFrameMarkup).join("")}</g>${glob ? `<g id="synLeads" pointer-events="none">${dots.map((d, i) => synLeadMarkup(d, fiches.find((f) => f.id === d.id))).join("")}</g>` : ""}<g id="synEdges">${edges}</g><g id="synTags" pointer-events="none">${az.map((z) => synAutoZoneTag(z, refs && refs.get(z.nom))).join("")}${frames.map(synFrameTag).join("")}</g>${glob ? `<g id="synFiches">${fiches.map((f) => synFicheMarkup(f, forExport)).join("")}</g><g id="synNodes">${dots.map((d) => synDotMarkup(d, forExport)).join("")}</g>` : `<g id="synNodes">${/* boîtier déplié au-dessus des voisins */ [...nodes].sort((a, b) => (a.kind === "boite" && synBxOpen(a.id)) - (b.kind === "boite" && synBxOpen(b.id))).map((n) => synNodeMarkup(n, forExport)).join("")}</g>`}<g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${synBgMarkup(bgs, forExport)}${legend}${legX}<g id="synZones">${az.map(synAutoZoneMarkup).join("")}${zones.map((z) => synZoneMarkup(z, forExport)).join("")}${frames.map(synFrameMarkup).join("")}</g>${glob ? `<g id="synLeads" pointer-events="none">${dots.filter((d) => fiches.some((f) => f.id === d.id)).map((d) => synLeadMarkup(d, fiches.find((f) => f.id === d.id))).join("")}</g>` : ""}<g id="synEdges">${edges}</g><g id="synTags" pointer-events="none">${az.map((z) => synAutoZoneTag(z, refs && refs.get(z.nom))).join("")}${frames.map(synFrameTag).join("")}</g>${glob ? `<g id="synFiches">${fiches.map((f) => synFicheMarkup(f, forExport)).join("")}</g><g id="synNodes">${dots.map((d) => synDotMarkup(d, forExport)).join("")}</g>` : `<g id="synNodes">${/* boîtier déplié au-dessus des voisins */ [...nodes].sort((a, b) => (a.kind === "boite" && synBxOpen(a.id)) - (b.kind === "boite" && synBxOpen(b.id))).map((n) => (n.spkDot ? synDotMarkup(n, forExport) : synNodeMarkup(n, forExport))).join("")}</g>`}<g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
   }
   // ---- Synoptique en folios (PDF A3) : une vue d'ensemble, puis une page par zone (FOH, Monitor, Plateau, car TV…) à une échelle lisible ----
   // Un câble qui continue dans une autre zone finit sur un bornier de renvoi « Vers PLATEAU · folio 3 », posé au bord de la page du côté
@@ -13641,17 +13643,23 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   // Les appareils vus comme des pastilles (pour le tracé des câbles, les étiquettes, le cadre de sélection) ; n.full = l'appareil
   // Pastille = pilule à la largeur de son nom
+  // Enceinte : son dessin de face (3,6 × R de haut) et son nom dessous, sans boîte ; ses câbles arrivent au bord du dessin
+  function synSpkDot(n, R, fs) {
+    const [cx, cy] = synCenter(n), L = synDotLab(n), h = Math.round(R * 3.6), w = Math.max(8, Math.round((h * DEV_W[n.spk]) / DEV_H[n.spk])), t = synFit(L.t, R * 8, fs, 800);
+    return { ...n, ports: [], fr: null, frIn: false, ih: 0, dy: 0, x: cx - w / 2, y: cy - h / 2, w, h, dot: true, spkDot: true, R, fs, lab: t, labCp: "", full: n };
+  }
+  // Affichage détaillé : seules les enceintes sont réduites à leur dessin (72 px de haut)
+  const synSpkDots = (nodes) => nodes.map((n) => (n.spk && !n.dot ? synSpkDot(n, 20, 12) : n));
   function synDots(nodes) {
     if (!nodes.length || nodes[0].dot) return nodes;
     const R = synDotR(nodes), fs = Math.round(R * 0.95);
     return nodes.map((n) => { const [cx, cy] = synCenter(n), L = synDotLab(n);
       // Enceinte : son dessin de face à la place de la pastille (3,6 × le rayon de haut), son nom dessous
-      if (n.spk) { const h = Math.round(R * 3.6), w = Math.max(8, Math.round((h * DEV_W[n.spk]) / DEV_H[n.spk])), t = synFit(L.t, R * 8, Math.round(fs * 0.8), 800);
-        return { ...n, ports: [], fr: null, frIn: false, ih: 0, dy: 0, x: cx - w / 2, y: cy - h / 2, w, h, dot: true, spkDot: true, R, fs: Math.round(fs * 0.8), lab: t, labCp: "", full: n }; }
+      if (n.spk) return synSpkDot(n, R, Math.round(fs * 0.8));
       const t = synFit(L.t, R * 8, fs, 800), w = Math.max(2 * R, Math.round(synTextW(t, fs, 800) + (L.cp ? synTextW(L.cp, fs * 0.7, 700) + R * 0.4 : 0) + R * 1.1));
       return { ...n, ports: [], fr: null, frIn: false, ih: 0, dy: 0, x: cx - w / 2, y: cy - R, w, h: 2 * R, dot: true, R, fs, lab: t, labCp: L.cp, full: n }; });
   }
-  const synHitNodes = () => { const ns = synPlace(synNodes()); return synGlobOn() ? synDots(ns) : ns; };
+  const synHitNodes = () => { const ns = synPlace(synNodes()); return synGlobOn() ? synDots(ns) : synSpkDots(ns); };
   // Ordre des pastilles (rangement des fiches) : l'ordre de lecture du plan (de haut en bas, puis de gauche à droite)
   function synDotNums(dots) {
     const R = dots.length ? dots[0].R : 20, row = (d) => Math.round((d.y + d.h / 2) / (R * 3));
