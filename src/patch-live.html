@@ -11793,7 +11793,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     });
     synVProx = { S, V, p }; return p;
   }
-  const synViewName = (V) => (V ? String(V.nom || "").trim() || "Synoptique" : "Général");
+  // Le Général peut aussi être renommé (Eddy 20/12 : le sien est en fait le détail de la zone Band) : state.syn.nom
+  const synViewName = (V) => (V ? String(V.nom || "").trim() || "Synoptique" : String((state.syn && state.syn.nom) || "").trim() || "Général");
   // Appareil visible dans le synoptique affiché
   function synShownFn() {
     const V = synViewCur(); if (V) { const s = new Set(V.show); return (id) => s.has(id); }
@@ -11810,7 +11811,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // Où trouver un appareil absent d'ici : le premier synoptique qui le montre (Général d'abord)
   function synViewOf(id) {
     const V = synViewCur(), h = synGenHidden();
-    if (V && !h(id)) return "Général";
+    if (V && !h(id)) return synViewName(null);
     const o = synViews().find((v) => v !== V && (v.show || []).includes(id)); return o ? synViewName(o) : "";
   }
   // Ajouter des appareils au synoptique affiché (un appareil créé ici y apparaît ; « + Appareil du dossier » ; ce qui est relié)
@@ -13579,8 +13580,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const li = bgs.map((b) => { const f = synFond(b.f); if (!f) return ""; const op = Math.round((b.op == null ? 0.45 : b.op) * 100), ed = synBgEdit === b.id;
       return `<li data-bgl="${esc(b.id)}"${ed ? ' class="on"' : ""}><span class="bgn">${esc(f.nom || "Plan")}</span><label class="bgop">Visibilité<input type="range" min="10" max="100" step="5" value="${op}" data-bgop aria-label="Visibilité du plan"><span>${op} %</span></label>
         <div class="actions"><button class="btn small${ed ? " primary" : ""}" type="button" data-bgedit${b.hide ? " disabled" : ""}>${ed ? "Terminer le calage" : "Caler"}</button><button class="btn small" type="button" data-bghide>${b.hide ? "Afficher" : "Masquer"}</button><button class="btn small danger" type="button" data-bgdel>Retirer</button></div></li>`; }).join("");
-    return `<h3>${V ? `Synoptique « ${esc(synViewName(V))} »` : (state.syn && state.syn.views || []).length ? "Synoptique général" : "Synoptique"}</h3>
-      ${V ? `<label>Nom<input type="text" data-sv="nom" value="${esc(V.nom || "")}" placeholder="Synoptique" autocomplete="off"></label><p class="hint" style="margin:0 0 8px">${(V.show || []).length} appareil${(V.show || []).length > 1 ? "s" : ""}. Ses câbles vers un autre synoptique finissent sur un renvoi « → appareil · prise (synoptique) ».</p>` : (state.syn && (state.syn.hide || []).length ? `<p class="hint" style="margin:0 0 8px">${state.syn.hide.length} appareil${state.syn.hide.length > 1 ? "s" : ""} retiré${state.syn.hide.length > 1 ? "s" : ""} de ce synoptique : « + Appareil du dossier » les remet.</p>` : "")}
+    return `<h3>${V ? `Synoptique « ${esc(synViewName(V))} »` : (state.syn && state.syn.views || []).length ? (state.syn.nom ? `Synoptique « ${esc(synViewName(null))} »` : "Synoptique général") : "Synoptique"}</h3>
+      ${!V && (state.syn && state.syn.views || []).length ? `<label>Nom<input type="text" data-sv="nom" value="${esc((state.syn && state.syn.nom) || "")}" placeholder="Général" autocomplete="off"></label><p class="hint" style="margin:0 0 4px">Il montre les appareils du dossier, sauf ceux qu'on en retire et les boîtiers posés seulement dans un autre synoptique.</p>` : ""}${V ? `<label>Nom<input type="text" data-sv="nom" value="${esc(V.nom || "")}" placeholder="Synoptique" autocomplete="off"></label><p class="hint" style="margin:0 0 8px">${(V.show || []).length} appareil${(V.show || []).length > 1 ? "s" : ""}. Ses câbles vers un autre synoptique finissent sur un renvoi « → appareil · prise (synoptique) ».</p>` : (state.syn && (state.syn.hide || []).length ? `<p class="hint" style="margin:0 0 8px">${state.syn.hide.length} appareil${state.syn.hide.length > 1 ? "s" : ""} retiré${state.syn.hide.length > 1 ? "s" : ""} de ce synoptique : « + Appareil du dossier » les remet.</p>` : "")}
       <label title="Global : une pastille à son nom court (12N #5…) à la place de chaque appareil, les câbles de pastille à pastille, les fiches complètes en marge. Même position dans les deux affichages">Affichage<select data-svglob aria-label="Affichage du synoptique"><option value="">Détaillé (boîtes complètes)</option><option value="1"${S.glob ? " selected" : ""}>Global (pastilles sur le plan)</option></select></label>
       <p class="hint" style="margin:8px 0 2px"><b>Plan de salle</b></p>
       ${li ? `<ul class="synbgl">${li}</ul>${S.glob ? "" : (() => { const d = Math.round((S.dev > 0 ? S.dev : 1) * 100); return `<label class="bgop" title="Les appareils restent à leur place sur le plan et grossissent par rapport à lui (c'est le plan qui rapetisse)">Taille des appareils<input type="range" min="50" max="400" step="25" value="${d}" data-svdev aria-label="Taille des appareils sur le plan"><span>${d} %</span></label>`; })()}` : `<p class="hint" style="margin:0 0 6px">Pose le plan de la salle (PDF ou image) sous le schéma pour placer les régies, les racks et les boîtiers à leur vraie place.</p>`}
@@ -13692,7 +13693,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function synViewTabItems(x, y) {
     const gl = synGlobOn() ? { t: "Affichage détaillé (boîtes complètes)", fn: () => synGlobSet(false) } : { t: "Affichage global (pastilles sur le plan)", fn: () => synGlobSet(true) };
     const pdf = { t: "PDF de ce synoptique…", fn: () => synPdf(synViewId) };
-    const V = synViewCur(); if (!V) return ["Synoptique général", [gl, pdf, "-", { t: "Dupliquer dans un nouveau synoptique", fn: () => synViewNew({ nom: "Général", copy: true }) }, { t: "Nouveau synoptique", sub: synViewMenuItems }]];
+    const ren = { t: "Renommer…", fn: () => { synSel = null; synMulti.clear(); renderSyn(); if (synFullOn()) synSideShow(); const inp = $('#synSide [data-sv="nom"]'); if (inp) { inp.focus(); inp.select(); } } };
+    const V = synViewCur(); if (!V) return [state.syn && state.syn.nom ? synViewName(null) : "Synoptique général", [gl, pdf, "-", ren, { t: "Dupliquer dans un nouveau synoptique", fn: () => synViewNew({ nom: synViewName(null), copy: true }) }, { t: "Nouveau synoptique", sub: synViewMenuItems }]];
     const L = synViews(), i = L.indexOf(V);
     return [synViewName(V), [
       gl, pdf, "-",
@@ -14284,7 +14286,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (e.target.matches("[data-svdev]")) { synDevScale(Number(e.target.value)); return; }
       if (e.target.matches("[data-svglob]")) { synGlobSet(!!e.target.value); return; }
       if (e.target.matches("[data-bgreuse]")) { const F = synFond(e.target.value); if (F) synBgAdd(F); return; }
-      if (e.target.matches('[data-sv="nom"]')) { const V = synViewCur(); if (V) { V.nom = e.target.value.trim(); commit(true); } }
+      if (e.target.matches('[data-sv="nom"]')) { const V = synViewCur(), v = e.target.value.trim(); if (V) V.nom = v; else if (v) state.syn.nom = v; else delete state.syn.nom; commit(true); }
     });
     bgBind();
   }
