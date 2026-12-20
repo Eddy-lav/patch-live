@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "1561a27133";</script>
+<script>window.PL_VER = "e3d476dedc";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -13685,9 +13685,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const gap = 8 * u, top = V.y0 + 8 * u, bot = V.y1 - 8 * u;
       const stack = (k) => { let y = top; return vis.map((f) => { y = Math.max(y, L.dots.get(f.id)[1] - (f.h * k) / 2); let hit; while ((hit = blocked.find(([b0, b1]) => y < b1 && y + f.h * k > b0))) y = hit[1]; const q = { f, y }; y += f.h * k + gap; return q; }); };
       vis.sort((a, b) => L.dots.get(a.id)[1] - L.dots.get(b.id)[1]);
-      // Taille à l'écran : 80 % de la taille réelle des boîtes, réduite (jusqu'à 45 %) s'il faut tout faire tenir
-      let k = 0.8 * u, pos = stack(k);
-      while (k > 0.45 * u && pos.length && pos[pos.length - 1].y + pos[pos.length - 1].f.h * k > bot) { k = Math.max(0.45 * u, k * 0.85); pos = stack(k); }
+      // Taille à l'écran : taille réelle des boîtes (lisible), réduite (jusqu'à 55 %) s'il faut tout faire tenir
+      let k = u, pos = stack(k);
+      while (k > 0.55 * u && pos.length && pos[pos.length - 1].y + pos[pos.length - 1].f.h * k > bot) { k = Math.max(0.55 * u, k * 0.85); pos = stack(k); }
       const wm = Math.max(...vis.map((f) => f.w)) * k; // colonne alignée à gauche, même à droite de l'écran
       pos.forEach(({ f, y: yy }) => place(f, side ? V.x1 - 8 * u - wm : V.x0 + 8 * u, yy, k, true));
     });
