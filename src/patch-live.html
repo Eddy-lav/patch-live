@@ -2718,7 +2718,6 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     <button id="synAuto" class="btn small" type="button">Disposition auto</button>
     <select id="synTrace" class="syntrace" aria-label="Tracé des câbles" title="Tracé des câbles"><option value="ortho">Lignes à angle droit</option><option value="courbe">Lignes courbes</option></select>
     <button id="synPower" class="btn small" type="button" aria-pressed="false" title="Montrer les plaques secteur et les câbles d'alimentation">Secteur</button>
-    <button id="synDockBtn" class="btn small" type="button" aria-pressed="true" hidden title="Affichage global : zoomé sur une partie du plan, les fiches des pastilles visibles viennent au bord de l'écran">Fiches au bord</button>
     <button id="synFollow" class="btn small" type="button" aria-pressed="false" title="Toucher une prise ou un appareil : tout le chemin de son signal s'allume (plaques, split, stage rack, loop, consoles, car TV), le reste s'efface">Suivre un signal</button>
     <span class="zoom"><button id="synZoomOut" class="btn small" type="button" aria-label="Dézoomer">−</button><span id="synZoomVal" class="mono">100 %</span><button id="synZoomIn" class="btn small" type="button" aria-label="Zoomer">+</button></span>
     <button id="synFit" class="btn small" type="button" title="Tout le synoptique à la taille de l'écran. Zoomer : Ctrl ou Cmd + molette, pincer au pavé tactile ou à deux doigts. Se déplacer : molette enfoncée, Maj + glisser ou Espace + glisser sur le fond">Ajuster</button>
@@ -13376,7 +13375,6 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     (synState().zones || []).forEach((z) => { if (![z.x, z.y].every((v) => Number.isFinite(v))) Object.assign(z, synZoneSpot(+z.w || 420, +z.h || 260)); if (!(z.w > 0)) z.w = 420; if (!(z.h > 0)) z.h = 260; }); // zone posée sans appareil avant le correctif : hors du dessin
     // Affichage global : pastilles à la place des appareils, fiches en marge
     const glob = !sub && nodes.length > 0 && synGlobOn(), dots = glob ? synDots(nodes) : null, nums = glob ? synDotNums(dots) : null, fiches = glob ? synFiches(nodes, dots, bgb, nums) : null;
-    if (!forExport && !sub) synGlobLay = glob ? { dots: new Map(dots.map((d) => [d.id, [d.x + d.w / 2, d.y + d.R]])), fiches: fiches.map((f) => ({ id: f.id, x: f.x, y: f.y, w: f.w, h: f.h, fside: f.fside })) } : null;
     const zones = (synState().zones || []).filter((z) => !sub || inZ(z)), frames = glob ? [] : synFrames(nodes), az = synAutoZones(glob ? dots : nodes, frames, zones), boxes = [...(glob ? [...dots, ...fiches] : nodes), ...zones, ...az, ...frames.map((f) => ({ ...f, y: f.y - 12, h: f.h + 12 })), ...bgb];
     const refs = (pg && pg.refs) || null;
     // Câbles d'abord : le cadre du dessin englobe aussi ceux qui font le tour par l'extérieur (sinon ils sortaient de la page)
@@ -13522,7 +13520,6 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     synMb = synMontage();
     stage.innerHTML = synSvg(false).replace("<svg ", `<svg id="synSvg" role="img" aria-label="Synoptique" `);
     stage.classList.toggle("follow", synFollowOn); $("#synFollow").setAttribute("aria-pressed", String(synFollowOn));
-    { const b = $("#synDockBtn"); if (b) { b.hidden = !synGlobOn(); b.setAttribute("aria-pressed", String(synDockGet())); } } synDockLater();
     $("#synZoomVal").textContent = Math.round(synZoom * 100) + " %"; $("#synTrace").value = synTraceGet(); $("#synPower").setAttribute("aria-pressed", String(synPowerGet()));
     const offN = [...synOff.values()];
     const opts = (cur) => `<option value="">—</option>` + nodes.map((n) => `<option value="${esc(n.id)}"${n.id === cur ? " selected" : ""}>${esc(n.title)}</option>`).join("") + (offN.length ? `<optgroup label="Dans d'autres synoptiques">${offN.map((n) => `<option value="${esc(n.id)}"${n.id === cur ? " selected" : ""}>${esc(n.title)}</option>`).join("")}</optgroup>` : "");
@@ -13638,46 +13635,6 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   // Fiche en marge : la boîte complète de l'appareil (prises, patch…) ; on y tire aussi les câbles de prise à prise
   const synFicheMarkup = (f, forExport) => synNodeMarkup(f, forExport).replace(/^<g class="nd/, '<g class="ndf');
-  // Fiches collées aux bords de l'écran (Eddy 20/12 : « que les blocs au bout des flèches soient toujours affichés »). Zoomé sur une partie
-  // du plan, la colonne de fiches d'un côté sort de l'écran : les fiches des pastilles visibles viennent alors au bord de la fenêtre (gauche
-  // ou droite, comme leur colonne), à une taille lisible fixe, et leurs traits de rappel suivent. Elles n'occupent qu'une bande au bord.
-  // Bouton « Fiches au bord » pour les masquer. À l'export (PDF), les fiches restent en marge.
-  let synGlobLay = null;
-  const synDockGet = () => { try { return localStorage.getItem("patch-live-syndock") !== "0"; } catch (e) { return true; } };
-  function synDockSet(on) { try { localStorage.setItem("patch-live-syndock", on ? "1" : "0"); } catch (e) { /* ignore */ } const b = $("#synDockBtn"); if (b) b.setAttribute("aria-pressed", String(on)); synDock(); }
-  let synDockRaf = 0;
-  const synDockLater = () => { if (!synDockRaf) synDockRaf = requestAnimationFrame(() => { synDockRaf = 0; synDock(); }); };
-  function synDock() {
-    const sv = $("#synSvg"), L = synGlobLay, st = $("#synStage"); if (!sv || !L || !st || !synGlobOn()) return;
-    const m = sv.getScreenCTM(); if (!m || !m.a) return;
-    const cs = getComputedStyle(st), r = st.getBoundingClientRect(), pd = (k) => parseFloat(cs[k]) || 0, inv = m.inverse();
-    const at = (x, y) => new DOMPoint(x, y).matrixTransform(inv), A = at(r.left + pd("paddingLeft") / 2, r.top + pd("paddingTop") / 2), B = at(r.left + st.clientWidth - pd("paddingRight") / 2, r.top + st.clientHeight - pd("paddingBottom") / 2);
-    const V = { x0: A.x, y0: A.y, x1: B.x, y1: B.y }, u = 1 / m.a, on = synDockGet();
-    const place = (f, x, y, k, show) => {
-      const g = sv.querySelector(`g.ndf[data-nid="${CSS.escape(f.id)}"]`), ld = sv.querySelector(`#synLeads path[data-ld="${CSS.escape(f.id)}"]`), c = L.dots.get(f.id);
-      if (g) { g.setAttribute("transform", k === 1 ? `translate(${x} ${y})` : `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k.toFixed(4)})`); g.style.display = show ? "" : "none"; }
-      if (ld && c) { const ex = f.fside ? x : x + f.w * k, ey = y + 20 * k; ld.setAttribute("d", `M${c[0].toFixed(1)} ${c[1].toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}`); ld.style.display = show ? "" : "none"; }
-    };
-    [0, 1].forEach((side) => {
-      const F = L.fiches.filter((f) => f.fside === side); if (!F.length) return;
-      // Colonne entièrement visible en largeur (plan ajusté à l'écran) : les fiches restent à leur place en marge
-      const fit = F.every((f) => f.x >= V.x0 - 1 && f.x + f.w <= V.x1 + 1);
-      if (fit || !on) { F.forEach((f) => place(f, f.x, f.y, 1, fit)); return; }
-      const vis = F.filter((f) => { const c = L.dots.get(f.id); return c && c[0] >= V.x0 && c[0] <= V.x1 && c[1] >= V.y0 && c[1] <= V.y1; });
-      F.forEach((f) => { if (!vis.includes(f)) place(f, f.x, f.y, 1, false); });
-      if (!vis.length) return;
-      // Bandes du bord couvertes par une boîte à outils ouverte (plein écran) : les fiches passent au-dessus ou en dessous
-      const sy = (py) => at(0, py).y, ex = side ? r.left + st.clientWidth - 300 : r.left, blocked = [...document.querySelectorAll("#v-syn .synfbox:not([hidden])")].map((x) => x.getBoundingClientRect()).filter((q) => q.width && q.height && q.left < ex + 300 && q.right > ex).map((q) => [sy(q.top - 8), sy(q.bottom + 8)]);
-      const gap = 8 * u, top = V.y0 + 8 * u, bot = V.y1 - 8 * u;
-      const stack = (k) => { let y = top; return vis.map((f) => { y = Math.max(y, L.dots.get(f.id)[1] - (f.h * k) / 2); let hit; while ((hit = blocked.find(([b0, b1]) => y < b1 && y + f.h * k > b0))) y = hit[1]; const q = { f, y }; y += f.h * k + gap; return q; }); };
-      vis.sort((a, b) => L.dots.get(a.id)[1] - L.dots.get(b.id)[1]);
-      // Taille à l'écran : taille réelle des boîtes (lisible), réduite (jusqu'à 55 %) s'il faut tout faire tenir
-      let k = u, pos = stack(k);
-      while (k > 0.55 * u && pos.length && pos[pos.length - 1].y + pos[pos.length - 1].f.h * k > bot) { k = Math.max(0.55 * u, k * 0.85); pos = stack(k); }
-      const wm = Math.max(...vis.map((f) => f.w)) * k; // colonne alignée à gauche, même à droite de l'écran
-      pos.forEach(({ f, y: yy }) => place(f, side ? V.x1 - 8 * u - wm : V.x0 + 8 * u, yy, k, true));
-    });
-  }
   const synLeadMarkup = (d, f) => { const cx = d.x + d.w / 2, cy = d.y + d.R, ex = f.fside ? f.x : f.x + f.w, ey = f.y + 20; return `<path data-ld="${esc(d.id)}" d="M${cx.toFixed(1)} ${cy.toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="#5b8a99" stroke-width="1.4" stroke-dasharray="5 5"/>`; };
   // Panneau d'un appareil : ce synoptique (retirer d'ici, amener ce qui y est relié)
   function synViewNodeHtml(n) {
@@ -13804,7 +13761,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     synZoom = z; svg.setAttribute("width", Math.round(vb.width * z)); svg.setAttribute("height", Math.round(vb.height * z));
     const nr = svg.getBoundingClientRect();
     st.scrollLeft += nr.left + ux * z - fx; st.scrollTop += nr.top + uy * z - fy;
-    $("#synZoomVal").textContent = Math.round(z * 100) + " %"; synDockLater();
+    $("#synZoomVal").textContent = Math.round(z * 100) + " %";
   }
   // Ajuster : tout le synoptique dans la partie visible (en plein écran, l'écran entier)
   function synFitView() {
@@ -14141,8 +14098,6 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       else if (e.key === "Escape" && synFullOn()) synFullShow(false);
     });
     $("#synFollow").addEventListener("click", () => synFollowSet(!synFollowOn));
-    $("#synDockBtn").addEventListener("click", () => synDockSet(!synDockGet()));
-    $("#synStage").addEventListener("scroll", synDockLater, { passive: true }); addEventListener("resize", synDockLater);
     $("#synSide").addEventListener("click", (e) => {
       if (e.target.closest("[data-trstop]")) { synFollowSet(false); return; }
       const g = e.target.closest("[data-mbgo]"); if (!g) return; const v = g.dataset.mbgo;
