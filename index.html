@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "39c43daf73";</script>
+<script>window.PL_VER = "c0b35ca910";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -11853,8 +11853,12 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // Retirés du Général : ce qu'on en a retiré (S.hide), et les boîtiers et recopies (link) posés dans un autre synoptique sans avoir
   // jamais été placés dans le Général (Eddy 20/12 : les 12N et leurs recopies du synoptique Global venaient en vrac dans le Général,
   // où il ne les avait jamais mis). « + Appareil du dossier » les y remet (S.genAdd), et un boîtier déjà placé dans le Général y reste.
+  // Ajout automatique coupé (Eddy 20/12 : « désactiver l'ajout automatique aussi ») : S.genList = la liste de ce qu'il montre, comme un
+  // autre synoptique ; un appareil créé ailleurs dans le dossier n'y vient plus, un appareil créé dans ce synoptique y est ajouté.
   function synGenHidden() {
-    const S0 = state.syn || {}, h = new Set(S0.hide || []), add = new Set(S0.genAdd || []), pos = S0.pos || {}, inV = new Set();
+    const S0 = state.syn || {};
+    if (Array.isArray(S0.genList)) { const g = new Set(S0.genList); return (id) => !g.has(id); }
+    const h = new Set(S0.hide || []), add = new Set(S0.genAdd || []), pos = S0.pos || {}, inV = new Set();
     (Array.isArray(S0.views) ? S0.views : []).forEach((v) => (v.show || []).forEach((id) => inV.add(id)));
     return (id) => h.has(id) || (/^bx:/.test(id) && inV.has(id) && !add.has(id) && !pos[id]);
   }
@@ -11872,6 +11876,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     else if (state.syn) {
       if (Array.isArray(state.syn.hide)) { state.syn.hide = state.syn.hide.filter((x) => !ids.includes(x)); if (!state.syn.hide.length) delete state.syn.hide; }
       const bx = ids.filter((x) => /^bx:/.test(x)); if (bx.length) state.syn.genAdd = [...new Set([...(state.syn.genAdd || []), ...bx])];
+      if (Array.isArray(state.syn.genList)) state.syn.genList = [...new Set([...state.syn.genList, ...ids])];
     }
   }
   // Retirer d'ici (l'appareil et ses câbles restent dans le dossier et dans les autres synoptiques)
@@ -11879,7 +11884,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     ids = (ids || []).filter(Boolean); if (!ids.length) return;
     const V = synViewCur(), S = synState();
     if (V) V.show = V.show.filter((x) => !ids.includes(x));
-    else { const S0 = state.syn; S0.hide = [...new Set([...(S0.hide || []), ...ids])]; if (Array.isArray(S0.genAdd)) { S0.genAdd = S0.genAdd.filter((x) => !ids.includes(x)); if (!S0.genAdd.length) delete S0.genAdd; } }
+    else { const S0 = state.syn; S0.hide = [...new Set([...(S0.hide || []), ...ids])]; if (Array.isArray(S0.genAdd)) { S0.genAdd = S0.genAdd.filter((x) => !ids.includes(x)); if (!S0.genAdd.length) delete S0.genAdd; } if (Array.isArray(S0.genList)) S0.genList = S0.genList.filter((x) => !ids.includes(x)); }
     ids.forEach((id) => { delete S.pos[id]; });
     if (synSel && ids.includes(synSel)) synSel = null; ids.forEach((id) => synMulti.delete(id));
   }
@@ -11926,6 +11931,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     S.bxCopies = S.bxCopies.filter((c) => c.id !== id); if (!S.bxCopies.length) delete S.bxCopies;
     const S0 = state.syn; if (S0.bxMain) { Object.keys(S0.bxMain).forEach((k) => { if (S0.bxMain[k] === id) delete S0.bxMain[k]; }); if (!Object.keys(S0.bxMain).length) delete S0.bxMain; }
     if (Array.isArray(S0.genAdd)) { S0.genAdd = S0.genAdd.filter((x) => x !== id); if (!S0.genAdd.length) delete S0.genAdd; }
+    if (Array.isArray(S0.genList)) S0.genList = S0.genList.filter((x) => x !== id);
     S.links.filter((l) => (l.a || {}).n === id || (l.b || {}).n === id).forEach((l) => synDropLink(l.id));
     if (S0.pos) delete S0.pos[id]; if (Array.isArray(S0.hide)) { S0.hide = S0.hide.filter((x) => x !== id); if (!S0.hide.length) delete S0.hide; }
     (S0.views || []).forEach((V) => { V.show = (V.show || []).filter((x) => x !== id); if (V.pos) delete V.pos[id]; });
@@ -13635,7 +13641,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       return `<li data-bgl="${esc(b.id)}"${ed ? ' class="on"' : ""}><span class="bgn">${esc(f.nom || "Plan")}</span><label class="bgop">Visibilité<input type="range" min="10" max="100" step="5" value="${op}" data-bgop aria-label="Visibilité du plan"><span>${op} %</span></label>
         <div class="actions"><button class="btn small${ed ? " primary" : ""}" type="button" data-bgedit${b.hide ? " disabled" : ""}>${ed ? "Terminer le calage" : "Caler"}</button><button class="btn small" type="button" data-bghide>${b.hide ? "Afficher" : "Masquer"}</button><button class="btn small danger" type="button" data-bgdel>Retirer</button></div></li>`; }).join("");
     return `<h3>${V ? `Synoptique « ${esc(synViewName(V))} »` : (state.syn && state.syn.views || []).length ? (state.syn.nom ? `Synoptique « ${esc(synViewName(null))} »` : "Synoptique général") : "Synoptique"}</h3>
-      ${!V && (state.syn && state.syn.views || []).length ? `<label>Nom<input type="text" data-sv="nom" value="${esc((state.syn && state.syn.nom) || "")}" placeholder="Général" autocomplete="off"></label><p class="hint" style="margin:0 0 4px">Il montre les appareils du dossier, sauf ceux qu'on en retire et les boîtiers posés seulement dans un autre synoptique.</p>` : ""}${V ? `<label>Nom<input type="text" data-sv="nom" value="${esc(V.nom || "")}" placeholder="Synoptique" autocomplete="off"></label><p class="hint" style="margin:0 0 8px">${(V.show || []).length} appareil${(V.show || []).length > 1 ? "s" : ""}. Ses câbles vers un autre synoptique finissent sur un renvoi « → appareil · prise (synoptique) ».</p>` : (state.syn && (state.syn.hide || []).length ? `<p class="hint" style="margin:0 0 8px">${state.syn.hide.length} appareil${state.syn.hide.length > 1 ? "s" : ""} retiré${state.syn.hide.length > 1 ? "s" : ""} de ce synoptique : « + Appareil du dossier » les remet.</p>` : "")}
+      ${!V && (state.syn && state.syn.views || []).length ? `<label>Nom<input type="text" data-sv="nom" value="${esc((state.syn && state.syn.nom) || "")}" placeholder="Général" autocomplete="off"></label><label class="chk" style="display:flex;gap:6px;align-items:flex-start;margin:0 0 4px" title="Coché : un appareil créé ailleurs dans le dossier (Racks et I/O, Boîtiers, Plans de rack…) apparaît aussi ici. Décoché : ce synoptique garde seulement ce qu'il montre maintenant et ce que tu y ajoutes, comme les autres synoptiques"><input type="checkbox" data-svgenauto${Array.isArray(state.syn.genList) ? "" : " checked"}> Ajouter tout seul les nouveaux appareils du dossier</label><p class="hint" style="margin:0 0 4px">${Array.isArray(state.syn.genList) ? `${state.syn.genList.length} appareil${state.syn.genList.length > 1 ? "s" : ""}. « + Appareil du dossier » en ajoute.` : "Il montre les appareils du dossier, sauf ceux qu'on en retire et les boîtiers posés seulement dans un autre synoptique."}</p>` : ""}${V ? `<label>Nom<input type="text" data-sv="nom" value="${esc(V.nom || "")}" placeholder="Synoptique" autocomplete="off"></label><p class="hint" style="margin:0 0 8px">${(V.show || []).length} appareil${(V.show || []).length > 1 ? "s" : ""}. Ses câbles vers un autre synoptique finissent sur un renvoi « → appareil · prise (synoptique) ».</p>` : (state.syn && (state.syn.hide || []).length ? `<p class="hint" style="margin:0 0 8px">${state.syn.hide.length} appareil${state.syn.hide.length > 1 ? "s" : ""} retiré${state.syn.hide.length > 1 ? "s" : ""} de ce synoptique : « + Appareil du dossier » les remet.</p>` : "")}
       <label title="Global : une pastille à son nom court (12N #5…) à la place de chaque appareil, les câbles de pastille à pastille, les fiches complètes en marge. Même position dans les deux affichages">Affichage<select data-svglob aria-label="Affichage du synoptique"><option value="">Détaillé (boîtes complètes)</option><option value="1"${S.glob ? " selected" : ""}>Global (pastilles sur le plan)</option></select></label>
       <p class="hint" style="margin:8px 0 2px"><b>Plan de salle</b></p>
       ${li ? `<ul class="synbgl">${li}</ul>${S.glob ? "" : (() => { const d = Math.round((S.dev > 0 ? S.dev : 1) * 100); return `<label class="bgop" title="Les appareils restent à leur place sur le plan et grossissent par rapport à lui (c'est le plan qui rapetisse)">Taille des appareils<input type="range" min="50" max="400" step="25" value="${d}" data-svdev aria-label="Taille des appareils sur le plan"><span>${d} %</span></label>`; })()}` : `<p class="hint" style="margin:0 0 6px">Pose le plan de la salle (PDF ou image) sous le schéma pour placer les régies, les racks et les boîtiers à leur vraie place.</p>`}
@@ -14364,6 +14370,11 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (e.target.matches("[data-svdev]")) { synDevScale(Number(e.target.value)); return; }
       if (e.target.matches("[data-svglob]")) { synGlobSet(!!e.target.value); return; }
       if (e.target.matches("[data-bgreuse]")) { const F = synFond(e.target.value); if (F) synBgAdd(F); return; }
+      if (e.target.matches("[data-svgenauto]")) {
+        if (e.target.checked) { delete state.syn.genList; notice("Les appareils du dossier qui ne sont pas encore dans ce synoptique y apparaissent, et les nouveaux y viendront tout seuls. Annuler : ⌘Z ou Ctrl+Z."); }
+        else { const sh = synWithView("", () => synShownFn()); state.syn.genList = synNodes(true).map((n) => n.id).filter(sh); notice("Ce synoptique garde ce qu'il montre : un appareil créé ailleurs dans le dossier n'y viendra plus tout seul (« + Appareil du dossier » l'ajoute)."); }
+        commit(true); return;
+      }
       if (e.target.matches('[data-sv="nom"]')) { const V = synViewCur(), v = e.target.value.trim(); if (V) V.nom = v; else if (v) state.syn.nom = v; else delete state.syn.nom; commit(true); }
     });
     bgBind();
