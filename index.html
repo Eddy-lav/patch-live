@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "fee60cba04";</script>
+<script>window.PL_VER = "39c43daf73";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -2723,6 +2723,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     <button id="synAddLink" class="btn small primary" type="button">+ Liaison</button>
     <button id="synAddNode" class="btn small" type="button" title="Switch, ordinateur record, processeur… tout ce qui n'est pas dans Racks et I/O">+ Élément</button>
     <select id="synAddPlaque" class="btn small" data-search style="padding-right:24px" aria-label="Poser une plaque" title="Plaque secteur ou audio (P20, PS32M…) : posée ici, elle sera « à racker » dans Plans de rack"><option value="">+ Plaque</option></select>
+    <select id="synAddSpk" class="btn small" data-search style="padding-right:24px;max-width:150px" aria-label="Poser une enceinte" title="Enceinte dessinée (L-Acoustics, Meyer Sound…) pour le plan d'implantation : à poser sur le plan de salle et à câbler"><option value="">+ Enceinte</option></select>
     <select id="synAddRp" class="btn small" data-search style="padding-right:24px;max-width:180px" aria-label="Ajouter un appareil du plan de rack" title="Un appareil rangé dans Plans de rack (convertisseur, switch, ordinateur…) qui n'est pas encore au synoptique"><option value="">+ Du plan de rack</option></select>
     <select id="synAddShow" class="btn small" data-search style="padding-right:24px;max-width:200px" aria-label="Mettre dans ce synoptique un appareil du dossier" title="Un appareil du dossier qui n'est pas dans ce synoptique (il garde ses câbles)" hidden><option value="">+ Appareil du dossier</option></select>
     <button id="synAddZone" class="btn small" type="button" title="Encadrer une partie du schéma : FOH, Monitor, Stage…">+ Zone</button>
@@ -5999,12 +6000,19 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     x32rack: { nom: "X32 Rack", type: "Console rack", t: "Behringer X32 Rack · 40 canaux, 16 entrées micro, 8 sorties, 2 AES50", re: /x\s*-?\s*32\s*-?\s*rack/i, ports: [...Array.from({ length: 16 }, (_, i) => [`Entrée micro ${i + 1}`, "Analogique"]), ...Array.from({ length: 8 }, (_, i) => [`Sortie ${i + 1}`, "Analogique"]), ["AES50 A", "AES50"], ["AES50 B", "AES50"], ["Carte d'extension (USB, Dante…)", "Autre"], ["Ultranet", "Autre"], ["AES out", "AES"], ["Réseau (contrôle)", "Réseau"]] },
     dl431: { nom: "DL431", type: "Split micro", t: "Midas DL431 · split 24 voies, 3 préamplis, sorties isolées", re: /dl\s*-?\s*431/i, ports: [...Array.from({ length: 24 }, (_, i) => [`Entrée micro ${i + 1}`, "Analogique"]), ...Array.from({ length: 24 }, (_, i) => [`Sortie split C ${i + 1}`, "Analogique"]), ["AES50 A", "AES50"], ["AES50 B", "AES50"], ["Réseau (contrôle)", "Réseau"]] },
     stage64: { nom: "Stage 64", type: "Stage rack", t: "Avid Stage 64 · 64 entrées micro, 32 sorties, AVB", re: /stage\s*-?\s*64/i, ports: [...Array.from({ length: 64 }, (_, i) => [`Entrée micro ${i + 1}`, "Analogique"]), ...Array.from({ length: 32 }, (_, i) => [`Sortie ${i + 1}`, "Analogique"]), ["AVB A", "AVB"], ["AVB B", "AVB"]] },
-    ms702: { nom: "MS-702", type: "Intercom 2 canaux (A, B)", t: "Clear-Com MS-702 · station principale 2 canaux", re: /ms\s*-?\s*702/i, ports: [["Canal A", "Intercom"], ["Canal B", "Intercom"], ["Program in", "Analogique"], ["Annonce out", "Analogique"]] }
+    ms702: { nom: "MS-702", type: "Intercom 2 canaux (A, B)", t: "Clear-Com MS-702 · station principale 2 canaux", re: /ms\s*-?\s*702/i, ports: [["Canal A", "Intercom"], ["Canal B", "Intercom"], ["Program in", "Analogique"], ["Annonce out", "Analogique"]] },
+    // Enceintes (plan d'implantation au synoptique, Eddy 20/12) : spk = enceinte (dessin de face, pas dans les racks) ; pas = passive (pas de secteur, speakON vers l'ampli)
+    x15: { nom: "X15 HiQ", type: "Enceinte passive · retour coaxial 15\"", t: "L-Acoustics X15 HiQ · coaxial 15\" (retour ou façade), passive", re: /\bx\s*-?\s*15\b/i, clk: "none", spk: 1, pas: 1, br: "L-Acoustics", ports: [["Entrée speakON", "HP"], ["Link speakON", "HP"]] },
+    x8: { nom: "X8", type: "Enceinte passive · coaxial 8\"", t: "L-Acoustics X8 · coaxial 8\" (front fill, retour), passive", re: /\bx\s*-?\s*8\b(?!\s*\d)/i, clk: "none", spk: 1, pas: 1, br: "L-Acoustics", ports: [["Entrée speakON", "HP"], ["Link speakON", "HP"]] },
+    ux20: { nom: "ULTRA-X20", type: "Enceinte amplifiée · 2 × 5\"", t: "Meyer Sound ULTRA-X20 · 2 × 5\" + pavillon rotatif, amplifiée", re: /ultra\s*-?\s*x\s*-?\s*20|\bux\s*-?\s*20\b/i, clk: "none", spk: 1, br: "Meyer Sound", ports: [["Entrée XLR", "Analogique"], ["Link XLR", "Analogique"]] },
+    upm: { nom: "UPM-1P", type: "Enceinte amplifiée · 2 × 5\"", t: "Meyer Sound UPM-1P · 2 × 5\" + tweeter 1\", amplifiée", re: /\bupm\s*-?\s*\d?\s*p?\b/i, clk: "none", spk: 1, br: "Meyer Sound", ports: [["Entrée XLR", "Analogique"], ["Link XLR", "Analogique"]] },
+    upj: { nom: "UPJunior", type: "Enceinte amplifiée · 10\" VariO", t: "Meyer Sound UPJunior · 10\" + pavillon VariO, amplifiée", re: /\bup\s*-?\s*j(unior)?\b|\bup\s+junior/i, clk: "none", spk: 1, br: "Meyer Sound", ports: [["Entrée XLR", "Analogique"], ["Link XLR", "Analogique"]] }
   };
+  const isSpk = (x) => !!(EXTRA_MODELS[extraModel(x)] || {}).spk;
   const extraModel = (x) => (x && !x.gen && x.model !== "none" ? (EXTRA_MODELS[x.model] ? x.model : Object.keys(EXTRA_MODELS).find((k) => EXTRA_MODELS[k].re.test(x.nom || "")) || "") : "");
   const HF_ART = { EM550G2: "em550", EM550: "em550", "EW-DEM": "ewdem", EWDEM: "ewdem", EM6000: "em6000", AD4Q: "ad4q", AD4D: "ad4d", "EW-DXEM2": "ewdxem2", P10T: "p10t", MTK952: "mtk952", SR2050IEM: "sr2050", ULXD4Q: "ulxd4q", ULXD4D: "ulxd4d", "UR4D+": "ur4d", UR4D: "ur4d", ADTQ: "adtq", AXT400: "axt400", EM3732: "em3732", "EW-DXEM4DANTE": "ewdxem4", "EW-DXEM4": "ewdxem4", MRK960: "mrk960", TG1000: "tg1000", TG1000DR: "tg1000" };
-  const DEV_W = { e20f: 483, e20m: 483, e12f: 483, e12m: 483, core256: 241.5, ewdxem2: 241.5, mgb: 154, motuul3: 218, x440: 304, mioxm: 241, em550: 241.5, ewdem: 222 };
-  const DEV_H = { e20f: 44.45, e20m: 44.45, e12f: 44.45, e12m: 44.45, csd7: 241.5, csd5: 190.8, csd10: 130.5, csd12: 242, cql1: 586, cl550: 182.6, ad600: 44.45, ua845: 44.45, em6000: 44.45, ad4q: 44.45, ad4d: 44.45, ewdxem2: 44.45, p10t: 44.45, mtk952: 44.45, sr2050: 44.45, ac3000: 44.45, pa821: 44.45, ad8c: 44.45, csi16t: 44.45, rfamp: 44.45, as80: 44.45, dn9680: 44.45, dn9650: 44.45, ms702: 44.45, sdback: 445, hfrx: 44.45, hftx: 44.45, sd: 445, num: 267, numg: 88.9, osend: 44.45, dd4mr: 44.45, orange: 88.9, m8: 44.45, spectera: 44.45, switch: 44.45, clock: 44.45, io: 44.45, box: 44.45, console: 210, bigben: 44.45, nanosyncs: 44.45, iclock: 44.45, ro8d: 44.45, rio3224: 222.25, rio1608: 133.35, rpio622: 444.5, stage32: 222.25, sdmini: 177.8, madirack: 355.6, e6l: 222.25, ml32: 222.25, d3232: 88.9, blacklight: 88.9, sgimpact: 88.9, sgextreme: 88.9, sgone: 88.9, fourier: 88.9, hms4x: 44.45, hrm4x: 44.45, vpanel: 44.45, lqr: 44.45, micron: 44.45, c44: 44.45, rsp2318: 44.45, nsa002: 88.9, artist32: 88.9, tango: 44.45, eclipsedelta: 133.35, eclipsemedian: 266.7, apollox16: 44.45, madisrc: 44.45, pc1u: 44.45, pc2u: 88.9, redbox: 44.45, fireface802: 44.45, madirouter: 44.45, madibridge: 44.45, rackmacmini: 44.45, rackmacstudio: 133.35, core256: 44.45, xmacmini: 44.45, gs724t: 44.45, sg350x: 44.45, uadlive: 44.45, echo3: 88.9, exboxblds: 44.45, exboxmd: 44.45, mgb: 44.45, motuul3: 44.45, x440: 44.45, p5045: 44.45, ati8mx2: 44.45, lex960l: 177.8, api7600: 44.45, apolloquad: 44.45, eclipse: 44.45, klang: 88.9, m3000: 44.45, rev4000: 44.45, blank: 44.45, perfo: 44.45, brush: 44.45, drawer: 88.9, shelf: 88.9, trav_xlrf: 44.45, trav_xlrm: 44.45, trav_xlr5: 44.45, trav_bnc: 44.45, trav_n: 44.45, trav_rj45: 44.45, trav_sb: 44.45, pbnc: 44.45, p12mf: 88.9, p20: 133.35, pa20: 266.7, split20: 88.9, ps16: 44.45, ps32m: 177.8, ps32t: 266.7, ps32tm: 266.7, ps332ts: 400.05, ps63t: 266.7, psm316m: 133.35, psm332m: 133.35, psm610s: 133.35, alc161: 44.45, ups: 44.45, pb11: 44.45, m6000: 88.9, m7: 44.45, xl88: 177.8, neve5024: 44.45, neve1073opx: 88.9, pcm70: 44.45, pcm96: 44.45, pcm92: 44.45, ta1vp: 44.45, td2: 44.45, td4: 44.45, xl42: 44.45, xl48: 44.45, api2500: 44.45, neve1073dpd: 44.45, rbdda6a: 44.45, la12x: 88.9, la4x: 88.9, ach862: 44.45, gk1001rb: 88.9, rx1602: 44.45, a32: 44.45, galileo616: 88.9, galaxy816: 88.9, galaxy408: 44.45, kemper: 133.35, midixt: 44.45, plm12k44: 88.9, prod8: 44.45, dobridge: 44.45, mioxl: 44.45, ccr2004: 44.45, mioxm: 44.45, em550: 44.45, ewdem: 44.45, spl218: 44.45, spl2216: 44.45, ach642: 44.45, adh400: 44.45, mat288: 44.45, mfl: 44.45, acm50: 44.45, x32rack: 133.35, dl431: 266.7, stage64: 444.5 };
+  const DEV_W = { x15: 430, x8: 250, ux20: 189, upm: 176, upj: 283, e20f: 483, e20m: 483, e12f: 483, e12m: 483, core256: 241.5, ewdxem2: 241.5, mgb: 154, motuul3: 218, x440: 304, mioxm: 241, em550: 241.5, ewdem: 222 };
+  const DEV_H = { x15: 600, x8: 424, ux20: 484, upm: 457, upj: 570, e20f: 44.45, e20m: 44.45, e12f: 44.45, e12m: 44.45, csd7: 241.5, csd5: 190.8, csd10: 130.5, csd12: 242, cql1: 586, cl550: 182.6, ad600: 44.45, ua845: 44.45, em6000: 44.45, ad4q: 44.45, ad4d: 44.45, ewdxem2: 44.45, p10t: 44.45, mtk952: 44.45, sr2050: 44.45, ac3000: 44.45, pa821: 44.45, ad8c: 44.45, csi16t: 44.45, rfamp: 44.45, as80: 44.45, dn9680: 44.45, dn9650: 44.45, ms702: 44.45, sdback: 445, hfrx: 44.45, hftx: 44.45, sd: 445, num: 267, numg: 88.9, osend: 44.45, dd4mr: 44.45, orange: 88.9, m8: 44.45, spectera: 44.45, switch: 44.45, clock: 44.45, io: 44.45, box: 44.45, console: 210, bigben: 44.45, nanosyncs: 44.45, iclock: 44.45, ro8d: 44.45, rio3224: 222.25, rio1608: 133.35, rpio622: 444.5, stage32: 222.25, sdmini: 177.8, madirack: 355.6, e6l: 222.25, ml32: 222.25, d3232: 88.9, blacklight: 88.9, sgimpact: 88.9, sgextreme: 88.9, sgone: 88.9, fourier: 88.9, hms4x: 44.45, hrm4x: 44.45, vpanel: 44.45, lqr: 44.45, micron: 44.45, c44: 44.45, rsp2318: 44.45, nsa002: 88.9, artist32: 88.9, tango: 44.45, eclipsedelta: 133.35, eclipsemedian: 266.7, apollox16: 44.45, madisrc: 44.45, pc1u: 44.45, pc2u: 88.9, redbox: 44.45, fireface802: 44.45, madirouter: 44.45, madibridge: 44.45, rackmacmini: 44.45, rackmacstudio: 133.35, core256: 44.45, xmacmini: 44.45, gs724t: 44.45, sg350x: 44.45, uadlive: 44.45, echo3: 88.9, exboxblds: 44.45, exboxmd: 44.45, mgb: 44.45, motuul3: 44.45, x440: 44.45, p5045: 44.45, ati8mx2: 44.45, lex960l: 177.8, api7600: 44.45, apolloquad: 44.45, eclipse: 44.45, klang: 88.9, m3000: 44.45, rev4000: 44.45, blank: 44.45, perfo: 44.45, brush: 44.45, drawer: 88.9, shelf: 88.9, trav_xlrf: 44.45, trav_xlrm: 44.45, trav_xlr5: 44.45, trav_bnc: 44.45, trav_n: 44.45, trav_rj45: 44.45, trav_sb: 44.45, pbnc: 44.45, p12mf: 88.9, p20: 133.35, pa20: 266.7, split20: 88.9, ps16: 44.45, ps32m: 177.8, ps32t: 266.7, ps32tm: 266.7, ps332ts: 400.05, ps63t: 266.7, psm316m: 133.35, psm332m: 133.35, psm610s: 133.35, alc161: 44.45, ups: 44.45, pb11: 44.45, m6000: 88.9, m7: 44.45, xl88: 177.8, neve5024: 44.45, neve1073opx: 88.9, pcm70: 44.45, pcm96: 44.45, pcm92: 44.45, ta1vp: 44.45, td2: 44.45, td4: 44.45, xl42: 44.45, xl48: 44.45, api2500: 44.45, neve1073dpd: 44.45, rbdda6a: 44.45, la12x: 88.9, la4x: 88.9, ach862: 44.45, gk1001rb: 88.9, rx1602: 44.45, a32: 44.45, galileo616: 88.9, galaxy816: 88.9, galaxy408: 44.45, kemper: 133.35, midixt: 44.45, plm12k44: 88.9, prod8: 44.45, dobridge: 44.45, mioxl: 44.45, ccr2004: 44.45, mioxm: 44.45, em550: 44.45, ewdem: 44.45, spl218: 44.45, spl2216: 44.45, ach642: 44.45, adh400: 44.45, mat288: 44.45, mfl: 44.45, acm50: 44.45, x32rack: 133.35, dl431: 266.7, stage64: 444.5 };
   function devArt(type, label, ref) {
     const H = (ref && ref.__H) || DEV_H[type] || 44.45, R = (x, y, w, h, c, rx, extra) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx || 0}" fill="${c}"${extra || ""}/>`;
     const C = (x, y, r, c, extra) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"${extra || ""}/>`;
@@ -6079,6 +6087,32 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const cTouch = (x, y, w, h, n, bg, ink, bez) => { let s = R(x - 1.3, y - 1.3, w + 2.6, h + 2.6, bez || "#e5e7eb", 1.5) + R(x, y, w, h, bg); for (let i = 0; i < n; i++) { const sx = x + 1 + (i * (w - 2)) / n, sw = (w - 2) / n - 0.8; s += R(sx, y + 1, sw, h - 2, ink, 0.4, ' opacity="0.45"') + [0.18, 0.36, 0.54].map((f, k) => C(sx + sw / 2, y + h * f, Math.min(sw * 0.26, 1.5), ["#a855f7", "#ec4899", "#3b82f6"][(i + k) % 3])).join("") + R(sx + sw * 0.25, y + h * 0.68, sw * 0.5, h * 0.2, "#ffffff", 0.3, ' opacity="0.55"'); } return s; };
     const cMeter = (x, y, w, h, n) => { let s = ""; for (let i = 0; i < n; i++) { const mx = x + (i * w) / n, mw = (w / n) * 0.62, lv = 0.35 + ((i * 29) % 50) / 100; s += R(mx, y, mw, h, "#2a2d31", 0.4) + R(mx + mw * 0.3, y + h * (1 - lv * 0.8), mw * 0.4, h * lv * 0.7, "#22c55e") + R(mx + mw * 0.3, y + h * (1 - lv * 0.8), mw * 0.4, h * 0.05, "#facc15"); } return s; };
     switch (type) {
+      // Enceintes, vues de face aux vraies proportions (Eddy 20/12 : « le plus proche de l'original pour qu'on reconnaisse »), d'après les photos
+      // des fabricants : L-Acoustics = caisse gris brun, haut cintré, grille noire à mailles fines, petit carré doré du logo en bas à droite ;
+      // Meyer Sound = caisse noire trapézoïdale (le côté se voit), grille à trous hexagonaux (UPM, UPJunior) ou ronds serrés (ULTRA-X20),
+      // badge bleu en bas (ULTRA-X20 : au premier tiers bas). Marques écrites en texte, pas de logo copié.
+      case "x15": case "x8": {
+        const W = DEV_W[type], sag = type === "x15" ? 26 : 16, rim = type === "x15" ? 20 : 14, lg = type === "x15" ? 30 : 22;
+        const body = `M0 ${sag + 30} Q0 ${sag} 30 ${sag * 0.75} Q${W / 2} -${sag * 0.6} ${W - 30} ${sag * 0.75} Q${W} ${sag} ${W} ${sag + 30} L${W} ${H - 22} Q${W} ${H} ${W - 22} ${H - 2} Q${W / 2} ${H - 12} 22 ${H - 2} Q0 ${H} 0 ${H - 22}Z`;
+        const g = `M${rim} ${sag + 30} Q${rim} ${sag + rim * 0.7} ${rim + 24} ${sag * 0.75 + rim * 0.8} Q${W / 2} ${rim - sag * 0.6} ${W - rim - 24} ${sag * 0.75 + rim * 0.8} Q${W - rim} ${sag + rim * 0.7} ${W - rim} ${sag + 30} L${W - rim} ${H - rim - 14} Q${W / 2} ${H - rim - 22} ${rim} ${H - rim - 14}Z`;
+        return `<defs><pattern id="spkMeshL" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#1b1b1c"/><circle cx="3" cy="3" r="1.3" fill="#0a0a0b"/></pattern></defs>` +
+          `<path d="${body}" fill="#57514c"/><path d="${body}" fill="none" stroke="#3a3632" stroke-width="3"/>` +
+          `<path d="${g}" fill="url(#spkMeshL)" stroke="#121213" stroke-width="2"/>` +
+          `<path d="${g}" fill="none" stroke="#6b645d" stroke-width="1.2" opacity="0.5" transform="translate(0 -2)"/>` +
+          R(W - rim - 26 - lg, H - rim - 30 - lg, lg, lg, "#c9b38a", 2) + `<path d="M${W - rim - 26 - lg * 0.78} ${H - rim - 30 - lg * 0.82} V${H - rim - 30 - lg * 0.18} H${W - rim - 26 - lg * 0.22}" fill="none" stroke="#2a2622" stroke-width="${(lg * 0.16).toFixed(1)}"/>`;
+      }
+      case "upm": case "upj": case "ux20": {
+        const W = DEV_W[type], side = type === "upj" ? 14 : 10, top = type === "upj" ? 14 : 10, hex = type !== "ux20";
+        const hs = type === "upj" ? 11 : type === "upm" ? 9 : 5;
+        const pat = hex
+          ? `<pattern id="spkHex${type}" width="${hs}" height="${(hs * 1.732).toFixed(2)}" patternUnits="userSpaceOnUse"><rect width="${hs}" height="${(hs * 1.732).toFixed(2)}" fill="#2c2d2f"/>${[[hs / 2, hs * 0.433], [0, hs * 1.299], [hs, hs * 1.299]].map(([x, y]) => `<polygon points="${[0, 60, 120, 180, 240, 300].map((a) => `${(x + Math.cos((a * Math.PI) / 180) * hs * 0.42).toFixed(2)},${(y + Math.sin((a * Math.PI) / 180) * hs * 0.42).toFixed(2)}`).join(" ")}" fill="#08090a"/>`).join("")}</pattern>`
+          : `<pattern id="spkHex${type}" width="${hs}" height="${hs}" patternUnits="userSpaceOnUse"><rect width="${hs}" height="${hs}" fill="#303134"/><circle cx="${hs / 2}" cy="${hs / 2}" r="${hs * 0.36}" fill="#0b0c0d"/></pattern>`;
+        const by = type === "ux20" ? H * 0.82 : H - top - 30, bw = Math.min(W * 0.42, 74), bh = bw * 0.34, bx = type === "upm" ? W * 0.3 - bw / 2 : W / 2 - bw / 2;
+        return `<defs>${pat}</defs>` + R(0, 0, W, H, "#18191a", 4) + R(0, 0, side, H, "#2a2b2d", 3) + R(W - side * 0.6, 0, side * 0.6, H, "#0f1011", 2) + R(0, 0, W, top * 0.7, "#2f3032", 3) +
+          R(side, top, W - side * 1.6, H - top * 2, `url(#spkHex${type})`, 2, ' stroke="#0c0c0d" stroke-width="2"') +
+          R(bx, by, bw, bh, "#14254a", 1.5) + R(bx + 1.2, by + 1.2, bh - 2.4, bh - 2.4, "#e8eef6", 1) + `<path d="M${bx + bh * 0.25} ${by + bh * 0.72} l${bh * 0.25} -${bh * 0.42} l${bh * 0.25} ${bh * 0.42}" fill="none" stroke="#2563eb" stroke-width="${(bh * 0.12).toFixed(1)}"/>` +
+          R(bx + bh, by + 1.2, bw - bh - 1.2, bh - 2.4, "#2d6fb7", 1) + T(bx + bh + (bw - bh) / 2, by + bh * 0.47, "MEYER", bh * 0.3, "#fff", 800, 0.5, "middle") + T(bx + bh + (bw - bh) / 2, by + bh * 0.8, "SOUND", bh * 0.24, "#dbe7f5", 700, 0.8, "middle");
+      }
       // SD-Rack : 10 U, panneau de contrôle et 2 alimentations en haut, 14 cartes verticales de 8 XLR (entrées puis sorties)
       case "sd": {
         let s = ears() + face("#1f2327") + R(18, 6, 447, 104, "#2c3136", 3);
@@ -10262,7 +10296,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const hs = hfDevs().filter((d) => !placed.has("hf:" + d.id));
     if (hs.length) h += `<optgroup label="HF (récepteurs, émetteurs)">${hs.map((d) => `<option value="hf|${d.id}">${esc(d.nom)} · ${rpDefaultU("hf", d.id)} U</option>`).join("")}</optgroup>`;
     if (xs.length) h += `<optgroup label="Synoptique">${xs.map((x) => `<option value="extra|${x.id}">${esc(x.nom || "Élément")}</option>`).join("")}</optgroup>`;
-    h += `<optgroup label="Nouvel appareil (ajouté au synoptique)">${Object.entries(EXTRA_MODELS).map(([k, m]) => `<option value="newx|${k}">${esc(m.t)} · ${Math.max(1, Math.round((DEV_H[k] || 44.45) / 44.45))} U</option>`).join("")}</optgroup>`;
+    h += `<optgroup label="Nouvel appareil (ajouté au synoptique)">${Object.entries(EXTRA_MODELS).filter(([, m]) => !m.spk).map(([k, m]) => `<option value="newx|${k}">${esc(m.t)} · ${Math.max(1, Math.round((DEV_H[k] || 44.45) / 44.45))} U</option>`).join("")}</optgroup>`;
     const grp = {}; RP_FREE.forEach((f) => (grp[f[4] || "Autres"] = grp[f[4] || "Autres"] || []).push(f));
     h += Object.entries(grp).map(([g, L]) => `<optgroup label="${esc(g)}">${L.map(([k, t, u]) => `<option value="free|${k}">${esc(t)} · ${u} U</option>`).join("")}</optgroup>`).join("");
     return h;
@@ -11743,13 +11777,15 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     "Secteur tri": { c: "#dc2626", w: 3.5, d: "" },
     "Secteur mono": { c: "#3b82f6", w: 3.5, d: "" },
     Multipaire: { c: "#57534e", w: 5, d: "" },
+    HP: { c: "#9a3412", w: 3.5, d: "" },
     Autre: { c: "#9ca3af", w: 2, d: "" },
     "Word clock": { c: "#0f172a", w: 1.6, d: "2 3" }
   };
   const SYN_IX = 12;
-  const SYN_W = 220, SYN_ROW = 18, SYN_TOP = 46, SYN_FONT = `font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif"`;
+  const SYN_SPK_H = 96, SYN_W = 220, SYN_ROW = 18, SYN_TOP = 46, SYN_FONT = `font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif"`;
   function protoOfName(s) {
     s = String(s || "");
+    if (/speak\s*-?\s*on|\bnl\s*[48]\b|haut\s*-?\s*parleur/i.test(s)) return "HP";
     if (/opto|loop/i.test(s)) return "Optocore";
     if (/madi/i.test(s)) return "MADI";
     if (/dante/i.test(s)) return "Dante";
@@ -12090,6 +12126,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       });
     }
     S.nodes.filter((x) => !isHfExtra(x)).forEach((x) => out.push({ id: x.id, kind: "extra", title: x.nom || "Élément", sub: x.gen ? `${(CLK_GENS.find((g) => g[0] === x.gen.model) || CLK_GENS[2])[1]} · ${x.gen.freq || "48"} kHz · ${x.gen.outs || "?"} sorties WC` : x.type || (extraModel(x) ? EXTRA_MODELS[extraModel(x)].type : ""), ports: [], sugg: extraModel(x) ? EXTRA_MODELS[extraModel(x)].ports.map((p) => p[0]) : [], loop: x.loopId ? loopById(x.loopId) : null, ref: x }));
+    // Enceintes : dessin de face en grand sur la boîte, et « marque modèle » en sous-titre (le nom reste libre : « Front fill jardin »…)
+    out.forEach((n) => { if (n.kind !== "extra" || !isSpk(n.ref)) return; const m = EXTRA_MODELS[extraModel(n.ref)]; n.spk = extraModel(n.ref); n.sub = `${m.br} ${m.nom}${n.ref.type && n.ref.type !== m.type ? " · " + n.ref.type : ""}`; });
     // Rack HF mis au synoptique : un seul bloc (ses récepteurs, émetteurs, splitters… se câblent dans HF › Câblage HF) ;
     // on le relie comme un appareil (console, réseau, secteur) et sa ligne « Câblage HF ▸ » ouvre le rack dans Câblage HF
     (S.hfRacks || []).forEach((cid) => { const c = rpState().cases.find((q) => q.id === cid), nh = c ? rpCaseHf(c) : 0; if (!nh) return;
@@ -12116,7 +12154,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       n.ports.push({ nom: "Replier les voies ▴", proto: "", n: "", sum: true, bxfold: true, exp: "" });
     }); }
     // Alimentation montrée : chaque appareil a ses arrivées secteur (le SD Rack en a deux : une en direct, l'autre par l'onduleur)
-    if (!hidePow) out.forEach((n) => { if (n.kind === "plaque" || n.kind === "boite") return; const ins = devType(n) === "sd" || (n.kind === "rack" && /sd\s*-?\s*rack/i.test(n.title)) ? ["Secteur", "Secteur 2"] : ["Secteur"]; ins.forEach((nom) => { if (!n.ports.some((p) => portKey(p.nom) === portKey(nom))) n.ports.push({ nom, proto: "Secteur mono", n: "" }); }); });
+    if (!hidePow) out.forEach((n) => { if (n.kind === "plaque" || n.kind === "boite" || (n.kind === "extra" && (EXTRA_MODELS[extraModel(n.ref)] || {}).pas)) return; const ins = devType(n) === "sd" || (n.kind === "rack" && /sd\s*-?\s*rack/i.test(n.title)) ? ["Secteur", "Secteur 2"] : ["Secteur"]; ins.forEach((nom) => { if (!n.ports.some((p) => portKey(p.nom) === portKey(nom))) n.ports.push({ nom, proto: "Secteur mono", n: "" }); }); });
     // Flight rack où l'appareil est rangé (plan de rack) : étiquette de couleur sur la boîte, pour voir ce qui est ensemble
     const cases = rpState().cases;
     out.forEach((n) => { const k = cases.findIndex((c) => (c.items || []).some((it) => (n.kind === "plaque" ? it.id === n.id : it.ref === n.id)) || (n.kind === "hfrack" && c.id === n.hfc)); if (k >= 0) n.fr = { nom: cases[k].nom || `Rack ${k + 1}`, col: SYN_FR_COLS[k % SYN_FR_COLS.length], k }; });
@@ -12129,7 +12167,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     out.forEach((n) => { n.w = Math.max(SYN_W, Math.min(340, Math.ceil(SYN_IX + Math.max(synTextW(n.title, 14, 700) + (n.loop ? 82 : 66), synTextW(n.sub, 11) + 16))));
       // Façade de l'appareil en bandeau en haut, aux vraies proportions (40 px de haut au plus)
       const ph = n.kind === "rack" ? (rackById(n.id) || {}).photo : n.kind === "extra" ? n.ref.photo : (S.cons[n.cons] || {}).photo;
-      n.ih = n.kind === "boite" ? 0 : ph ? 40 : Math.min(40, Math.round(((n.w - 20) * (DEV_H[devType(n)] || 44.45)) / (DEV_W[devType(n)] || 483))); n.dy = n.ih + 8;
+      n.ih = n.kind === "boite" ? 0 : n.spk && !ph ? SYN_SPK_H : ph ? 40 : Math.min(40, Math.round(((n.w - 20) * (DEV_H[devType(n)] || 44.45)) / (DEV_W[devType(n)] || 483))); n.dy = n.ih + 8;
       n.h = n.dy + (n.ports.length ? SYN_TOP + n.ports.length * SYN_ROW + 6 : 52); });
     return out;
   }
@@ -13215,7 +13253,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       ${n.fr && !n.frIn ? (() => { const t = "▤ " + synFit(n.fr.nom, n.w - 40, 10, 700), w = synTextW(t, 10, 700) + 14; return `<g pointer-events="none"><rect x="10" y="-9" width="${w.toFixed(0)}" height="17" rx="8.5" fill="${n.fr.col}"/><text x="17" y="3.5" font-size="10" font-weight="700" fill="#fff">${esc(t)}</text><title>Flight rack ${esc(n.fr.nom)}</title></g>`; })() : ""}
       ${n.ih ? devImg(n, n.w - 20, n.ih, 10, 8) : ""}<g transform="translate(0 ${n.dy || 0})">
       ${n.loop ? `<circle cx="${n.w - 13}" cy="15" r="5" fill="${PROTOS.Optocore.c}"><title>Sur ${esc(n.loop.nom || "la loop")}</title></circle>` : ""}
-      ${n.kind === "plaque" || n.kind === "boite" ? "" : (() => { const c = clkOf(n), t = CLK_SHORT[c.src] || "?"; return `<text x="${n.w - (n.loop ? 24 : 10)}" y="19" font-size="9" text-anchor="end" font-family="ui-monospace, Menlo, monospace" font-weight="700" fill="${c.src ? (con ? "#d1d5db" : "#6b7280") : "#b91c1c"}">⏱ ${t}</text>`; })()}
+      ${n.kind === "plaque" || n.kind === "boite" || n.spk ? "" : (() => { const c = clkOf(n), t = CLK_SHORT[c.src] || "?"; return `<text x="${n.w - (n.loop ? 24 : 10)}" y="19" font-size="9" text-anchor="end" font-family="ui-monospace, Menlo, monospace" font-weight="700" fill="${c.src ? (con ? "#d1d5db" : "#6b7280") : "#b91c1c"}">⏱ ${t}</text>`; })()}
       <text x="${SYN_IX}" y="20" font-size="14" font-weight="700" fill="${ink}">${esc(title)}</text>
       ${s ? `<text x="${SYN_IX}" y="36" font-size="11" fill="${sub}">${esc(s)}</text>` : ""}${ports}</g>
       ${on ? `<g class="lkh" transform="translate(${n.w + 6} ${Math.min(n.h / 2, 26) - 13})"><circle cx="13" cy="13" r="13" fill="#111827"/><path d="M13 7v12M7 13h12" stroke="#fce694" stroke-width="2.4" stroke-linecap="round"/><title>Tirer une liaison vers un autre appareil (ou toucher puis toucher l'appareil d'arrivée)</title></g>` : ""}</g>`;
@@ -13397,13 +13435,15 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   // pg (PDF) : { refs } = numéro de folio de chaque zone (vue d'ensemble) ; { nodes, links, all } = un folio (appareils d'une zone, bornières de renvoi)
   function synSvg(forExport, pg) {
-    const sub = pg && pg.nodes, nodes = sub ? pg.nodes : synPlace(synNodes()), bgs = synBgList(), bgb = sub ? [] : bgs.map(synBgBox); if (!nodes.length && !bgb.length) return "";
-    if (!sub) synVia(nodes);
+    const sub = pg && pg.nodes, nodes0 = sub ? pg.nodes : synPlace(synNodes()), bgs = synBgList(), bgb = sub ? [] : bgs.map(synBgBox); if (!nodes0.length && !bgb.length) return "";
+    if (!sub) synVia(nodes0);
+    // Enceintes : leur dessin et leur nom, sans boîte, aussi en affichage détaillé (Eddy 20/12 : « ça prend trop de place les carrés autour »)
+    const nodes = !sub && synGlobOn() ? nodes0 : synSpkDots(nodes0);
     // Sur un folio : seulement les zones dessinées à la main qui entourent un de ses appareils (sinon le cadre étendrait la page)
     const inZ = (z) => nodes.some((n) => { const [x, y] = synCenter(n); return x > z.x && x < z.x + z.w && y > z.y && y < z.y + z.h; });
     (synState().zones || []).forEach((z) => { if (![z.x, z.y].every((v) => Number.isFinite(v))) Object.assign(z, synZoneSpot(+z.w || 420, +z.h || 260)); if (!(z.w > 0)) z.w = 420; if (!(z.h > 0)) z.h = 260; }); // zone posée sans appareil avant le correctif : hors du dessin
     // Affichage global : pastilles à la place des appareils, fiches en marge
-    const glob = !sub && nodes.length > 0 && synGlobOn(), dots = glob ? synDots(nodes) : null, nums = glob ? synDotNums(dots) : null, fiches = glob ? synFiches(nodes, dots, bgb, nums) : null;
+    const glob = !sub && nodes.length > 0 && synGlobOn(), dots = glob ? synDots(nodes) : null, nums = glob ? synDotNums(dots) : null, fiches = glob ? synFiches(nodes.filter((n) => !n.spk), dots, bgb, nums) : null;
     const zones = (synState().zones || []).filter((z) => !sub || inZ(z)), frames = glob ? [] : synFrames(nodes), az = synAutoZones(glob ? dots : nodes, frames, zones), boxes = [...(glob ? [...dots, ...fiches] : nodes), ...zones, ...az, ...frames.map((f) => ({ ...f, y: f.y - 12, h: f.h + 12 })), ...bgb];
     const refs = (pg && pg.refs) || null;
     // Câbles d'abord : le cadre du dessin englobe aussi ceux qui font le tour par l'extérieur (sinon ils sortaient de la page)
@@ -13434,7 +13474,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     })();
     const W = Math.max(x1 - x0, lx - x0), H = y1 - top;
     const size = forExport ? `width="${Math.round(W * 1.5)}" height="${Math.round(H * 1.5)}"` : `width="${Math.round(W * synZoom)}" height="${Math.round(H * synZoom)}"`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${synBgMarkup(bgs, forExport)}${legend}${legX}<g id="synZones">${az.map(synAutoZoneMarkup).join("")}${zones.map((z) => synZoneMarkup(z, forExport)).join("")}${frames.map(synFrameMarkup).join("")}</g>${glob ? `<g id="synLeads" pointer-events="none">${dots.map((d, i) => synLeadMarkup(d, fiches.find((f) => f.id === d.id))).join("")}</g>` : ""}<g id="synEdges">${edges}</g><g id="synTags" pointer-events="none">${az.map((z) => synAutoZoneTag(z, refs && refs.get(z.nom))).join("")}${frames.map(synFrameTag).join("")}</g>${glob ? `<g id="synFiches">${fiches.map((f) => synFicheMarkup(f, forExport)).join("")}</g><g id="synNodes">${dots.map((d) => synDotMarkup(d, forExport)).join("")}</g>` : `<g id="synNodes">${/* boîtier déplié au-dessus des voisins */ [...nodes].sort((a, b) => (a.kind === "boite" && synBxOpen(a.id)) - (b.kind === "boite" && synBxOpen(b.id))).map((n) => synNodeMarkup(n, forExport)).join("")}</g>`}<g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${synBgMarkup(bgs, forExport)}${legend}${legX}<g id="synZones">${az.map(synAutoZoneMarkup).join("")}${zones.map((z) => synZoneMarkup(z, forExport)).join("")}${frames.map(synFrameMarkup).join("")}</g>${glob ? `<g id="synLeads" pointer-events="none">${dots.filter((d) => fiches.some((f) => f.id === d.id)).map((d) => synLeadMarkup(d, fiches.find((f) => f.id === d.id))).join("")}</g>` : ""}<g id="synEdges">${edges}</g><g id="synTags" pointer-events="none">${az.map((z) => synAutoZoneTag(z, refs && refs.get(z.nom))).join("")}${frames.map(synFrameTag).join("")}</g>${glob ? `<g id="synFiches">${fiches.map((f) => synFicheMarkup(f, forExport)).join("")}</g><g id="synNodes">${dots.map((d) => synDotMarkup(d, forExport)).join("")}</g>` : `<g id="synNodes">${/* boîtier déplié au-dessus des voisins */ [...nodes].sort((a, b) => (a.kind === "boite" && synBxOpen(a.id)) - (b.kind === "boite" && synBxOpen(b.id))).map((n) => (n.spkDot ? synDotMarkup(n, forExport) : synNodeMarkup(n, forExport))).join("")}</g>`}<g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
   }
   // ---- Synoptique en folios (PDF A3) : une vue d'ensemble, puis une page par zone (FOH, Monitor, Plateau, car TV…) à une échelle lisible ----
   // Un câble qui continue dans une autre zone finit sur un bornier de renvoi « Vers PLATEAU · folio 3 », posé au bord de la page du côté
@@ -13632,23 +13672,33 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   // Les appareils vus comme des pastilles (pour le tracé des câbles, les étiquettes, le cadre de sélection) ; n.full = l'appareil
   // Pastille = pilule à la largeur de son nom
+  // Enceinte : son dessin de face (3,6 × R de haut) et son nom dessous, sans boîte ; ses câbles arrivent au bord du dessin
+  function synSpkDot(n, R, fs) {
+    const [cx, cy] = synCenter(n), L = synDotLab(n), h = Math.round(R * 3.6), w = Math.max(8, Math.round((h * DEV_W[n.spk]) / DEV_H[n.spk])), t = synFit(L.t, R * 8, fs, 800);
+    return { ...n, ports: [], fr: null, frIn: false, ih: 0, dy: 0, x: cx - w / 2, y: cy - h / 2, w, h, dot: true, spkDot: true, R, fs, lab: t, labCp: "", full: n };
+  }
+  // Affichage détaillé : seules les enceintes sont réduites à leur dessin (72 px de haut)
+  const synSpkDots = (nodes) => nodes.map((n) => (n.spk && !n.dot ? synSpkDot(n, 20, 12) : n));
   function synDots(nodes) {
     if (!nodes.length || nodes[0].dot) return nodes;
     const R = synDotR(nodes), fs = Math.round(R * 0.95);
-    return nodes.map((n) => { const [cx, cy] = synCenter(n), L = synDotLab(n), t = synFit(L.t, R * 8, fs, 800), w = Math.max(2 * R, Math.round(synTextW(t, fs, 800) + (L.cp ? synTextW(L.cp, fs * 0.7, 700) + R * 0.4 : 0) + R * 1.1));
+    return nodes.map((n) => { const [cx, cy] = synCenter(n), L = synDotLab(n);
+      // Enceinte : son dessin de face à la place de la pastille (3,6 × le rayon de haut), son nom dessous
+      if (n.spk) return synSpkDot(n, R, Math.round(fs * 0.8));
+      const t = synFit(L.t, R * 8, fs, 800), w = Math.max(2 * R, Math.round(synTextW(t, fs, 800) + (L.cp ? synTextW(L.cp, fs * 0.7, 700) + R * 0.4 : 0) + R * 1.1));
       return { ...n, ports: [], fr: null, frIn: false, ih: 0, dy: 0, x: cx - w / 2, y: cy - R, w, h: 2 * R, dot: true, R, fs, lab: t, labCp: L.cp, full: n }; });
   }
-  const synHitNodes = () => { const ns = synPlace(synNodes()); return synGlobOn() ? synDots(ns) : ns; };
+  const synHitNodes = () => { const ns = synPlace(synNodes()); return synGlobOn() ? synDots(ns) : synSpkDots(ns); };
   // Ordre des pastilles (rangement des fiches) : l'ordre de lecture du plan (de haut en bas, puis de gauche à droite)
   function synDotNums(dots) {
-    const R = dots.length ? dots[0].R : 20, row = (d) => Math.round((d.y + R) / (R * 3));
+    const R = dots.length ? dots[0].R : 20, row = (d) => Math.round((d.y + d.h / 2) / (R * 3));
     return new Map([...dots].sort((a, b) => row(a) - row(b) || a.x + a.w / 2 - (b.x + b.w / 2)).map((d, i) => [d.id, i + 1]));
   }
   // Fiches en marge : à gauche du plan pour les pastilles de sa moitié gauche, à droite pour les autres, dans l'ordre des numéros
   // à hauteur de leur pastille quand la place est libre
   function synFiches(nodes, dots, bgb, nums) {
     const all = [...dots, ...bgb], X0 = Math.min(...all.map((b) => b.x)), X1 = Math.max(...all.map((b) => b.x + b.w)), mid = (X0 + X1) / 2;
-    const R = dots[0].R, G = 70 + R, byId = new Map(dots.map((d) => [d.id, d])), cy = (n) => byId.get(n.id).y + R, cx = (n) => byId.get(n.id).x + byId.get(n.id).w / 2;
+    const R = dots[0].R, G = 70 + R, byId = new Map(dots.map((d) => [d.id, d])), cy = (n) => byId.get(n.id).y + byId.get(n.id).h / 2, cx = (n) => byId.get(n.id).x + byId.get(n.id).w / 2;
     const out = [];
     [nodes.filter((n) => cx(n) < mid), nodes.filter((n) => cx(n) >= mid)].forEach((L, side) => {
       let y = -Infinity;
@@ -13658,13 +13708,15 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   function synDotMarkup(d, forExport) {
     const on = !forExport && (synSel === d.id || synMulti.has(d.id)), R = d.R, tdim = !forExport && synTr && !synTr.nodes.has(d.id);
+    if (d.spkDot) { const n = d.full, cx = n.w / 2, cy = n.h / 2, x0 = cx - d.w / 2, y0 = cy - d.h / 2;
+      return `<g class="nd dot spk${on ? " on" : ""}" data-nid="${esc(d.id)}" transform="translate(${n.x} ${n.y})"${tdim ? ' opacity="0.3"' : ""}>${on ? `<rect x="${x0 - 6}" y="${y0 - 6}" width="${d.w + 12}" height="${d.h + 12}" rx="6" fill="none" stroke="#111827" stroke-width="3"/>` : ""}${devImg(n, d.w, d.h, x0, y0)}<text x="${cx}" y="${y0 + d.h + d.fs + 4}" text-anchor="middle" font-size="${d.fs}" font-weight="800" fill="#111827" stroke="#fff" stroke-width="${Math.max(3, d.fs * 0.3).toFixed(1)}" paint-order="stroke" stroke-linejoin="round" ${SYN_FONT}>${esc(d.lab)}</text>${forExport ? "" : `<title>${esc(n.title)} · ${esc(n.sub)}</title>`}${on ? `<g class="lkh" transform="translate(${x0 + d.w + 8} ${cy - 13})"><circle cx="13" cy="13" r="13" fill="#111827"/><path d="M13 7v12M7 13h12" stroke="#fce694" stroke-width="2.4" stroke-linecap="round"/><title>Tirer une liaison vers un autre appareil (ou toucher puis toucher l'appareil d'arrivée)</title></g>` : ""}</g>`; }
     const n = d.full, cx = n.w / 2, cy = n.h / 2, x0 = cx - d.w / 2, sw = Math.max(3, R * 0.17);
     const lab = `${esc(d.lab)}${d.labCp ? `<tspan dx="${(R * 0.4).toFixed(1)}" font-size="${Math.round(d.fs * 0.7)}" font-weight="700" fill="#fce694">${esc(d.labCp)}</tspan>` : ""}`;
     return `<g class="nd dot${on ? " on" : ""}" data-nid="${esc(d.id)}" transform="translate(${n.x} ${n.y})"${tdim ? ' opacity="0.3"' : ""}>${on ? `<rect x="${x0 - 7}" y="${cy - R - 7}" width="${d.w + 14}" height="${2 * R + 14}" rx="${R + 7}" fill="none" stroke="#111827" stroke-width="3"/>` : ""}<rect x="${x0}" y="${cy - R}" width="${d.w}" height="${2 * R}" rx="${R}" fill="#373737" stroke="${n.cp ? "#fff" : "#fce694"}" stroke-width="${sw.toFixed(1)}"${n.cp ? ' stroke-dasharray="5 3"' : ""}/><text x="${cx}" y="${cy}" dominant-baseline="central" text-anchor="middle" font-size="${d.fs}" font-weight="800" fill="#fff" ${SYN_FONT}>${lab}</text>${forExport ? "" : `<title>${esc(n.title)}</title>`}${on ? `<g class="lkh" transform="translate(${x0 + d.w + 8} ${cy - 13})"><circle cx="13" cy="13" r="13" fill="#111827"/><path d="M13 7v12M7 13h12" stroke="#fce694" stroke-width="2.4" stroke-linecap="round"/><title>Tirer une liaison vers un autre appareil (ou toucher puis toucher l'appareil d'arrivée)</title></g>` : ""}</g>`;
   }
   // Fiche en marge : la boîte complète de l'appareil (prises, patch…) ; on y tire aussi les câbles de prise à prise
   const synFicheMarkup = (f, forExport) => synNodeMarkup(f, forExport).replace(/^<g class="nd/, '<g class="ndf');
-  const synLeadMarkup = (d, f) => { const cx = d.x + d.w / 2, cy = d.y + d.R, ex = f.fside ? f.x : f.x + f.w, ey = f.y + 20; return `<path data-ld="${esc(d.id)}" d="M${cx.toFixed(1)} ${cy.toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="#5b8a99" stroke-width="1.4" stroke-dasharray="5 5"/>`; };
+  const synLeadMarkup = (d, f) => { const cx = d.x + d.w / 2, cy = d.y + d.h / 2, ex = f.fside ? f.x : f.x + f.w, ey = f.y + 20; return `<path data-ld="${esc(d.id)}" d="M${cx.toFixed(1)} ${cy.toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="#5b8a99" stroke-width="1.4" stroke-dasharray="5 5"/>`; };
   // Panneau d'un appareil : ce synoptique (retirer d'ici, amener ce qui y est relié)
   function synViewNodeHtml(n) {
     const many = (state.syn && state.syn.views || []).length > 0, nb = synNeighOff(n.id).length;
@@ -13676,8 +13728,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function synAddShowFill() {
     const t = $("#synAddShow"); if (!t) return;
     const off = [...synOff.values()]; t.hidden = !off.length; if (!off.length) return;
-    const G = [["console", "Consoles"], ["rack", "Racks et I/O"], ["extra", "Éléments"], ["plaque", "Plaques et éclatés"], ["boite", "Boîtiers"], ["hfrack", "Racks HF"]];
-    t.innerHTML = `<option value="">+ Appareil du dossier</option><option value="*all">Tous (${off.length})</option>` + G.map(([k, lab]) => { const L = off.filter((n) => n.kind === k); return L.length ? `<optgroup label="${lab}">${L.map((n) => { const w = synViewOf(n.id); return `<option value="${esc(n.id)}">${esc(n.title)}${w ? ` (${esc(w)})` : ""}</option>`; }).join("")}</optgroup>` : ""; }).join("");
+    const G = [["console", "Consoles"], ["rack", "Racks et I/O"], ["extra", "Éléments"], ["spk", "Enceintes"], ["plaque", "Plaques et éclatés"], ["boite", "Boîtiers"], ["hfrack", "Racks HF"]];
+    t.innerHTML = `<option value="">+ Appareil du dossier</option><option value="*all">Tous (${off.length})</option>` + G.map(([k, lab]) => { const L = off.filter((n) => (n.spk ? "spk" : n.kind) === k); return L.length ? `<optgroup label="${lab}">${L.map((n) => { const w = synViewOf(n.id); return `<option value="${esc(n.id)}">${esc(n.title)}${w ? ` (${esc(w)})` : ""}</option>`; }).join("")}</optgroup>` : ""; }).join("");
   }
   // Nouveau synoptique : vide, avec la sélection, une zone de la disposition, ou une copie de celui affiché
   function synViewNew(how) {
@@ -13752,7 +13804,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const all = synNodes(true), name = (id) => (all.find((x) => x.id === id) || {}).title || "?";
     const loopSel = (cur) => `<label>Loop<select data-sp="loop"><option value="">Hors loop</option>${loops().map((L) => `<option value="${L.id}"${cur && cur.id === L.id ? " selected" : ""}>${esc(L.nom)}</option>`).join("")}</select></label>`;
     side.innerHTML = `<h3>${esc(n.title)}</h3>${n.sub ? `<p class="hint" style="margin:0 0 8px">${esc(n.sub)}</p>` : ""}
-      ${n.kind === "extra" ? `<label>Nom<input type="text" data-sp="nom" value="${esc(n.ref.nom || "")}" autocomplete="off" data-suggest="dlBqSyn"></label>${n.ref.gen ? `<label>Modèle<select data-sp="gmodel">${CLK_GENS.map(([k, t]) => `<option value="${k}"${n.ref.gen.model === k ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label><div class="row2"><label>Fréquence<select data-sp="gfreq">${["44.1", "48", "88.2", "96"].map((f) => `<option${String(n.ref.gen.freq) === f ? " selected" : ""}>${f}</option>`).join("")}</select></label><label>Sorties WC<input type="number" min="1" max="64" data-sp="gouts" value="${n.ref.gen.outs || ""}"></label></div><p class="hint" style="margin:0 0 8px">${n.wcUsed || 0} départ${(n.wcUsed || 0) > 1 ? "s" : ""} word clock utilisé${(n.wcUsed || 0) > 1 ? "s" : ""}. Choisis « Word clock depuis ${esc(n.title)} » dans le tableau Horloge pour chaque appareil branché dessus.</p>` : `<label>Modèle<select data-sp="xmodel"><option value="">Autre (façade selon le type)</option>${Object.entries(EXTRA_MODELS).map(([k, m]) => `<option value="${k}"${extraModel(n.ref) === k ? " selected" : ""}>${esc(m.t)}</option>`).join("")}</select></label><label>Type<input type="text" data-sp="type" value="${esc(n.ref.type || "")}" placeholder="${esc(extraModel(n.ref) ? EXTRA_MODELS[extraModel(n.ref)].type : "Switch, ordinateur record…")}"></label>${extraModel(n.ref) ? `<p class="hint" style="margin:0 0 8px">Ports proposés dans les liaisons : ${EXTRA_MODELS[extraModel(n.ref)].ports.map((p) => esc(p[0])).join(", ")}.</p>` : ""}${loopSel(n.loop)}`}` : ""}
+      ${n.kind === "extra" ? `<label>Nom<input type="text" data-sp="nom" value="${esc(n.ref.nom || "")}" autocomplete="off" data-suggest="dlBqSyn"></label>${n.ref.gen ? `<label>Modèle<select data-sp="gmodel">${CLK_GENS.map(([k, t]) => `<option value="${k}"${n.ref.gen.model === k ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label><div class="row2"><label>Fréquence<select data-sp="gfreq">${["44.1", "48", "88.2", "96"].map((f) => `<option${String(n.ref.gen.freq) === f ? " selected" : ""}>${f}</option>`).join("")}</select></label><label>Sorties WC<input type="number" min="1" max="64" data-sp="gouts" value="${n.ref.gen.outs || ""}"></label></div><p class="hint" style="margin:0 0 8px">${n.wcUsed || 0} départ${(n.wcUsed || 0) > 1 ? "s" : ""} word clock utilisé${(n.wcUsed || 0) > 1 ? "s" : ""}. Choisis « Word clock depuis ${esc(n.title)} » dans le tableau Horloge pour chaque appareil branché dessus.</p>` : `<label>Modèle<select data-sp="xmodel"><option value="">${n.spk ? "Autre élément (plus une enceinte)" : "Autre (façade selon le type)"}</option>${Object.entries(EXTRA_MODELS).filter(([, m]) => !!m.spk === !!n.spk).map(([k, m]) => `<option value="${k}"${extraModel(n.ref) === k ? " selected" : ""}>${esc(m.t)}</option>`).join("")}</select></label><label>Type<input type="text" data-sp="type" value="${esc(n.ref.type || "")}" placeholder="${esc(extraModel(n.ref) ? EXTRA_MODELS[extraModel(n.ref)].type : "Switch, ordinateur record…")}"></label>${extraModel(n.ref) ? `<p class="hint" style="margin:0 0 8px">Ports proposés dans les liaisons : ${EXTRA_MODELS[extraModel(n.ref)].ports.map((p) => esc(p[0])).join(", ")}.</p>` : ""}${n.spk ? "" : loopSel(n.loop)}`}` : ""}
       ${n.kind === "console" ? (n.cons === "ALL" ? "" : `<label>Nom<input type="text" data-sp="cnom" value="${esc(consLabel(n.cons))}" placeholder="${esc(consLabel0(n.cons))}" autocomplete="off"></label>`) + `<label>Modèle<input type="text" data-sp="cmodel" value="${esc((S.cons[n.cons] || {}).model || "")}" placeholder="ex. DiGiCo SD7" data-suggest="dlConsModelSyn" autocomplete="off"></label><datalist id="dlConsModelSyn">${consSugg().map(optFiche).join("")}</datalist>` + loopSel(n.loop) : ""}
       ${n.kind === "plaque" ? (() => { const b = synPatchBox(n, synLastNodes || nodes || [n]); return b ? `<p class="hint" style="margin:0">Patch du multi · ${esc(boxName(b))}</p>${synPatchOl(b)}<div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-spbox="${esc(b.id)}">Voir dans Boîtiers</button></div>` : ""; })() : ""}
       ${n.kind === "plaque" ? (() => { const f = rpFind(n.id), it = f ? f.it : rpLoose().find((x) => x.id === n.id); if (!it) return ""; if (isEcl(it)) return `<label>Nom<input type="text" data-sp="pnom" value="${esc(it.label || "")}" placeholder="${esc(rpLabel({ free: it.free }))}" autocomplete="off"></label><label>Attaché dans le rack<select data-sp="pecl"><option value="">Pas rangé</option>${rpState().cases.map((c) => `<option value="${c.id}"${it.case === c.id ? " selected" : ""}>${esc(c.nom || "Rack")}</option>`).join("")}</select></label><p class="hint" style="margin:0 0 8px">Un éclaté est un câble : il ne prend pas d'U, il est attaché dans le flight rack (garcette).</p>`;
@@ -13761,7 +13813,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       ${n.kind === "boite" ? (() => { const b = boxById(n.box); if (!b) return "";
         return `${n.cp ? `<p class="hint" style="margin:0 0 4px">Recopie (link) de ${esc(boxTitle(b))} : même patch, ses propres câbles.</p><div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-spbxmain title="Celui-ci devient le boîtier principal (trait plein) ; l'actuel repasse en recopie (link). Rien ne bouge">En faire le principal</button></div>` : ""}<p class="hint" style="margin:0">Patch du boîtier</p>${synPatchOl(b)}<div class="actions" style="margin:0 0 8px;flex-wrap:wrap;gap:4px"><button class="btn small" type="button" data-spbox="${esc(b.id)}">Voir dans Boîtiers</button><button class="btn small" type="button" data-spbxopen title="Une prise par voie dans le schéma, pour tirer des liaisons d'un boîtier à l'autre ; replié, ces liaisons sont masquées">${synBxOpen(n.id) ? "Replier les voies" : "Déplier les voies"}</button><button class="btn small" type="button" data-spbxcp title="Le même boîtier une fois de plus au synoptique, avec ses propres câbles (link, split…). Ou maintiens Alt et fais-le glisser">Poser une recopie (link)</button>${n.cp ? `<button class="btn small" type="button" data-spbxorig>Voir le principal</button>${/~/.test(n.id) ? `<button class="btn small danger" type="button" data-spbxdel>Supprimer la recopie</button>` : ""}` : ""}</div>`; })() : ""}
       ${n.ports.some((p) => !p.sum) ? `<p class="hint" style="margin:0">Ports</p><ul>${n.ports.filter((p) => !p.sum).map((p) => `<li><span class="synsw" style="background:${(PROTOS[p.proto] || PROTOS.Autre).c}"></span>${esc(p.nom)} <span class="hint">${esc([p.proto, p.n].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>` : ""}
-      ${(() => { const { warn } = synClock(all), c = clkOf(n), F = all.find((q) => q.id === c.from); return `<p class="hint" style="margin:8px 0 0">Horloge : <b>${esc((CLK_SRC.find((q) => q[0] === c.src) || CLK_SRC[0])[1].replace("…", ""))}${c.src === "wc" && F ? " " + esc(F.title) : ""}</b></p>${(warn.get(n.id) || []).map((t) => `<p class="hint warn" style="margin:2px 0">⚠ ${esc(t)}</p>`).join("")}${synLinkWarn(all).filter((w) => w.node === n.id).map((w) => `<p class="hint warn" style="margin:2px 0">⚠ ${esc(w.t)}</p>`).join("")}`; })()}
+      ${n.spk ? "" : (() => { const { warn } = synClock(all), c = clkOf(n), F = all.find((q) => q.id === c.from); return `<p class="hint" style="margin:8px 0 0">Horloge : <b>${esc((CLK_SRC.find((q) => q[0] === c.src) || CLK_SRC[0])[1].replace("…", ""))}${c.src === "wc" && F ? " " + esc(F.title) : ""}</b></p>${(warn.get(n.id) || []).map((t) => `<p class="hint warn" style="margin:2px 0">⚠ ${esc(t)}</p>`).join("")}${synLinkWarn(all).filter((w) => w.node === n.id).map((w) => `<p class="hint warn" style="margin:2px 0">⚠ ${esc(w.t)}</p>`).join("")}`; })()}
       <p class="hint" style="margin:8px 0 0">Liaisons (${ls.length})</p>${ls.length ? `<ul>${ls.map((l) => { const o = (l.a || {}).n === n.id ? l.b || {} : l.a || {}, me = (l.a || {}).n === n.id ? l.a : l.b; const ar = !l.dir ? "⇄" : synRecv(l, n.id) ? "←" : "→"; return `<li>${esc(me.p || "—")} ${ar} ${esc(name(o.n))}${o.p ? " · " + esc(o.p) : ""} <span class="hint">${esc(synLinkProto(l, all))}</span></li>`; }).join("")}</ul>` : ""}
       <div class="actions" style="margin-top:10px"><button class="btn small" type="button" data-splink>+ Liaison depuis ici</button>${S.pos[n.id] ? ` <button class="btn small" type="button" data-spauto>Remettre en place</button>` : ""}${n.kind === "plaque" && n.loose ? ` <button class="btn small danger" type="button" data-sppdel>Supprimer</button>` : ""}${n.kind === "extra" ? ` <button class="btn small danger" type="button" data-spdel>Supprimer</button>` : ""}</div>
       ${synViewNodeHtml(n)}`;
@@ -14167,6 +14219,18 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       synSel = x.id; synMulti.clear(); commit(true); notice(x.linked ? `${esc(x.nom)} est maintenant rangé dans le rack (l'élément « ${esc(lab)} » du plan de rack).` : `${esc(x.nom)} ajouté au synoptique (il reste à sa place dans le rack).`);
       requestAnimationFrame(() => { const nd = document.querySelector(`#synSvg g.nd[data-nid="${CSS.escape(x.id)}"]`); if (nd && nd.scrollIntoView) nd.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); });
     });
+    // « + Enceinte » : une enceinte dessinée (plan d'implantation), numérotée par modèle (« X8 #3 ») ; elle se pose au milieu de l'écran comme une zone
+    ["focus", "pointerdown"].forEach((ev) => $("#synAddSpk").addEventListener(ev, (e) => { const t = e.target; if (t.options.length > 1) return; const g = {}; Object.entries(EXTRA_MODELS).filter(([, m]) => m.spk).forEach(([k, m]) => (g[m.br] = g[m.br] || []).push([k, m])); t.insertAdjacentHTML("beforeend", Object.entries(g).map(([b, L]) => `<optgroup label="${esc(b)}">${L.map(([k, m]) => `<option value="${k}" title="${esc(m.t)}">${esc(m.nom)} · ${m.pas ? "passive" : "amplifiée"}</option>`).join("")}</optgroup>`).join("")); }));
+    $("#synAddSpk").addEventListener("change", (e) => { const k = e.target.value; e.target.value = ""; const m = EXTRA_MODELS[k]; if (!m || !m.spk) return;
+      const S = synState(), nums = S.nodes.filter((x) => extraModel(x) === k).map((x) => +((/#(\d+)\s*$/.exec(x.nom || "") || [])[1] || 0)), x = { id: nid(), nom: `${m.nom} #${Math.max(0, ...nums) + 1}`, model: k, type: "", loopId: "" };
+      S.nodes.push(x); synShowAdd([x.id]);
+      // Au milieu de l'écran (sur le plan de salle) ; une enceinte de plus se pose à côté de la précédente, pas dessus
+      const W = SYN_W, H = SYN_SPK_H + 60, sp = synZoneSpot(W, H);
+      if (Number.isFinite(sp.x) && Number.isFinite(sp.y)) { const g = synGlobOn(), ns = synLastNodes || [], py = Math.round(sp.y);
+        // global : centres à moins de 120 px ; détaillé : boîtes qui se touchent (marge 30 px)
+        const hit = (px) => ns.some((q) => q.id !== x.id && (g ? Math.hypot(q.x + q.w / 2 - (px + W / 2), q.y + q.h / 2 - (py + H / 2)) < 120 : px < q.x + q.w + 30 && px + W + 30 > q.x && py < q.y + q.h + 30 && py + H + 30 > q.y));
+        let px = Math.round(sp.x), k = 0; while (k++ < 60 && hit(px)) px += g ? 140 : 60; S.pos[x.id] = { x: px, y: py }; }
+      synSel = x.id; commit(true); });
     $("#synAddNode").addEventListener("click", () => { const x = { id: nid(), nom: "Switch Dante", type: "Réseau", loopId: "" }; synState().nodes.push(x); synShowAdd([x.id]); synSel = x.id; commit(true); const i = $('#synSide [data-sp="nom"]'); if (i) { i.focus(); i.select(); } });
     $("#synAuto").addEventListener("click", () => { synState().pos = {}; commit(true); });
     $("#synTrace").addEventListener("change", (e) => { try { localStorage.setItem("patch-live-syntrace", e.target.value); } catch (err) {} renderSyn(); });
@@ -14224,7 +14288,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const x = S.nodes.find((q) => q.id === synSel); if (!x) return;
       if (f === "loop") x.loopId = e.target.value;
       else if (f === "gmodel") { const g = CLK_GENS.find((q) => q[0] === e.target.value); x.gen.model = e.target.value; if (g) { x.gen.outs = g[2]; if (!x.nom || CLK_GENS.some((q) => q[1].endsWith(x.nom))) x.nom = g[1].replace("Rosendahl ", "").replace("Autre générateur", "Horloge"); } }
-      else if (f === "xmodel") { const old = EXTRA_MODELS[extraModel(x)], m = EXTRA_MODELS[e.target.value]; if (m) { x.model = e.target.value; if (!x.nom || x.nom === "Switch Dante" || (old && x.nom === old.nom)) x.nom = m.nom; if (!x.type || x.type === "Réseau" || (old && x.type === old.type)) x.type = ""; } else { x.model = "none"; } }
+      else if (f === "xmodel") { const old = EXTRA_MODELS[extraModel(x)], m = EXTRA_MODELS[e.target.value]; if (m) { x.model = e.target.value; if (!x.nom || x.nom === "Switch Dante" || (old && x.nom === old.nom)) x.nom = m.nom; else if (old && x.nom.startsWith(old.nom + " #")) x.nom = m.nom + x.nom.slice(old.nom.length); if (!x.type || x.type === "Réseau" || (old && x.type === old.type)) x.type = ""; } else { x.model = "none"; } }
       else if (f === "gfreq") x.gen.freq = e.target.value;
       else if (f === "gouts") x.gen.outs = Math.max(1, Number(e.target.value) || 1);
       else x[f] = e.target.value.trim();
@@ -14415,6 +14479,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return { warn, edges, masters };
   }
   function renderSynClock(nodes) {
+    nodes = nodes.filter((n) => !n.spk); // les enceintes n'ont pas d'horloge : hors du tableau
     const { warn, masters } = synClock(nodes);
     const head = loops().filter((lp) => masters.has(lp.id)).map((lp) => { const m = masters.get(lp.id); return `<p class="clkm"><b>${esc(lp.nom)}</b> · maître d'horloge : <b>${esc(m.node.title)}</b> <span class="hint">(${esc(m.why)}) · ${lp.freq === "96" ? "96" : "48"} kHz</span></p>`; }).join("");
     const opts = (cur) => CLK_SRC.map(([k, t]) => `<option value="${k}"${cur === k ? " selected" : ""}>${esc(t)}</option>`).join("");
