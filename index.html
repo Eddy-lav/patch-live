@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "b88f3802b9";</script>
+<script>window.PL_VER = "f55b4bb765";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -16338,9 +16338,27 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (part !== "todo") delete s.todos;
     if (part !== "journal") delete s.journal;
     if (s.dossier) delete s.dossier.cover;
-    // Plans de salle : trop lourds pour un lien (ils restent dans le dossier Dropbox partagé)
-    if (s.syn && Array.isArray(s.syn.fonds)) s.syn.fonds.forEach((f) => { f.img = ""; });
+    // Plans de salle : une copie allégée (roPlansPrep), seulement pour le synoptique ou le dossier entier
+    if (s.syn && Array.isArray(s.syn.fonds)) s.syn.fonds.forEach((f) => { const c = roPlanSmall.get(f.id); f.img = (part === "syn" || part === "all") && c && c.len === (f.img || "").length ? c.img : ""; });
     return s;
+  }
+  // Plans de salle dans les liens partagés (Eddy 20/12 : « je ne vois pas le plan dans la vue partagée… compresse ») : image ramenée à
+  // 1200 px au plus, en JPEG à 45 % (plan des Enfoirés : 372 000 → 141 000 caractères, encore lisible ; l'original s'il est plus léger).
+  // Calculé une fois par plan (cache sur la longueur de l'image), avant d'écrire le lien.
+  const roPlanSmall = new Map();
+  async function roPlansPrep() {
+    const F = ((state.syn && state.syn.fonds) || []).filter((f) => f.img && !((roPlanSmall.get(f.id) || {}).len === f.img.length));
+    await Promise.all(F.map(async (f) => {
+      let img = f.img;
+      try {
+        const im = new Image(); im.src = f.img; await im.decode();
+        const k = Math.min(1, 1200 / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
+        const cv = document.createElement("canvas"); cv.width = w; cv.height = h; const g = cv.getContext("2d");
+        g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h);
+        const jpg = cv.toDataURL("image/jpeg", 0.45); if (jpg.length < img.length) img = jpg;
+      } catch (e) { /* image illisible ici : on garde l'originale */ }
+      roPlanSmall.set(f.id, { len: f.img.length, img });
+    }));
   }
   const b64u = {
     enc(u8) { let t = ""; for (let i = 0; i < u8.length; i += 0x8000) t += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(t).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); },
@@ -16359,7 +16377,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const raw = t[0] === "z" ? new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()) : u;
     return JSON.parse(new TextDecoder().decode(raw));
   }
-  async function roLink(part) { return RO_BASE + "#voir=" + (await roPack({ p: part, at: new Date().toISOString(), s: roSnap(part) })); }
+  async function roLink(part) { await roPlansPrep(); return RO_BASE + "#voir=" + (await roPack({ p: part, at: new Date().toISOString(), s: roSnap(part) })); }
   const roTitle = (part) => (part === "all" ? "Dossier entier" : (PRINT_PARTS.find((x) => x[0] === part) || [, "Page"])[1]);
   async function roShare(part) {
     part = part || RO_PART[view] || "";
@@ -16433,6 +16451,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return "Dropbox n'a pas pu créer le lien qui suit le dossier" + (dbxErr(e) ? " (" + dbxErr(e) + ")" : "") + ". Voici un lien figé à la place.";
   }
   async function roUpload(sh, force) {
+    await roPlansPrep();
     const snap = JSON.stringify(roSnap(sh.p)), path = roPath(sh);
     if (!force && roPushed[path] === snap) return;
     const body = `{"app":"patch-live","p":${JSON.stringify(sh.p)},"at":${JSON.stringify(new Date().toISOString())},"s":${snap}}`;
