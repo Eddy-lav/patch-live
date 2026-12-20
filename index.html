@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "fde4448d00";</script>
+<script>window.PL_VER = "ae6eb635f1";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -12937,8 +12937,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (!G.has(k)) G.set(k, { k, inside: la === lb, rows: new Map() }); const g = G.get(k), rk = pr + "|" + cable;
       if (!g.rows.has(rk)) g.rows.set(rk, { pr, cable, nums: [] }); g.rows.get(rk).nums.push(num);
     };
-    S.links.forEach((l, i) => { if (!l.a || !l.b || !l.a.n || !l.b.n || isHfLink(l, hfIds) || (!byId.has(l.a.n) && !dz.has(l.a.n))) return; add(l.a.n, l.b.n, synLinkProto(l, all), String(l.cable || "").trim(), synNum(l, i)); });
-    loops().forEach((lp) => { const ns = synRingOrder(drawn.filter((n) => n.loop === lp), drawn); if (ns.length < 2) return;
+    S.links.forEach((l, i) => { if (!l.a || !l.b || !l.a.n || !l.b.n || isHfLink(l, hfIds) || !prSynLink(l) || (!byId.has(l.a.n) && !dz.has(l.a.n))) return; add(l.a.n, l.b.n, synLinkProto(l, all), String(l.cable || "").trim(), synNum(l, i)); });
+    loops().forEach((lp) => { const ns = synRingOrder(drawn.filter((n) => n.loop === lp && (!prSynKeep || prSynKeep.has(n.id))), drawn); if (ns.length < 2) return;
       (ns.length === 2 ? [[ns[0], ns[1]]] : ns.map((n, i) => [n, ns[(i + 1) % ns.length]])).forEach(([a, b], i) => add(a.id, b.id, "Optocore", "Fibre", `${lp.nom || "Loop"} · ${i + 1}`)); });
     return [...G.values()].sort((a, b) => b.inside - a.inside || a.k.localeCompare(b.k, "fr")).map((g) => ({ ...g, rows: [...g.rows.values()].sort((a, b) => a.pr.localeCompare(b.pr, "fr") || a.cable.localeCompare(b.cable, "fr")) }));
   }
@@ -13585,7 +13585,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       <p class="hint" style="margin:8px 0 2px"><b>Plan de salle</b></p>
       ${li ? `<ul class="synbgl">${li}</ul>${S.glob ? "" : (() => { const d = Math.round((S.dev > 0 ? S.dev : 1) * 100); return `<label class="bgop" title="Les appareils restent à leur place sur le plan et grossissent par rapport à lui (c'est le plan qui rapetisse)">Taille des appareils<input type="range" min="50" max="400" step="25" value="${d}" data-svdev aria-label="Taille des appareils sur le plan"><span>${d} %</span></label>`; })()}` : `<p class="hint" style="margin:0 0 6px">Pose le plan de la salle (PDF ou image) sous le schéma pour placer les régies, les racks et les boîtiers à leur vraie place.</p>`}
       <div class="actions" style="flex-wrap:wrap;gap:4px;margin:0 0 8px"><button class="btn small" type="button" data-svbg>Importer un plan (PDF, image)…</button>${unused.length ? `<select class="btn small" data-bgreuse aria-label="Poser un plan déjà dans le dossier"><option value="">Plan du dossier…</option>${unused.map((f) => `<option value="${esc(f.id)}">${esc(f.nom || "Plan")}</option>`).join("")}</select>` : ""}</div>
-      ${V ? `<div class="actions" style="flex-wrap:wrap;gap:4px;margin:0 0 10px"><button class="btn small" type="button" data-svdup>Dupliquer</button><button class="btn small danger" type="button" data-svdel>Supprimer ce synoptique</button></div>` : ""}`;
+      <div class="actions" style="flex-wrap:wrap;gap:4px;margin:0 0 10px"><button class="btn small" type="button" data-svpdf title="Les folios de ce synoptique seul (vue d'ensemble, zones, plan de salle) et le tableau de ses câbles">PDF de ce synoptique…</button>${V ? `<button class="btn small" type="button" data-svdup>Dupliquer</button><button class="btn small danger" type="button" data-svdel>Supprimer ce synoptique</button>` : ""}</div>`;
   }
   // Taille des appareils sur le plan (Eddy 19/12 : posés à leur vraie place, ils étaient minuscules à côté du plan d'une salle entière).
   // Les appareils gardent leur taille ; c'est le plan qu'on rapetisse d'autant, avec les zones et les places des appareils : chacun reste
@@ -13691,10 +13691,11 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function synViewTabMenu(x, y) { const m = synViewTabItems(x, y); return ctxOpen(x, y, m[0], m[1]); }
   function synViewTabItems(x, y) {
     const gl = synGlobOn() ? { t: "Affichage détaillé (boîtes complètes)", fn: () => synGlobSet(false) } : { t: "Affichage global (pastilles sur le plan)", fn: () => synGlobSet(true) };
-    const V = synViewCur(); if (!V) return ["Synoptique général", [gl, "-", { t: "Dupliquer dans un nouveau synoptique", fn: () => synViewNew({ nom: "Général", copy: true }) }, { t: "Nouveau synoptique", sub: synViewMenuItems }]];
+    const pdf = { t: "PDF de ce synoptique…", fn: () => synPdf(synViewId) };
+    const V = synViewCur(); if (!V) return ["Synoptique général", [gl, pdf, "-", { t: "Dupliquer dans un nouveau synoptique", fn: () => synViewNew({ nom: "Général", copy: true }) }, { t: "Nouveau synoptique", sub: synViewMenuItems }]];
     const L = synViews(), i = L.indexOf(V);
     return [synViewName(V), [
-      gl, "-",
+      gl, pdf, "-",
       { t: "Renommer…", fn: () => { synSel = null; synMulti.clear(); renderSyn(); if (synFullOn()) synSideShow(); const inp = $('#synSide [data-sv="nom"]'); if (inp) { inp.focus(); inp.select(); } } },
       { t: "Dupliquer dans un nouveau synoptique", fn: () => synViewNew({ nom: synViewName(V), copy: true }) },
       { t: "Nouveau synoptique", sub: synViewMenuItems },
@@ -14264,6 +14265,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         const used = [state.syn.bgs || [], ...synViews().map((v) => v.bgs || [])].some((L) => L.some((q) => q.f === b.f));
         if (!used) { state.syn.fonds = synFonds().filter((f) => f.id !== b.f); if (!state.syn.fonds.length) delete state.syn.fonds; }
         commit(true); notice(used ? "Plan retiré de ce synoptique (il reste dans les autres)." : "Plan retiré du dossier. Annuler : ⌘Z ou Ctrl+Z."); return; }
+      if (e.target.closest("[data-svpdf]")) { synPdf(synViewId); return; }
       if (e.target.closest("[data-svdup]")) { synViewNew({ nom: synViewName(synViewCur()), copy: true }); return; }
       if (e.target.closest("[data-svdel]")) { synViewDel(); return; }
       if (e.target.closest("[data-svhide]") && synSel) { const id = synSel; synShowDel([id]); commit(true); notice(`Retiré de ce synoptique. Il reste dans le dossier${synViewOf(id) ? " et dans le synoptique " + esc(synViewOf(id)) : ""} : « + Appareil du dossier » le remet.`); return; }
@@ -14314,7 +14316,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function synLinkRows() {
     const nodes = synNodes(true), name = (id) => (nodes.find((x) => x.id === id) || {}).title || "";
     const hfIds = hfNodeIds();
-    return synState().links.map((l, i) => [l, i]).filter(([l]) => !isHfLink(l, hfIds)).map(([l, i]) => [synNum(l, i), name((l.a || {}).n), (l.a || {}).p || "", name((l.b || {}).n), (l.b || {}).p || "", synLinkProto(l, nodes), (SYN_DIRS.find((d) => d[0] === (l.dir || "")) || SYN_DIRS[0])[1], l.cable || ""]);
+    return synState().links.map((l, i) => [l, i]).filter(([l]) => !isHfLink(l, hfIds) && prSynLink(l)).map(([l, i]) => [synNum(l, i), name((l.a || {}).n), (l.a || {}).p || "", name((l.b || {}).n), (l.b || {}).p || "", synLinkProto(l, nodes), (SYN_DIRS.find((d) => d[0] === (l.dir || "")) || SYN_DIRS[0])[1], l.cable || ""]);
   }
   const SYN_HEAD = ["N°", "De", "Port", "Vers", "Port", "Protocole", "Sens", "Câble / notes"];
   const CLK_HEAD = ["Appareil", "Horloge", "Word clock depuis", "Vérification"];
@@ -16244,9 +16246,12 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   const SHEET_END = "<!--/sheets-->";
   // Synoptique en folios A3 : chaque page a son cartouche (dossier, zone, lieu, version, date, folio n sur N), comme un plan de câblage
   // Plusieurs synoptiques : chacun à la suite (sa vue d'ensemble puis ses zones), folios numérotés de bout en bout
+  // PDF d'un seul synoptique (Eddy 20/12) : prSynOnly = son id ("" = général), prSynKeep = ses appareils (tableaux limités à ses câbles)
+  let prSynOnly = null, prSynKeep = null;
+  const prSynLink = (l) => !prSynKeep || [l.a, l.b].some((e) => e && prSynKeep.has(e.n));
   function synFoliosAll() {
     const L = (state.syn && state.syn.views) || [], out = [];
-    [null, ...L].forEach((V) => { const F = synWithView(V ? V.id : "", () => synFolios(out.length)); if (!F.length) return;
+    [null, ...L].filter((V) => prSynOnly == null || (V ? V.id : "") === prSynOnly).forEach((V) => { const F = synWithView(V ? V.id : "", () => synFolios(out.length)); if (!F.length) return;
       F.forEach((f, i) => { f.view = L.length ? synViewName(V) : ""; f.first = i === 0; f.nb = F.length; f.start = out.length; out.push(f); }); });
     return out;
   }
@@ -16305,7 +16310,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     plan: () => (planState().items.length ? planSvgMarkup(true) : ""),
     rackplan: () => rpState().cases.map((c) => `<div class="blk rpblk"><div class="rpimg">${rpCaseSvg(c, true).replace(/ width="\d+" height="\d+"/, ' style="width:100%;height:auto;max-height:170mm"')}</div><table><thead><tr>${rpHead().map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rpRows(c).map((r) => `<tr${r[1] === "libre" ? ' class="muted"' : ""}>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`).join(""),
     rackrear: () => { const rows = rrRows(); if (!rows.length) return ""; const svg = rrSvg(true); return `<div class="blk">${svg.replace(/ width="\d+" height="\d+"/, ' style="width:100%;height:auto;max-height:150mm"')}</div><h2>Câbles</h2><table><thead><tr>${RR_HEAD.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.cells.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`; },
-    syn: () => { if (!synState().links.length && state.racks.length < 2) return ""; const sh = synSheets(); if (!sh) return ""; const rows = synLinkRows(), cab = synCableRows(); return `${sh}${SHEET_END}${cab.length ? `<h2>Câbles à préparer</h2><table><thead><tr>${SYN_CAB_HEAD.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${cab.map((r) => `<tr>${r.map((v, k) => `<td>${k ? esc(v) : `<b>${esc(v)}</b>`}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""}${rows.length ? `<h2>Liaisons</h2><table><thead><tr>${SYN_HEAD.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""}<h2>Horloge</h2><table><thead><tr>${CLK_HEAD.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${synClockRows().map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`; },
+    syn: () => { if (!synState().links.length && state.racks.length < 2) return ""; const sh = synSheets(); if (!sh) return ""; const rows = synLinkRows(), cab = synCableRows(); return `${sh}${SHEET_END}${cab.length ? `<h2>Câbles à préparer</h2><table><thead><tr>${SYN_CAB_HEAD.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${cab.map((r) => `<tr>${r.map((v, k) => `<td>${k ? esc(v) : `<b>${esc(v)}</b>`}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""}${rows.length ? `<h2>Liaisons</h2><table><thead><tr>${SYN_HEAD.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""}${(() => { const ck = synClockRows(); return ck.length || prSynOnly == null ? `<h2>Horloge</h2><table><thead><tr>${CLK_HEAD.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${ck.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""; })()}`; },
     cond: () => cdPrint(),
     hfcab: () => { const svg = hcSvg(true); if (!svg) return ""; const rows = hcRows(), au = hcAudioRows(); return `<div class="blk">${svg.replace(/ width="\d+" height="\d+"/, ' style="width:100%;height:auto;max-height:150mm"')}</div>${rows.length ? `<h2>Câbles</h2><table><thead><tr>${HC_HEAD.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.cells.map((v, k) => `<td>${k ? esc(v) : `<b style="color:${r.col}">●</b> ${esc(v)}`}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""}${au.length ? `<h2>Audio depuis le patch</h2><table><thead><tr><th>Appareil</th><th>Connecteur</th><th>Patch</th></tr></thead><tbody>${au.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>` : ""}`; },
     charge: () => chPrint(),
@@ -16332,13 +16337,39 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     $("#prChecks").innerHTML = `<label><input type="checkbox" id="prAll"> <b>Tout</b></label>` + PRINT_PARTS.map(([k, t, on]) => `<label><input type="checkbox" value="${k}"${k === view || (on && !PRINT_PARTS.some((x) => x[0] === view)) ? " checked" : ""}> ${esc(t)}</label>`).join("");
     f.hidden = false; f.scrollIntoView({ block: "nearest" });
   }
-  function doPrint(e) {
+  // Avant d'imprimer : attendre que les images (plan de salle en fond, photos) soient décodées. Sans ça, Chrome et Safari
+  // impriment tout de suite et le plan (grosse image dans chaque folio) sortait blanc dans le PDF (Eddy 20/12)
+  async function prImgsReady(root) {
+    const ims = [...root.querySelectorAll("image, img")], seen = new Map();
+    const one = (el) => { const u = el.getAttribute("href") || el.getAttribute("xlink:href") || el.getAttribute("src") || ""; if (!u) return null;
+      if (!seen.has(u)) { const im = new Image(); im.src = u; seen.set(u, im.decode().catch(() => {})); }
+      return Promise.race([Promise.all([seen.get(u), new Promise((r) => { if (el.tagName === "IMG" && el.complete) r(); else { el.addEventListener("load", r, { once: true }); el.addEventListener("error", r, { once: true }); } })]), new Promise((r) => setTimeout(r, 6000))]); };
+    await Promise.all(ims.map(one).filter(Boolean));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  }
+  // PDF d'un seul synoptique : ses folios (vue d'ensemble + zones) et le tableau de ses câbles, sans passer par le choix des parties
+  async function synPdf(id) {
+    id = id || ""; const V = id ? synViews().find((v) => v.id === id) : null;
+    prSynOnly = id; prSynKeep = synWithView(id, () => new Set(synNodes().map((n) => n.id)));
+    let html = ""; try { html = printHtml(["syn"]); } finally { prSynOnly = null; prSynKeep = null; }
+    if (!/class="sheet"/.test(html)) { notice("Ce synoptique est vide : rien à mettre dans le PDF.", true); return; }
+    let root = document.getElementById("printRoot");
+    if (!root) { root = document.createElement("div"); root.id = "printRoot"; document.body.appendChild(root); }
+    root.innerHTML = html;
+    // Nom du fichier proposé par « Enregistrer en PDF » : dossier + synoptique
+    const t0 = document.title; document.title = `${(state.dossier && state.dossier.nom) || "Dossier"} - Synoptique ${synViewName(V)}`;
+    addEventListener("afterprint", () => { document.title = t0; }, { once: true });
+    notice("Préparation du PDF…"); await prImgsReady(root);
+    try { window.print(); } catch (err) { document.title = t0; notice("L'impression n'est pas disponible dans cette vue. Prends le fichier à imprimer.", true); }
+  }
+  async function doPrint(e) {
     e.preventDefault();
     const parts = printParts(); if (!parts.length) { notice("Coche au moins une partie à imprimer.", true); return; }
     let root = document.getElementById("printRoot");
     if (!root) { root = document.createElement("div"); root.id = "printRoot"; document.body.appendChild(root); }
     root.innerHTML = printHtml(parts);
     $("#printForm").hidden = true;
+    if (root.querySelector("image, img")) { notice("Préparation du PDF…"); await prImgsReady(root); }
     try { window.print(); } catch (err) { notice("L'impression n'est pas disponible dans cette vue. Prends le fichier à imprimer.", true); }
   }
   // ---------- Partage en lecture seule ----------
