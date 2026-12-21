@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "4da2573197";</script>
+<script>window.PL_VER = "ce752e9c57";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -597,7 +597,7 @@ svg, svg text { letter-spacing: normal; word-spacing: normal; }
 .rpsvg g.rpit { cursor: grab; }
 .rpsvg g.rpit.bad { opacity: 0.45; }
 .rpsvg g.rpit.dup { opacity: 0.75; }
-.rpadd input[data-rpadd] { flex: 1 1 240px; min-width: 0; max-width: 420px; }
+.rpadd input[data-rpadd], .rpadd input[data-rpaddback] { flex: 1 1 240px; min-width: 0; max-width: 420px; }
 :root[data-theme="regie"] .rpstage { filter: brightness(0.6); }
 .plan-side label { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); color: var(--muted); margin-bottom: 8px; }
 .plan-side input, .plan-side select { width: 100%; }
@@ -10275,7 +10275,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   const rpCol = (it) => it.col || 0, rpCols = (c) => Math.max(1, Math.min(3, c.cols || 1));
   const RP_COLN = { 2: ["Gauche", "Droite"], 3: ["Gauche", "Milieu", "Droite"] };
   // Un U se partage en deux moitiés (appareils demi-rack, ex. EW-DX EM 2) : « l » à gauche, « r » à droite
-  function rpBusy(c, skip, col) { const s = new Set(); c.items.forEach((it) => { if (it !== skip && rpCol(it) === col) for (let k = it.at; k < it.at + it.h; k++) { if (it.half !== "r") s.add(k + "l"); if (it.half !== "l") s.add(k + "r"); } }); return s; }
+  // Appareil monté sur les rails arrière (it.back) : il n'occupe que l'arrière du U, un appareil de devant peut partager le même U (Eddy 21/12)
+  function rpBusy(c, skip, col) { const s = new Set(), back = !!(skip && skip.back); c.items.forEach((it) => { if (it !== skip && rpCol(it) === col && !!it.back === back) for (let k = it.at; k < it.at + it.h; k++) { if (it.half !== "r") s.add(k + "l"); if (it.half !== "l") s.add(k + "r"); } }); return s; }
   function rpFits(c, it, at, col = rpCol(it), half = it.half) { if (at < 1 || at + it.h - 1 > c.u || col >= rpCols(c)) return false; const b = rpBusy(c, it, col); for (let k = at; k < at + it.h; k++) { if (half !== "r" && b.has(k + "l")) return false; if (half !== "l" && b.has(k + "r")) return false; } return true; }
   function rpNearest(c, it, at, col = rpCol(it), half = it.half) { for (let d = 0; d <= c.u; d++) { if (rpFits(c, it, at - d, col, half)) return at - d; if (rpFits(c, it, at + d, col, half)) return at + d; } return 0; }
   // Place libre dans le rack : d'abord dans la colonne de l'élément, sinon dans les autres ; renvoie [colonne, U] ou null
@@ -10315,7 +10316,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     w.innerHTML = `<datalist id="dlRpAdd">${opts.join("")}</datalist>`;
   }
   // Ajoute dans le rack ce qui a été choisi ou tapé ; renvoie le message d'erreur, ou "" si c'est fait
-  function rpAddTyped(c, txt) {
+  function rpAddTyped(c, txt, back) {
     const t = String(txt || "").trim(); if (!t) return "";
     let val = rpAddMap.get(t.toLowerCase()) || "lab|" + t, [kind, ref] = [val.slice(0, val.indexOf("|")), val.slice(val.indexOf("|") + 1)];
     let it;
@@ -10323,7 +10324,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (kind === "loose" && isEcl(rpLoose().find((x) => x.id === ref))) { rpLoose().find((x) => x.id === ref).case = c.id; commit(true); return ""; }
     if (kind === "loose") { // plaque posée au synoptique : elle quitte « À racker » pour ce rack, avec son id (ses câbles restent)
       const L = rpLoose(), k = L.findIndex((x) => x.id === ref); if (k < 0) return "Élément introuvable.";
-      it = L[k]; const pl = rpPlace(c, it, 1); if (!pl) return `Plus de place pour ${it.h} U : agrandis le rack ou libère des U.`;
+      it = L[k]; if (back) it.back = true; else delete it.back; const pl = rpPlace(c, it, 1); if (!pl) { delete it.back; return `Plus de place pour ${it.h} U${back ? " à l'arrière" : ""} : agrandis le rack ou libère des U.`; }
       L.splice(k, 1); it.at = pl[1]; if (pl[0]) it.col = pl[0]; else delete it.col; if (pl[2]) it.half = pl[2];
       c.items.push(it); rpSel = it.id; commit(true); return "";
     }
@@ -10342,7 +10343,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       it = { id: nid(), kind, h: kind === "free" ? (RP_FREE.find((f) => f[0] === ref) || RP_FREE[5])[2] : rpDefaultU(kind, ref), at: 1 };
       if (kind === "free") it.free = ref; else { it.ref = ref; const hf = rpDefaultHalf(kind, ref); if (hf) it.half = hf; }
     }
-    const pl = rpPlace(c, it, 1); if (!pl) return `Plus de place pour ${it.h} U : agrandis le rack ou libère des U.`;
+    if (back) it.back = true;
+    const pl = rpPlace(c, it, 1); if (!pl) return `Plus de place pour ${it.h} U${back ? " à l'arrière" : ""} : agrandis le rack ou libère des U.`;
     it.at = pl[1]; if (pl[0]) it.col = pl[0]; if (pl[2]) it.half = pl[2];
     c.items.push(it); rpSel = it.id; commit(true); return "";
   }
@@ -10431,8 +10433,14 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       s += `<rect x="${X + RP_SIDE}" y="${RP_TOP}" width="14" height="${IH}" fill="#5d646b" opacity="0.55"/><rect x="${X + RP_SIDE + 469}" y="${RP_TOP}" width="14" height="${IH}" fill="#5d646b" opacity="0.55"/>`;
       if (n > 1) s += `<text x="${X + RP_CW / 2}" y="${RP_TOP - 7}" text-anchor="middle" font-size="14" font-weight="700" fill="#aab3bb" ${F}>${RP_COLN[n][k].toUpperCase()}</text>`;
     }
-    const items = [...c.items].sort((a, b) => a.at - b.at).map((it) => {
+    // Montés à l'arrière : dessinés d'abord, en transparence et en pointillé (ceux de devant passent par-dessus)
+    const hidBy = (it) => it.back && c.items.some((q) => !q.back && rpCol(q) === rpCol(it) && q.at < it.at + it.h && it.at < q.at + q.h);
+    const items = [...c.items].sort((a, b) => !!b.back - !!a.back || a.at - b.at).map((it) => {
       const y = RP_TOP + (it.at - 1) * RP_UH, hh = it.h * RP_UH, on = !forExport && rpSel === it.id, cy = y + hh / 2, lx = RP_CW + 14, X = rpX(Math.min(rpCol(it), n - 1)) + (it.half === "r" ? 241.5 : 0), w = it.half ? 241.5 : 483;
+      if (it.back) { const g = `<g class="rpit rpback${on ? " on" : ""}" data-rpi="${it.id}" transform="translate(${X + RP_SIDE} ${y})"><g opacity="0.35">${rpItemArt(it, w)}</g><rect x="2" y="2" width="${w - 4}" height="${hh - 4}" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-dasharray="10 6" rx="2"/><text x="${w / 2}" y="${hh / 2 + 6}" text-anchor="middle" font-size="16" font-weight="800" fill="#fde68a" stroke="#111827" stroke-width="4" paint-order="stroke" ${F}>${esc(("Arrière · " + rpLabel(it)).slice(0, it.half ? 18 : 40))}</text><rect class="rpsel" x="1" y="1" width="${w - 2}" height="${hh - 2}" fill="transparent" stroke="${on ? "#f59e0b" : "transparent"}" stroke-width="4" rx="2"/></g>`;
+        // Nom dans la marge seulement si rien n'est monté devant au même U (sinon c'est le nom de l'appareil de devant)
+        if (n > 1 || it.half || hidBy(it)) return g;
+        return `${g}<line x1="${RP_SIDE + 486}" y1="${cy}" x2="${lx - 4}" y2="${cy}" stroke="#9aa3ab" stroke-width="1.2" stroke-dasharray="3 3"/><text x="${lx}" y="${cy + 8}" font-size="22" font-weight="700" fill="#111827" ${F}><tspan fill="#b45309" font-weight="700">↻ arrière </tspan><tspan fill="#6b7280" font-weight="400">${it.h > 1 ? `U${it.at}–${it.at + it.h - 1}` : `U${it.at}`}</tspan> ${esc(rpLabel(it).slice(0, 22))}</text>`; }
       // Deux demi-rack sur le même U : un seul nom dans la marge, « gauche / droite »
       const twin = it.half && c.items.find((x) => x !== it && x.half && x.half !== it.half && x.at === it.at && rpCol(x) === rpCol(it));
       const pos = it.h > 1 ? `U${it.at}–${it.at + it.h - 1}` : `U${it.at}`;
@@ -10442,7 +10450,10 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const ip = forExport ? rpIp(it) : "", ipw = ip.length * 9 + 14;
       const chip = n > 1 ? (ip ? `<rect x="${w - 13 - Math.min(w - 26, chipT.length * 9 + 14)}" y="${hh / 2 - 21}" width="${Math.min(w - 26, chipT.length * 9 + 14)}" height="22" rx="5" fill="#111827" fill-opacity="0.85"/><text x="${w - 20}" y="${hh / 2 - 4}" text-anchor="end" font-size="16" font-weight="700" fill="#ffffff" ${F}>${esc(chipT)}</text><rect x="${w - 13 - ipw}" y="${hh / 2 + 2}" width="${ipw}" height="20" rx="5" fill="#0e7490" fill-opacity="0.92"/><text x="${w - 20}" y="${hh / 2 + 17}" text-anchor="end" font-size="15" font-weight="700" fill="#ffffff" ${F}>${esc(ip)}</text>`
         : `<rect x="${w - 13 - cw}" y="${hh / 2 - 15}" width="${cw}" height="30" rx="6" fill="#111827" fill-opacity="0.85"/><text x="${w - 21}" y="${hh / 2 + 7}" text-anchor="end" font-size="20" font-weight="700" fill="#ffffff" ${F}>${esc(chipT)}</text>`) : "";
-      const g = `<g class="rpit${on ? " on" : ""}" data-rpi="${it.id}" transform="translate(${X + RP_SIDE} ${y})">${rpItemArt(it, w)}${chip}<rect class="rpsel" x="1" y="1" width="${w - 2}" height="${hh - 2}" fill="transparent" stroke="${on ? "#f59e0b" : "transparent"}" stroke-width="4" rx="2"/></g>`;
+      // Appareil monté derrière au même U : pastille « ↻ arrière » (la toucher choisit l'appareil de derrière)
+      const bk = c.items.filter((q) => q.back && rpCol(q) === rpCol(it) && q.at < it.at + it.h && it.at < q.at + q.h && (!it.half || !q.half || q.half === it.half));
+      const bkTag = bk.map((q, i) => { const t = "↻ " + rpLabel(q).slice(0, 16), tw = t.length * 8.6 + 14; return `<g class="rpit rpback" data-rpi="${q.id}" transform="translate(${6 + i * (tw + 4)} 4)"><rect width="${tw}" height="20" rx="10" fill="#fbbf24"/><text x="${tw / 2}" y="14.5" text-anchor="middle" font-size="13" font-weight="800" fill="#111827" ${F}>${esc(t)}</text><title>Monté à l'arrière : ${esc(rpLabel(q))}</title></g>`; }).join("");
+      const g = `<g class="rpit${on ? " on" : ""}" data-rpi="${it.id}" transform="translate(${X + RP_SIDE} ${y})">${rpItemArt(it, w)}${chip}<rect class="rpsel" x="1" y="1" width="${w - 2}" height="${hh - 2}" fill="transparent" stroke="${on ? "#f59e0b" : "transparent"}" stroke-width="4" rx="2"/>${forExport ? "" : bkTag}</g>`;
       if (n > 1 || (twin && it.half === "r")) return g;
       const lab = twin ? `${rpLabel(it)} / ${rpLabel(twin)}` : rpLabel(it), ips = forExport ? [...new Set([ip, twin ? rpIp(twin) : ""].filter(Boolean))].join(" / ") : "";
       // 1 U avec adresse IP : nom en petit, l'IP dessous
@@ -11337,13 +11348,16 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       const n = rpCols(c), CW = n * RP_CW + (n - 1) * RP_GAP, K = { c, n, u: c.u, cw: CW, w: CW + (n === 1 ? 330 : 0), h: RP_TOP * 2 + c.u * RP_UH, title: c.nom || "Rack" };
       if (ox > 0 && ox + K.w > 2300) { ox = 0; oy += rowH + 90; rowH = 0; }
       K.x = ox; K.y = oy; ox += K.w + 70; rowH = Math.max(rowH, K.h);
-      K.items = [...c.items].sort((a, b) => a.at - b.at).map((it) => {
+      // Montés à l'arrière : dessinés après les autres (on les voit en premier, vu de dos)
+      K.items = [...c.items].sort((a, b) => !!a.back - !!b.back || a.at - b.at).map((it) => {
         const rc = n - 1 - Math.min(rpCol(it), n - 1), w = it.half ? 241.5 : 483, r = { it, K, h: it.h, at: it.at, half: it.half, w, hh: it.h * RP_UH };
         r.x = K.x + rpX(rc) + RP_SIDE + (it.half === "l" ? 241.5 : 0); r.y = K.y + RP_TOP + (it.at - 1) * RP_UH;
         r.id = it.kind === "rack" || it.kind === "hf" || it.kind === "extra" ? it.ref : ""; r.title = rpLabel(it);
         const twin = it.half && c.items.some((q) => q !== it && q.half && q.at === it.at && rpCol(q) === rpCol(it));
         const ref = it.kind === "hf" ? hfDevById(it.ref) : it.kind === "extra" ? rpExtra(it.ref) : it.kind === "rack" ? rackById(it.ref) : null, face = ref ? devType(it.kind === "rack" ? { kind: "rack", id: it.ref } : { kind: it.kind, ref }) : "";
-        const art = rrArt(r.id ? rrConns(it, synN) : [], w, r.hh, n > 1 || twin ? r.title : it.kind === "free" ? r.title : "", { face, title: r.title, ref });
+        let art = rrArt(r.id ? rrConns(it, synN) : [], w, r.hh, n > 1 || twin ? r.title : it.kind === "free" ? r.title : "", it.back ? {} : { face, title: r.title, ref });
+        // Monté à l'arrière : vu de dos, on voit sa façade (dessin de face) ; ses prises restent câblables par-dessus, cadre pointillé ambre
+        if (it.back) art = { ...art, s: `${rpItemArt(it, w)}<rect x="1.5" y="1.5" width="${w - 3}" height="${r.hh - 3}" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-dasharray="10 6" rx="2"/>` };
         r.art = art.s; r.lab = art.lab; devs.push(r);
         art.pos.forEach((p) => { const key = `${r.id}|${portKey(p.c.p)}`; if (conns.has(key)) return; const o = { key, n: r.id, title: r.title, c: p.c, x: r.x + p.x, y: r.y + p.y, r: p.r, dev: r, art: p.art ? `<g transform="translate(${r.x.toFixed(1)} ${r.y.toFixed(1)})">${p.art}</g>` : "" }; conns.set(key, o); list.push(o); });
         return r;
@@ -11464,8 +11478,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         const pick = !forExport && rpSel === r.it.id;
         s += `<g class="rrdev${pick ? " on" : ""}" data-rpi="${r.it.id}" transform="translate(${r.x.toFixed(1)} ${r.y.toFixed(1)})">${r.art}${pick ? `<rect x="1" y="1" width="${r.w - 2}" height="${r.hh - 2}" fill="none" stroke="#f59e0b" stroke-width="3" rx="2"/>` : ""}</g>`;
         // Nom dans la marge, comme en face avant
-        if (K.n === 1 && !(r.half && K.items.some((q) => q !== r && q.half && q.at === r.at && q.x < r.x))) {
-          const twin = r.half && K.items.find((q) => q !== r && q.half && q.at === r.at), lab = twin ? `${r.title} / ${twin.title}` : r.title, cy = r.y + r.hh / 2, lx = X + K.cw + 14;
+        const behind = !r.it.back && K.items.some((q) => q.it.back && rpCol(q.it) === rpCol(r.it) && q.at < r.at + r.h && r.at < q.at + q.h);
+        if (K.n === 1 && !behind && !(r.half && K.items.some((q) => q !== r && q.half && q.at === r.at && q.x < r.x))) {
+          const twin = r.half && K.items.find((q) => q !== r && q.half && q.at === r.at), lab = (r.it.back ? "↻ " : "") + (twin ? `${r.title} / ${twin.title}` : r.title), cy = r.y + r.hh / 2, lx = X + K.cw + 14;
           s += `<line x1="${X + K.cw - 4}" y1="${cy}" x2="${lx - 4}" y2="${cy}" stroke="#9aa3ab" stroke-width="1.2" stroke-dasharray="3 3"/><text x="${lx}" y="${cy + 7}" font-size="20" font-weight="700" fill="#111827" ${F}><tspan fill="#6b7280" font-weight="400">U${r.at} </tspan>${esc(lab.slice(0, 26))}</text>`;
         }
       });
@@ -11498,10 +11513,14 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // Une plaque retirée du plan de rack emporte ses câbles du synoptique
   function rrDropCabLinks(it) { const S = synState(); if (it && it.kind === "free" && cabPortsOf(it)) S.links = S.links.filter((l) => ![(l.a || {}).n, (l.b || {}).n].includes(it.id)); }
   function rrDel(id) { synDropLink(id); if (rrSel === id) rrSel = null; commit(true); }
+  let rrAddCase = "";
   function renderRackRear() {
     const host = $("#rpRear");
     if (!rpState().cases.length) { host.innerHTML = `<div class="panel"><p class="hint" style="margin:0">Aucun rack pour l'instant. « + Flight rack » en crée un ; la face arrière montre ensuite les connecteurs de chaque appareil.</p></div>`; return; }
-    host.innerHTML = `<div class="rpstage rrstage">${rrSvg(false).replace("<svg ", `<svg id="rrSvg" role="img" aria-label="Racks vus de dos, avec leurs câbles" `)}</div>${rrTable()}`;
+    // Ajouter une machine montée à l'arrière (rails arrière), dans le rack choisi
+    const C = rpState().cases; if (!C.some((c) => c.id === rrAddCase)) rrAddCase = C[0].id;
+    const bar = `<div class="rpadd rraddb"><select data-rrcase aria-label="Rack où monter l'appareil à l'arrière">${C.map((c) => `<option value="${c.id}"${c.id === rrAddCase ? " selected" : ""}>${esc(c.nom || "Rack")}</option>`).join("")}</select><input type="text" data-rpaddback data-suggest="dlRpAdd" autocomplete="off" enterkeyhint="done" aria-label="Monter un appareil à l'arrière de ce rack" placeholder="+ À l'arrière : tape un nom (distro, patch, switch…)" title="Monté sur les rails arrière : il peut partager un U avec l'appareil de devant. Vu de face, il est en pointillé."><span class="hint" id="rrAddMsg"></span></div>`;
+    host.innerHTML = `${bar}<div class="rpstage rrstage">${rrSvg(false).replace("<svg ", `<svg id="rrSvg" role="img" aria-label="Racks vus de dos, avec leurs câbles" `)}</div>${rrTable()}`;
   }
   function rrTable() {
     const rows = rrRows();
@@ -11568,13 +11587,13 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const dos = rpFace === "dos";
     $("#rpFace").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.face === "dos") === dos)));
     $("#rpCases").hidden = dos; $("#rpRear").hidden = !dos;
-    $("#rpHint").textContent = dos ? "Vue de dos : gauche et droite inversées. Touche un connecteur puis un autre pour tirer un câble ; les câbles sont ceux du synoptique." : "Vue de face, U numérotés depuis le haut. Les appareils viennent de Racks et I/O et du synoptique. Alt + glisser un appareil le duplique.";
+    $("#rpHint").textContent = dos ? "Vue de dos : gauche et droite inversées. Touche un connecteur puis un autre pour tirer un câble ; les câbles sont ceux du synoptique. « + À l'arrière » monte un appareil sur les rails arrière." : "Vue de face, U numérotés depuis le haut. Les appareils viennent de Racks et I/O et du synoptique. Alt + glisser un appareil le duplique.";
     $("#rpCases").closest(".rp-wrap").classList.toggle("rear", dos); $("#rpSide").hidden = dos;
     if (dos) { $("#rpZoomVal").textContent = Math.round(rpZoom * 100) + " %"; renderRackRear(); return; }
     // Zoom : en dessous de 100 %, les racks sont plus petits et se rangent à plusieurs par ligne ; au-dessus, ils grandissent et défilent
     const cs = $("#rpCases"); cs.style.setProperty("--rpz", Math.min(1, rpZoom)); cs.style.setProperty("--rpzi", Math.max(1, rpZoom)); cs.classList.toggle("zin", rpZoom > 1); $("#rpZoomVal").textContent = Math.round(rpZoom * 100) + " %";
     $("#rpCases").innerHTML = P.cases.length ? P.cases.map((c) => {
-      const used = c.items.reduce((n, i) => n + i.h, 0);
+      const used = c.items.filter((i) => !i.back).reduce((n, i) => n + i.h, 0), usedB = c.items.filter((i) => i.back).reduce((n, i) => n + i.h, 0);
       return `<div class="panel rpcase${rpCols(c) > 1 ? " rpwide" : ""}" data-rpc="${c.id}">
         <div class="rphead"><input type="text" data-rpcf="nom" value="${esc(c.nom || "")}" aria-label="Nom du rack" placeholder="Nom du rack">
         <label class="inl"><input type="number" min="1" max="48" data-rpcf="u" value="${c.u}" inputmode="numeric" aria-label="Hauteur en U"> U</label>
@@ -11583,7 +11602,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         ${rpCols(c) > 1 ? `<button class="btn small" type="button" data-rpcsplit title="Faire un rack simple par colonne, avec ses appareils">Séparer en ${rpCols(c)} simples</button>` : ""}
         ${rpCaseCan(c) ? `<button class="btn small" type="button" data-rpcsyn title="Tous les appareils du rack qui se câblent arrivent au synoptique, encadrés ensemble avec le nom du rack">Au synoptique</button>` : ""}
         <button class="btn small danger xdel" type="button" data-rpcdel title="Supprimer ce rack" aria-label="Supprimer ce rack">×</button></div>
-        <div class="rpadd"><input type="text" data-rpadd data-suggest="dlRpAdd" autocomplete="off" enterkeyhint="done" aria-label="Ajouter un appareil dans ce rack" placeholder="+ Ajouter : tape un nom (SD Rack, AD4Q, plaque…)" title="Tape un nom : la liste propose les appareils du dossier, les modèles et la banque de matériel. Un nom inconnu est ajouté comme élément libre (Entrée)."><span class="hint">${used}/${c.u * rpCols(c)} U occupés</span></div>
+        <div class="rpadd"><input type="text" data-rpadd data-suggest="dlRpAdd" autocomplete="off" enterkeyhint="done" aria-label="Ajouter un appareil dans ce rack" placeholder="+ Ajouter : tape un nom (SD Rack, AD4Q, plaque…)" title="Tape un nom : la liste propose les appareils du dossier, les modèles et la banque de matériel. Un nom inconnu est ajouté comme élément libre (Entrée)."><span class="hint">${used}/${c.u * rpCols(c)} U occupés${usedB ? ` · ${usedB} U à l'arrière` : ""}</span></div>
         <div class="rpstage" style="--rpn:${rpCols(c)}">${rpCaseSvg(c)}</div>${(() => { const E = rpLoose().filter((it) => isEcl(it) && it.case === c.id); return E.length ? `<p class="hint" style="margin:6px 0 0">Attachés dans le rack (sans U) : ${E.map((it) => `<span class="pchip">${esc(rpLabel(it))} <button type="button" class="btn small" data-rpecldel="${it.id}" title="Détacher du rack" aria-label="Détacher du rack" style="padding:0 5px;margin-left:4px">×</button></span>`).join(" ")}</p>` : ""; })()}</div>`;
     }).join("") : `<div class="panel"><p class="hint" style="margin:0">Aucun rack pour l'instant. « + Flight rack » en crée un ; ajoute ensuite tes appareils dedans.</p></div>`;
     renderRackplanSide();
@@ -11602,6 +11621,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       ${P.cases.length > 1 ? `<label>Rack<select data-rpf="case">${P.cases.map((x) => `<option value="${x.id}"${x === c ? " selected" : ""}>${esc(x.nom || "Rack")}</option>`).join("")}</select></label>` : ""}
       ${it.kind === "rack" && devType({ kind: "rack", id: it.ref }) === "sd" ? `<label>Côté vers l'avant du rack<select data-rpf="face"><option value="">Ventilation (DiGiCo 192 KHz)</option><option value="conn"${it.face === "conn" ? " selected" : ""}>Connecteurs (cartes)</option></select></label>` : ""}
       ${it.h === 1 ? `<label>Largeur<select data-rpf="half"><option value="">Pleine largeur (19")</option><option value="l"${it.half === "l" ? " selected" : ""}>Demi-rack, à gauche</option><option value="r"${it.half === "r" ? " selected" : ""}>Demi-rack, à droite</option></select></label>` : ""}
+      <label>Monté<select data-rpf="back"><option value="">Devant (rails avant)</option><option value="1"${it.back ? " selected" : ""}>À l'arrière (rails arrière)</option></select></label>
       <label>Notes<input type="text" data-rpf="notes" value="${esc(it.notes || "")}" placeholder="ex. face arrière, alim 16 A"></label>
       <p class="hint" id="rpMsg" style="min-height:1em;margin:0"></p>
       <div class="actions" style="margin-top:8px"><button class="btn small" type="button" data-rpdup title="Ou maintiens Alt et fais glisser l'appareil">Dupliquer</button>${rpSynable(it) ? (() => { const m = rpSynMatch(it); return m ? `<button class="btn small" type="button" data-rptosyn title="${esc(m.nom || "Élément")} est déjà au synoptique sans être rangé : l'élément du rack devient cet appareil (ses câbles restent)">Relier à ${esc(m.nom || "Élément")} du synoptique</button>` : `<button class="btn small" type="button" data-rptosyn title="L'appareil apparaît au synoptique pour y être câblé (il garde sa place dans le rack)">Mettre au synoptique</button>`; })() : ""}<button class="btn small danger" type="button" data-rpdel>Retirer du rack</button></div>
@@ -11613,6 +11633,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     $("#rpAddCase").addEventListener("click", () => { const P = rpState(); P.cases.push({ id: nid(), nom: "Rack " + (P.cases.length + 1), u: 12, lieu: "", items: [] }); commit(true); });
     host.addEventListener("change", (e) => {
       const t = e.target, card = t.closest(".rpcase"), P = rpState();
+      if (t.matches("[data-rrcase]")) { rrAddCase = t.value; return; }
+      if (t.matches("[data-rpaddback]")) { const c = P.cases.find((x) => x.id === rrAddCase), v = t.value; if (!c || !rpAddMap.has(v.trim().toLowerCase())) return; t.value = ""; const err = rpAddTyped(c, v, true); if (err) { const h = $("#rrAddMsg"); if (h) { h.textContent = err; h.classList.add("warn"); } } return; }
       if (card && t.dataset.rpcf) {
         const c = P.cases.find((x) => x.id === card.dataset.rpc); if (!c) return;
         if (t.dataset.rpcf === "u") { const min = Math.max(1, ...c.items.map((i) => i.at + i.h - 1)); c.u = Math.max(min, Math.min(48, Math.round(Number(t.value)) || c.u)); }
@@ -11646,6 +11668,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         delete it.free; delete it.label;
       }
       else if (k === "half") { const hv = t.value || undefined; if (!rpFits(c, it, it.at, rpCol(it), hv)) { const a = rpNearest(c, it, it.at, rpCol(it), hv); if (!a) { t.value = it.half || ""; msg("Pas de place libre pour cette largeur."); return; } it.at = a; } if (hv) it.half = hv; else delete it.half; }
+      else if (k === "back") { const was = !!it.back, want = !!t.value; if (want) it.back = true; else delete it.back; const at = rpNearest(c, it, it.at); if (!at) { if (was) it.back = true; else delete it.back; t.value = was ? "1" : ""; msg(`Pas ${it.h} U libres ${want ? "à l'arrière" : "devant"} dans ce rack.`); return; } it.at = at; }
       else if (k === "at") it.at = Number(t.value) || it.at;
       else if (k === "col") { const col = Number(t.value) || 0, at = rpNearest(c, it, it.at, col); if (!at) { t.value = rpCol(it); msg(`Pas ${it.h} U libres dans cette colonne.`); return; } it.col = col; it.at = at; }
       else if (k === "h") {
@@ -11659,7 +11682,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       commit(true);
     });
     host.addEventListener("keydown", (e) => {
-      const t = e.target; if (e.key !== "Enter" || !t.matches || !t.matches("[data-rpadd]") || !t.value.trim()) return;
+      const t = e.target;
+      if (e.key === "Enter" && t.matches && t.matches("[data-rpaddback]") && t.value.trim()) { e.preventDefault(); const c = rpState().cases.find((x) => x.id === rrAddCase), v = t.value; if (!c) return; t.value = ""; const err = rpAddTyped(c, v, true); if (err) { const h = $("#rrAddMsg"); if (h) { h.textContent = err; h.classList.add("warn"); } } return; }
+      if (e.key !== "Enter" || !t.matches || !t.matches("[data-rpadd]") || !t.value.trim()) return;
       e.preventDefault(); const card = t.closest(".rpcase"), c = card && rpState().cases.find((x) => x.id === card.dataset.rpc), v = t.value; if (!c) return;
       t.value = "";
       const err = rpAddTyped(c, v); if (err) { t.value = ""; const h = card.querySelector(".rpadd .hint"); h.textContent = err; h.classList.add("warn"); }
@@ -11741,11 +11766,13 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function rpRows(c, withIp = rpHasIp()) {
     const rows = [], n = rpCols(c);
     for (let col = 0; col < n; col++) {
-      const pre = n > 1 ? RP_COLN[n][col] + " · " : "", items = c.items.filter((i) => Math.min(rpCol(i), n - 1) === col).sort((a, b) => a.at - b.at); let u = 1;
+      const pre = n > 1 ? RP_COLN[n][col] + " · " : "", items = c.items.filter((i) => !i.back && Math.min(rpCol(i), n - 1) === col).sort((a, b) => a.at - b.at); let u = 1;
       const gap = (to) => { if (to > u) rows.push([pre + (to - 1 > u ? `U${u}–${to - 1}` : `U${u}`), "libre", to - u, ...(withIp ? [""] : []), ""]); };
       items.forEach((it) => { gap(it.at); rows.push([pre + (it.h > 1 ? `U${it.at}–${it.at + it.h - 1}` : `U${it.at}`), rpLabel(it), it.h, ...(withIp ? [rpIp(it)] : []), it.notes || ""]); u = it.at + it.h; });
       gap(c.u + 1);
     }
+    // Montés à l'arrière (rails arrière) : à la suite, sans les U libres
+    c.items.filter((i) => i.back).sort((a, b) => rpCol(a) - rpCol(b) || a.at - b.at).forEach((it) => { const pre = (n > 1 ? RP_COLN[n][Math.min(rpCol(it), n - 1)] + " · " : "") + "Arrière · "; rows.push([pre + (it.h > 1 ? `U${it.at}–${it.at + it.h - 1}` : `U${it.at}`), rpLabel(it), it.h, ...(withIp ? [rpIp(it)] : []), it.notes || ""]); });
     return rows;
   }
   const rpHead = (withIp = rpHasIp()) => ["U", "Élément", "Hauteur (U)", ...(withIp ? ["Adresse IP"] : []), "Notes"];
