@@ -11,7 +11,7 @@
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<script>window.PL_VER = "9e778eec10";</script>
+<script>window.PL_VER = "ddaa962dec";</script>
 <script>/* Taille du texte choisie, posée avant l'affichage */ try { const z = Number(localStorage.getItem("patch-live-textsize")); if (z >= 0.8 && z <= 1.5) document.documentElement.style.setProperty("--ts", String(z)); } catch (e) { /* ignore */ }</script>
 <script>/* Thème sombre par défaut, posé avant l'affichage pour éviter un éclair clair */ try { const t = localStorage.getItem("patch-live-theme"); const v = t == null ? "dark" : t; if (v) document.documentElement.dataset.theme = v; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>Patch Live</title>
@@ -13645,7 +13645,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         <div class="actions"><button class="btn small${ed ? " primary" : ""}" type="button" data-bgedit${b.hide ? " disabled" : ""}>${ed ? "Terminer le calage" : "Caler"}</button><button class="btn small" type="button" data-bghide>${b.hide ? "Afficher" : "Masquer"}</button><button class="btn small danger" type="button" data-bgdel>Retirer</button></div></li>`; }).join("");
     return `<h3>${V ? `Synoptique « ${esc(synViewName(V))} »` : (state.syn && state.syn.views || []).length ? (state.syn.nom ? `Synoptique « ${esc(synViewName(null))} »` : "Synoptique général") : "Synoptique"}</h3>
       ${!V && (state.syn && state.syn.views || []).length ? `<label>Nom<input type="text" data-sv="nom" value="${esc((state.syn && state.syn.nom) || "")}" placeholder="Général" autocomplete="off"></label><label class="chk" style="display:flex;gap:6px;align-items:flex-start;margin:0 0 4px" title="Coché : un appareil créé ailleurs dans le dossier (Racks et I/O, Boîtiers, Plans de rack…) apparaît aussi ici. Décoché : ce synoptique garde seulement ce qu'il montre maintenant et ce que tu y ajoutes, comme les autres synoptiques"><input type="checkbox" data-svgenauto${Array.isArray(state.syn.genList) ? "" : " checked"}> Ajouter tout seul les nouveaux appareils du dossier</label><p class="hint" style="margin:0 0 4px">${Array.isArray(state.syn.genList) ? `${state.syn.genList.length} appareil${state.syn.genList.length > 1 ? "s" : ""}. « + Appareil du dossier » en ajoute.` : "Il montre les appareils du dossier, sauf ceux qu'on en retire et les boîtiers posés seulement dans un autre synoptique."}</p>` : ""}${V ? `<label>Nom<input type="text" data-sv="nom" value="${esc(V.nom || "")}" placeholder="Synoptique" autocomplete="off"></label><p class="hint" style="margin:0 0 8px">${(V.show || []).length} appareil${(V.show || []).length > 1 ? "s" : ""}. Ses câbles vers un autre synoptique finissent sur un renvoi « → appareil · prise (synoptique) ».</p>` : (state.syn && (state.syn.hide || []).length ? `<p class="hint" style="margin:0 0 8px">${state.syn.hide.length} appareil${state.syn.hide.length > 1 ? "s" : ""} retiré${state.syn.hide.length > 1 ? "s" : ""} de ce synoptique : « + Appareil du dossier » les remet.</p>` : "")}
-      <label title="Global : une pastille à son nom court (12N #5…) à la place de chaque appareil, les câbles de pastille à pastille, les fiches complètes en marge. Même position dans les deux affichages">Affichage<select data-svglob aria-label="Affichage du synoptique"><option value="">Détaillé (boîtes complètes)</option><option value="1"${S.glob ? " selected" : ""}>Global (pastilles sur le plan)</option></select></label>${S.glob ? `<label title="L'étiquette de patch accrochée sous la pastille d'un boîtier (12N, 20H…) : ses voies et leurs sources">Patch des boîtiers<select data-svbxpat aria-label="Patch des boîtiers sous les pastilles"><option value="">Sous le boîtier principal</option><option value="all"${S.bxPat === "all" ? " selected" : ""}>Sous chaque pastille (recopies comprises)</option><option value="off"${S.bxPat === "off" ? " selected" : ""}>Masqué</option></select></label>` : ""}
+      <label title="Global : une pastille à son nom court (12N #5…) à la place de chaque appareil, les câbles de pastille à pastille, les fiches complètes en marge. Même position dans les deux affichages">Affichage<select data-svglob aria-label="Affichage du synoptique"><option value="">Détaillé (boîtes complètes)</option><option value="1"${S.glob ? " selected" : ""}>Global (pastilles sur le plan)</option></select></label>${S.glob ? `<label title="Le patch d'un boîtier (12N, 20H…), ses voies et leurs sources : dans sa fiche au bout de la flèche, ou en étiquette à côté de sa pastille">Patch des boîtiers<select data-svbxpat aria-label="Patch des boîtiers"><option value="">Dans les fiches au bout des flèches</option><option value="main"${S.bxPat === "main" ? " selected" : ""}>À côté du boîtier principal</option><option value="all"${S.bxPat === "all" ? " selected" : ""}>À côté de chaque pastille (recopies comprises)</option><option value="off"${S.bxPat === "off" ? " selected" : ""}>Masqué</option></select></label>` : ""}
       <p class="hint" style="margin:8px 0 2px"><b>Plan de salle</b></p>
       ${li ? `<ul class="synbgl">${li}</ul>${S.glob ? "" : (() => { const d = Math.round((S.dev > 0 ? S.dev : 1) * 100); return `<label class="bgop" title="Les appareils restent à leur place sur le plan et grossissent par rapport à lui (c'est le plan qui rapetisse)">Taille des appareils<input type="range" min="50" max="400" step="25" value="${d}" data-svdev aria-label="Taille des appareils sur le plan"><span>${d} %</span></label>`; })()}` : `<p class="hint" style="margin:0 0 6px">Pose le plan de la salle (PDF ou image) sous le schéma pour placer les régies, les racks et les boîtiers à leur vraie place.</p>`}
       <div class="actions" style="flex-wrap:wrap;gap:4px;margin:0 0 8px"><button class="btn small" type="button" data-svbg>Importer un plan (PDF, image)…</button>${unused.length ? `<select class="btn small" data-bgreuse aria-label="Poser un plan déjà dans le dossier"><option value="">Plan du dossier…</option>${unused.map((f) => `<option value="${esc(f.id)}">${esc(f.nom || "Plan")}</option>`).join("")}</select>` : ""}</div>
@@ -13683,7 +13683,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   // Une étiquette accrochée sous la pastille, comme une bande de P-touch : les voies en deux colonnes (1 à 6 | 7 à 12), le numéro de
   // voie en case graphite (celle du boîtier), la source à côté, « libre » en gris. Réglage par synoptique (S.bxPat) : sous le boîtier
   // principal seulement (par défaut : les recopies ont le même patch), sous toutes les pastilles, ou aucun.
-  const synBxPatMode = () => { const v = synState().bxPat; return v === "all" || v === "off" ? v : "main"; };
+  // Eddy 23/12 (2e retour) : « je voyais plutôt ça au bout des flèches » → par défaut le patch est dans les fiches en marge ;
+  // l'étiquette à côté de la pastille reste au choix
+  const synBxPatMode = () => { const v = synState().bxPat; return v === "main" || v === "all" || v === "off" ? v : "fiche"; };
   function synBxPatRows(b) {
     const occ = occupancy(), out = [];
     for (let j = 1; j <= boxSize(b); j++) { const t = boxTxt(b, j), l = occ.box.get(`${b.id}:${j}`);
@@ -13693,7 +13695,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return out;
   }
   function synBxPatCards(dots, avoid) {
-    const mode = synBxPatMode(); if (mode === "off") return [];
+    const mode = synBxPatMode(); if (mode !== "main" && mode !== "all") return [];
     const bx = dots.filter((d) => d.full.kind === "boite" && boxById(d.full.box)); if (!bx.length) return [];
     const R = dots[0].R, fs = Math.max(9, Math.round(R * 0.62)), lh = Math.round(fs * 1.5), nw = Math.round(fs * 1.7), gap = Math.round(fs * 0.5), pad = Math.round(fs * 0.55);
     // Une étiquette par boîtier (principal) ou par pastille
@@ -13752,7 +13754,25 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   // Fiches en marge : à gauche du plan pour les pastilles de sa moitié gauche, à droite pour les autres, dans l'ordre des numéros
   // à hauteur de leur pastille quand la place est libre
+  // Fiche d'un boîtier avec son patch dessous, dans la même boîte (12 px comme les prises ; 2 colonnes au-delà de 8 voies, la fiche s'élargit)
+  function synFichePat(n) {
+    const b = boxById(n.box); if (!b) return n;
+    const rows = synBxPatRows(b), fs = 12, lh = SYN_ROW + 1, nw = 22, gap = 7, pad = 10, half = Math.ceil(rows.length / 2), cols = rows.length > 8 ? [rows.slice(0, half), rows.slice(half)] : [rows];
+    const cw = Math.min(160, Math.max(50, ...rows.map((r) => (r.free ? synTextW("libre", fs, 500) : synTextW(r.t, fs, 650))))), colW = nw + gap + cw;
+    const w = Math.max(n.w, Math.round(pad * 2 + cols.length * colW + (cols.length - 1) * gap * 2)), ph = Math.round(pad + Math.max(...cols.map((c) => c.length)) * lh + 2);
+    return { ...n, w, h: n.h + ph, pat: { h0: n.h, cols, fs, lh, nw, gap, pad, colW, title: `${boxTitle(b)} : ${rows.map((r) => `${r.j} ${r.free ? "libre" : r.t}${r.m ? " (" + r.m + ")" : ""}`).join(" · ")}` } };
+  }
+  function synFichePatMarkup(f, forExport) {
+    const P = f.pat, y0 = P.h0 + P.pad * 0.5;
+    const body = P.cols.map((col, k) => { const x0 = P.pad + k * (P.colW + P.gap * 2);
+      return (k ? `<line x1="${x0 - P.gap}" y1="${y0}" x2="${x0 - P.gap}" y2="${f.h - P.pad * 0.6}" stroke="#d6dbe0" stroke-width="1"/>` : "") + col.map((r, i) => { const y = y0 + i * P.lh, ty = y + P.fs * 0.66;
+        const tx = synFit(r.free ? "libre" : r.t, P.colW - P.nw - P.gap, P.fs, 650);
+        return `<rect x="${x0}" y="${y}" width="${P.nw}" height="${Math.round(P.fs * 1.32)}" rx="3" fill="${r.free ? "#e5e7eb" : "#373737"}"/><text x="${x0 + P.nw / 2}" y="${ty}" dominant-baseline="central" text-anchor="middle" font-size="11" font-weight="800" fill="${r.free ? "#6b7280" : "#fff"}">${r.j}</text><text x="${x0 + P.nw + P.gap}" y="${ty}" dominant-baseline="central" font-size="${P.fs}" font-weight="${r.free ? 500 : 650}" fill="${r.free ? "#9ca3af" : "#1f2937"}">${esc(tx)}</text>`; }).join(""); }).join("");
+    return `<g class="fpat"><line x1="1" y1="${P.h0}" x2="${f.w - 1}" y2="${P.h0}" stroke="#a7b4bb" stroke-width="1"/>${body}${forExport ? "" : `<title>${esc(P.title)}</title>`}</g>`;
+  }
   function synFiches(nodes, dots, bgb, nums) {
+    // Fiches de boîtier toutes à la même largeur : la colonne de fiches reste alignée
+    if (synBxPatMode() === "fiche") { nodes = nodes.map((n) => (n.kind === "boite" ? synFichePat(n) : n)); const fw = Math.max(0, ...nodes.filter((n) => n.pat).map((n) => n.w)); nodes.forEach((n) => { if (n.pat) n.w = fw; }); }
     const all = [...dots, ...bgb], X0 = Math.min(...all.map((b) => b.x)), X1 = Math.max(...all.map((b) => b.x + b.w)), mid = (X0 + X1) / 2;
     const R = dots[0].R, G = 70 + R, byId = new Map(dots.map((d) => [d.id, d])), cy = (n) => byId.get(n.id).y + byId.get(n.id).h / 2, cx = (n) => byId.get(n.id).x + byId.get(n.id).w / 2;
     const out = [];
@@ -13771,7 +13791,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return `<g class="nd dot${on ? " on" : ""}" data-nid="${esc(d.id)}" transform="translate(${n.x} ${n.y})"${tdim ? ' opacity="0.3"' : ""}>${on ? `<rect x="${x0 - 7}" y="${cy - R - 7}" width="${d.w + 14}" height="${2 * R + 14}" rx="${R + 7}" fill="none" stroke="#111827" stroke-width="3"/>` : ""}<rect x="${x0}" y="${cy - R}" width="${d.w}" height="${2 * R}" rx="${R}" fill="#373737" stroke="${n.cp ? "#fff" : "#fce694"}" stroke-width="${sw.toFixed(1)}"${n.cp ? ' stroke-dasharray="5 3"' : ""}/><text x="${cx}" y="${cy}" dominant-baseline="central" text-anchor="middle" font-size="${d.fs}" font-weight="800" fill="#fff" ${SYN_FONT}>${lab}</text>${forExport ? "" : `<title>${esc(n.title)}</title>`}${on ? `<g class="lkh" transform="translate(${x0 + d.w + 8} ${cy - 13})"><circle cx="13" cy="13" r="13" fill="#111827"/><path d="M13 7v12M7 13h12" stroke="#fce694" stroke-width="2.4" stroke-linecap="round"/><title>Tirer une liaison vers un autre appareil (ou toucher puis toucher l'appareil d'arrivée)</title></g>` : ""}</g>`;
   }
   // Fiche en marge : la boîte complète de l'appareil (prises, patch…) ; on y tire aussi les câbles de prise à prise
-  const synFicheMarkup = (f, forExport) => synNodeMarkup(f, forExport).replace(/^<g class="nd/, '<g class="ndf');
+  const synFicheMarkup = (f, forExport) => { const s = synNodeMarkup(f, forExport).replace(/^<g class="nd/, '<g class="ndf'); return f.pat ? s.replace(/<\/g>\s*$/, synFichePatMarkup(f, forExport) + "</g>") : s; };
   const synLeadMarkup = (d, f) => { const cx = d.x + d.w / 2, cy = d.y + d.h / 2, ex = f.fside ? f.x : f.x + f.w, ey = f.y + 20; return `<path data-ld="${esc(d.id)}" d="M${cx.toFixed(1)} ${cy.toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="#5b8a99" stroke-width="1.4" stroke-dasharray="5 5"/>`; };
   // Panneau d'un appareil : ce synoptique (retirer d'ici, amener ce qui y est relié)
   function synViewNodeHtml(n) {
