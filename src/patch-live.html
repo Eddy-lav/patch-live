@@ -11817,7 +11817,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   function synViewSet(id) { synViewId = id || ""; try { localStorage.setItem("patch-live-synview", synViewId); } catch (e) { /* ignore */ } synSel = null; synMulti.clear(); synPick = null; synPickPort = null; synBgEdit = null; }
   // Le dossier vu depuis un synoptique : positions (pos), zones et plans de salle (bgs) sont les siens, tout le reste est celui du dossier
-  const SYN_VIEW_KEYS = new Set(["pos", "zones", "bgs", "bxOpen", "dev", "glob"]);
+  const SYN_VIEW_KEYS = new Set(["pos", "zones", "bgs", "bxOpen", "dev", "glob", "bxPat"]);
   let synVProx = null;
   function synViewProxy(S, V) {
     if (synVProx && synVProx.S === S && synVProx.V === V) return synVProx.p;
@@ -11829,16 +11829,29 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     });
     synVProx = { S, V, p }; return p;
   }
-  const synViewName = (V) => (V ? String(V.nom || "").trim() || "Synoptique" : "Général");
+  // Le Général peut aussi être renommé (Eddy 20/12 : le sien est en fait le détail de la zone Band) : state.syn.nom
+  const synViewName = (V) => (V ? String(V.nom || "").trim() || "Synoptique" : String((state.syn && state.syn.nom) || "").trim() || "Général");
   // Appareil visible dans le synoptique affiché
   function synShownFn() {
     const V = synViewCur(); if (V) { const s = new Set(V.show); return (id) => s.has(id); }
-    const h = new Set((state.syn && state.syn.hide) || []); return (id) => !h.has(id);
+    const h = synGenHidden(); return (id) => !h(id);
+  }
+  // Retirés du Général : ce qu'on en a retiré (S.hide), et les boîtiers et recopies (link) posés dans un autre synoptique sans avoir
+  // jamais été placés dans le Général (Eddy 20/12 : les 12N et leurs recopies du synoptique Global venaient en vrac dans le Général,
+  // où il ne les avait jamais mis). « + Appareil du dossier » les y remet (S.genAdd), et un boîtier déjà placé dans le Général y reste.
+  // Ajout automatique coupé (Eddy 20/12 : « désactiver l'ajout automatique aussi ») : S.genList = la liste de ce qu'il montre, comme un
+  // autre synoptique ; un appareil créé ailleurs dans le dossier n'y vient plus, un appareil créé dans ce synoptique y est ajouté.
+  function synGenHidden() {
+    const S0 = state.syn || {};
+    if (Array.isArray(S0.genList)) { const g = new Set(S0.genList); return (id) => !g.has(id); }
+    const h = new Set(S0.hide || []), add = new Set(S0.genAdd || []), pos = S0.pos || {}, inV = new Set();
+    (Array.isArray(S0.views) ? S0.views : []).forEach((v) => (v.show || []).forEach((id) => inV.add(id)));
+    return (id) => h.has(id) || (/^bx:/.test(id) && inV.has(id) && !add.has(id) && !pos[id]);
   }
   // Où trouver un appareil absent d'ici : le premier synoptique qui le montre (Général d'abord)
   function synViewOf(id) {
-    const V = synViewCur(), h = new Set((state.syn && state.syn.hide) || []);
-    if (V && !h.has(id)) return "Général";
+    const V = synViewCur(), h = synGenHidden();
+    if (V && !h(id)) return synViewName(null);
     const o = synViews().find((v) => v !== V && (v.show || []).includes(id)); return o ? synViewName(o) : "";
   }
   // Ajouter des appareils au synoptique affiché (un appareil créé ici y apparaît ; « + Appareil du dossier » ; ce qui est relié)
@@ -11846,14 +11859,18 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     ids = (ids || []).filter(Boolean); if (!ids.length) return;
     const V = synViewCur();
     if (V) ids.forEach((id) => { if (!V.show.includes(id)) V.show.push(id); });
-    else if (state.syn && Array.isArray(state.syn.hide)) { state.syn.hide = state.syn.hide.filter((x) => !ids.includes(x)); if (!state.syn.hide.length) delete state.syn.hide; }
+    else if (state.syn) {
+      if (Array.isArray(state.syn.hide)) { state.syn.hide = state.syn.hide.filter((x) => !ids.includes(x)); if (!state.syn.hide.length) delete state.syn.hide; }
+      const bx = ids.filter((x) => /^bx:/.test(x)); if (bx.length) state.syn.genAdd = [...new Set([...(state.syn.genAdd || []), ...bx])];
+      if (Array.isArray(state.syn.genList)) state.syn.genList = [...new Set([...state.syn.genList, ...ids])];
+    }
   }
   // Retirer d'ici (l'appareil et ses câbles restent dans le dossier et dans les autres synoptiques)
   function synShowDel(ids) {
     ids = (ids || []).filter(Boolean); if (!ids.length) return;
     const V = synViewCur(), S = synState();
     if (V) V.show = V.show.filter((x) => !ids.includes(x));
-    else { const S0 = state.syn; S0.hide = [...new Set([...(S0.hide || []), ...ids])]; }
+    else { const S0 = state.syn; S0.hide = [...new Set([...(S0.hide || []), ...ids])]; if (Array.isArray(S0.genAdd)) { S0.genAdd = S0.genAdd.filter((x) => !ids.includes(x)); if (!S0.genAdd.length) delete S0.genAdd; } if (Array.isArray(S0.genList)) S0.genList = S0.genList.filter((x) => !ids.includes(x)); }
     ids.forEach((id) => { delete S.pos[id]; });
     if (synSel && ids.includes(synSel)) synSel = null; ids.forEach((id) => synMulti.delete(id));
   }
@@ -11873,32 +11890,36 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     notice(`Recopie (link) de ${esc(boxTitle(b))} posée : même patch, ses propres câbles. Elle est en pointillé.`);
     return id;
   }
-  // Aller à l'original d'une recopie (il est peut-être dans un autre synoptique, ou retiré de celui-ci)
-  function synBxOrig(id) {
-    const o = "bx:" + synBxOf(id);
-    if (synShownFn()(o)) { synMulti.clear(); synSel = o; renderSyn(); return; }
-    const w = synViewOf(o); notice(`L'original n'est pas dans ce synoptique${w ? ` : il est dans « ${esc(w)} »` : ""}. « + Appareil du dossier » peut l'y mettre.`);
+  // Boîtier principal (Eddy 20/12 : « définir quel est le 12N principal… et que ça repasse les autres en link ») : un simple choix
+  // d'affichage rangé dans state.syn.bxMain { boîtier: repère }. Le principal est en trait plein sans « (link) », les autres en
+  // pointillé « (link N) ». Rien ne bouge : places, câbles et synoptiques restent ceux de chacun (l'échange des repères du 20/12
+  // mettait le bazar dans les autres synoptiques).
+  function synBxMain(bid) {
+    const m = state.syn && state.syn.bxMain && state.syn.bxMain[bid];
+    return m && synBxCopies().some((c) => c.id === m && c.b === bid) ? m : "bx:" + bid;
   }
-  // Une recopie devient le boîtier principal (Eddy 20/12) : elle garde sa place et ses câbles mais n'est plus en pointillé, et l'ancien
-  // principal repasse en recopie (link) là où il était. On échange les deux repères partout : positions et listes de chaque synoptique,
-  // voies dépliées, câbles. ⌘Z / Ctrl+Z annule.
+  // Aller au principal d'une recopie (il est peut-être dans un autre synoptique, ou retiré de celui-ci)
+  function synBxOrig(id) {
+    const o = synBxMain(synBxOf(id));
+    if (synShownFn()(o)) { synMulti.clear(); synSel = o; renderSyn(); return; }
+    const w = synViewOf(o); notice(`Le principal n'est pas dans ce synoptique${w ? ` : il est dans « ${esc(w)} »` : ""}. « + Appareil du dossier » peut l'y mettre.`);
+  }
   function synBxMakeOrig(id) {
-    const o = "bx:" + synBxOf(id); if (!id || id === o) return;
-    const sw = (x) => (x === id ? o : x === o ? id : x), S0 = state.syn;
-    const swapPos = (P) => { if (!P) return; const a = P[id], b = P[o]; delete P[id]; delete P[o]; if (a) P[o] = a; if (b) P[id] = b; };
-    [S0, ...(S0.views || [])].forEach((V) => { swapPos(V.pos); ["show", "bxOpen"].forEach((k) => { if (Array.isArray(V[k])) V[k] = V[k].map(sw); }); });
-    if (Array.isArray(S0.hide)) S0.hide = S0.hide.map(sw);
-    (S0.links || []).forEach((l) => [l.a, l.b].forEach((e) => { if (e && e.n) e.n = sw(e.n); }));
-    if (synTrFrom && synTrFrom.n) synTrFrom.n = sw(synTrFrom.n);
-    synMulti.clear(); synSel = o; commit(true);
-    const b = boxById(synBxOf(id)); notice(`${esc(b ? boxTitle(b) : "Ce boîtier")} : celui-ci est maintenant le principal, l'autre est devenu une recopie (link). Annuler : ⌘Z ou Ctrl+Z.`);
+    const bid = synBxOf(id); if (!id || !bid) return; const S0 = state.syn;
+    if (id === "bx:" + bid) { if (S0.bxMain) { delete S0.bxMain[bid]; if (!Object.keys(S0.bxMain).length) delete S0.bxMain; } }
+    else S0.bxMain = { ...(S0.bxMain || {}), [bid]: id };
+    synMulti.clear(); synSel = id; commit(true);
+    const b = boxById(bid); notice(`${esc(b ? boxTitle(b) : "Ce boîtier")} : celui-ci est maintenant le principal, les autres sont des recopies (link). Rien n'a bougé. Annuler : ⌘Z ou Ctrl+Z.`);
   }
   // Supprimer une recopie : de tous les synoptiques, avec ses câbles (le boîtier et l'original ne bougent pas)
   function synBxCopyDel(id) {
     const S = synState(); if (!Array.isArray(S.bxCopies)) return;
     S.bxCopies = S.bxCopies.filter((c) => c.id !== id); if (!S.bxCopies.length) delete S.bxCopies;
+    const S0 = state.syn; if (S0.bxMain) { Object.keys(S0.bxMain).forEach((k) => { if (S0.bxMain[k] === id) delete S0.bxMain[k]; }); if (!Object.keys(S0.bxMain).length) delete S0.bxMain; }
+    if (Array.isArray(S0.genAdd)) { S0.genAdd = S0.genAdd.filter((x) => x !== id); if (!S0.genAdd.length) delete S0.genAdd; }
+    if (Array.isArray(S0.genList)) S0.genList = S0.genList.filter((x) => x !== id);
     S.links.filter((l) => (l.a || {}).n === id || (l.b || {}).n === id).forEach((l) => synDropLink(l.id));
-    const S0 = state.syn; if (S0.pos) delete S0.pos[id]; if (Array.isArray(S0.hide)) { S0.hide = S0.hide.filter((x) => x !== id); if (!S0.hide.length) delete S0.hide; }
+    if (S0.pos) delete S0.pos[id]; if (Array.isArray(S0.hide)) { S0.hide = S0.hide.filter((x) => x !== id); if (!S0.hide.length) delete S0.hide; }
     (S0.views || []).forEach((V) => { V.show = (V.show || []).filter((x) => x !== id); if (V.pos) delete V.pos[id]; });
     if (synSel === id) synSel = null; synMulti.delete(id);
   }
@@ -12090,10 +12111,10 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     if (out.some((n) => n.kind === "plaque" && n.ports.some((p) => p.proto === "Multipaire")) || S.links.some((l) => [l.a, l.b].some((e) => e && /^bx:/.test(e.n || ""))) || synBxCopies().length) {
       const bxNode = (b, id, title, cp) => ({ id, kind: "boite", box: b.id, cp, title, sub: `${b.type === "20H" ? "Boîtier B20 (Best Audio)" : b.type === "12N" ? "Boîtier B12" : "Boîtier"} · ${boxSize(b)} voies${b.cote ? " · " + b.cote : ""}`, ports: [{ nom: synBoxPort(b), proto: "Multipaire", n: String(boxSize(b)) }], loop: null });
       state.boites.forEach((b) => {
-        out.push(bxNode(b, "bx:" + b.id, boxTitle(b), false));
-        // Ses recopies (link) : « 20H #1 (link) », ou numérotées s'il y en a plusieurs
-        const cs = synBxCopies().filter((c) => c.b === b.id);
-        cs.forEach((c, i) => out.push(bxNode(b, c.id, `${boxTitle(b)} (link${cs.length > 1 ? " " + (i + 1) : ""})`, true)));
+        // Le principal en trait plein ; les autres (recopies, ou l'original si une recopie est devenue principale) : « 20H #1 (link) »,
+        // ou numérotées s'il y en a plusieurs
+        const ids = ["bx:" + b.id, ...synBxCopies().filter((c) => c.b === b.id).map((c) => c.id)], main = synBxMain(b.id), lk = ids.filter((x) => x !== main);
+        ids.forEach((id) => { const i = lk.indexOf(id); out.push(bxNode(b, id, i < 0 ? boxTitle(b) : `${boxTitle(b)} (link${lk.length > 1 ? " " + (i + 1) : ""})`, i >= 0)); });
       });
     }
     S.nodes.filter((x) => !isHfExtra(x)).forEach((x) => out.push({ id: x.id, kind: "extra", title: x.nom || "Élément", sub: x.gen ? `${(CLK_GENS.find((g) => g[0] === x.gen.model) || CLK_GENS[2])[1]} · ${x.gen.freq || "48"} kHz · ${x.gen.outs || "?"} sorties WC` : x.type || (extraModel(x) ? EXTRA_MODELS[extraModel(x)].type : ""), ports: [], sugg: extraModel(x) ? EXTRA_MODELS[extraModel(x)].ports.map((p) => p[0]) : [], loop: x.loopId ? loopById(x.loopId) : null, ref: x }));
@@ -13420,6 +13441,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     // Câbles d'abord : le cadre du dessin englobe aussi ceux qui font le tour par l'extérieur (sinon ils sortaient de la page)
     // Synoptique sans appareil (seulement un plan) : vider les étiquettes et le cadre des câbles du dessin précédent
     synPg = sub ? pg : null; let edges = ""; try { if (nodes.length) edges = synEdges(nodes, forExport); else { synLabQ = []; synLabSegs = []; synEdgeBB = null; } } finally { synPg = null; }
+    // Étiquettes de patch des boîtiers (global) : posées après les câbles pour ne pas les recouvrir, ni les titres des zones
+    const pats = glob ? synBxPatCards(dots, [...synLabSegs.map((g) => ({ x: g.x, y: g.y, w: g.w, h: g.h, k: 40 })), ...[...zones, ...az].map((z) => { const t = String(z.nom || "").toUpperCase(); return { x: z.x + 4, y: z.y + 2, w: synTextW(t, 15, 800) + 2 * t.length + 40, h: 30, k: 8 }; })]) : [];
+    boxes.push(...pats);
     const EB = synEdgeBB, ebox = EB ? [{ x: EB.x0 - 12, y: EB.y0 - 12, w: EB.x1 - EB.x0 + 24, h: EB.y1 - EB.y0 + 24 }] : [];
     const pad = 24, x0 = Math.min(...boxes.map((n) => n.x - pad), ...ebox.map((b) => b.x)), x1 = Math.max(...boxes.map((n) => n.x + n.w + pad), ...ebox.map((b) => b.x + b.w));
     const y1 = Math.max(...boxes.map((n) => n.y + n.h + pad), ...ebox.map((b) => b.y + b.h));
@@ -13445,7 +13469,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     })();
     const W = Math.max(x1 - x0, lx - x0), H = y1 - top;
     const size = forExport ? `width="${Math.round(W * 1.5)}" height="${Math.round(H * 1.5)}"` : `width="${Math.round(W * synZoom)}" height="${Math.round(H * synZoom)}"`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${synBgMarkup(bgs, forExport)}${legend}${legX}<g id="synZones">${az.map(synAutoZoneMarkup).join("")}${zones.map((z) => synZoneMarkup(z, forExport)).join("")}${frames.map(synFrameMarkup).join("")}</g>${glob ? `<g id="synLeads" pointer-events="none">${dots.filter((d) => fiches.some((f) => f.id === d.id)).map((d) => synLeadMarkup(d, fiches.find((f) => f.id === d.id))).join("")}</g>` : ""}<g id="synEdges">${edges}</g><g id="synTags" pointer-events="none">${az.map((z) => synAutoZoneTag(z, refs && refs.get(z.nom))).join("")}${frames.map(synFrameTag).join("")}</g>${glob ? `<g id="synFiches">${fiches.map((f) => synFicheMarkup(f, forExport)).join("")}</g><g id="synNodes">${dots.map((d) => synDotMarkup(d, forExport)).join("")}</g>` : `<g id="synNodes">${/* boîtier déplié au-dessus des voisins */ [...nodes].sort((a, b) => (a.kind === "boite" && synBxOpen(a.id)) - (b.kind === "boite" && synBxOpen(b.id))).map((n) => (n.spkDot ? synDotMarkup(n, forExport) : synNodeMarkup(n, forExport))).join("")}</g>`}<g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${top} ${W} ${H}" ${size}><defs><marker id="wcArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker>${synMarkers()}</defs><rect x="${x0}" y="${top}" width="${W}" height="${H}" fill="#fff"/>${synBgMarkup(bgs, forExport)}${legend}${legX}<g id="synZones">${az.map(synAutoZoneMarkup).join("")}${zones.map((z) => synZoneMarkup(z, forExport)).join("")}${frames.map(synFrameMarkup).join("")}</g>${glob ? `<g id="synLeads" pointer-events="none">${dots.filter((d) => fiches.some((f) => f.id === d.id)).map((d) => synLeadMarkup(d, fiches.find((f) => f.id === d.id))).join("")}</g>` : ""}<g id="synEdges">${edges}</g><g id="synTags" pointer-events="none">${az.map((z) => synAutoZoneTag(z, refs && refs.get(z.nom))).join("")}${frames.map(synFrameTag).join("")}</g>${glob ? `<g id="synFiches">${fiches.map((f) => synFicheMarkup(f, forExport)).join("")}</g><g id="synBxPat">${pats.map((c) => synBxPatMarkup(c, forExport)).join("")}</g><g id="synNodes">${dots.map((d) => synDotMarkup(d, forExport)).join("")}</g>` : `<g id="synNodes">${/* boîtier déplié au-dessus des voisins */ [...nodes].sort((a, b) => (a.kind === "boite" && synBxOpen(a.id)) - (b.kind === "boite" && synBxOpen(b.id))).map((n) => (n.spkDot ? synDotMarkup(n, forExport) : synNodeMarkup(n, forExport))).join("")}</g>`}<g id="synLabs">${synLabMarkup(nodes)}</g></svg>`;
   }
   // ---- Synoptique en folios (PDF A3) : une vue d'ensemble, puis une page par zone (FOH, Monitor, Plateau, car TV…) à une échelle lisible ----
   // Un câble qui continue dans une autre zone finit sur un bornier de renvoi « Vers PLATEAU · folio 3 », posé au bord de la page du côté
@@ -13605,9 +13629,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const li = bgs.map((b) => { const f = synFond(b.f); if (!f) return ""; const op = Math.round((b.op == null ? 0.45 : b.op) * 100), ed = synBgEdit === b.id;
       return `<li data-bgl="${esc(b.id)}"${ed ? ' class="on"' : ""}><span class="bgn">${esc(f.nom || "Plan")}</span><label class="bgop">Visibilité<input type="range" min="10" max="100" step="5" value="${op}" data-bgop aria-label="Visibilité du plan"><span>${op} %</span></label>
         <div class="actions"><button class="btn small${ed ? " primary" : ""}" type="button" data-bgedit${b.hide ? " disabled" : ""}>${ed ? "Terminer le calage" : "Caler"}</button><button class="btn small" type="button" data-bghide>${b.hide ? "Afficher" : "Masquer"}</button><button class="btn small danger" type="button" data-bgdel>Retirer</button></div></li>`; }).join("");
-    return `<h3>${V ? `Synoptique « ${esc(synViewName(V))} »` : (state.syn && state.syn.views || []).length ? "Synoptique général" : "Synoptique"}</h3>
-      ${V ? `<label>Nom<input type="text" data-sv="nom" value="${esc(V.nom || "")}" placeholder="Synoptique" autocomplete="off"></label><p class="hint" style="margin:0 0 8px">${(V.show || []).length} appareil${(V.show || []).length > 1 ? "s" : ""}. Ses câbles vers un autre synoptique finissent sur un renvoi « → appareil · prise (synoptique) ».</p>` : (state.syn && (state.syn.hide || []).length ? `<p class="hint" style="margin:0 0 8px">${state.syn.hide.length} appareil${state.syn.hide.length > 1 ? "s" : ""} retiré${state.syn.hide.length > 1 ? "s" : ""} de ce synoptique : « + Appareil du dossier » les remet.</p>` : "")}
-      <label title="Global : une pastille à son nom court (12N #5…) à la place de chaque appareil, les câbles de pastille à pastille, les fiches complètes en marge. Même position dans les deux affichages">Affichage<select data-svglob aria-label="Affichage du synoptique"><option value="">Détaillé (boîtes complètes)</option><option value="1"${S.glob ? " selected" : ""}>Global (pastilles sur le plan)</option></select></label>
+    return `<h3>${V ? `Synoptique « ${esc(synViewName(V))} »` : (state.syn && state.syn.views || []).length ? (state.syn.nom ? `Synoptique « ${esc(synViewName(null))} »` : "Synoptique général") : "Synoptique"}</h3>
+      ${!V && (state.syn && state.syn.views || []).length ? `<label>Nom<input type="text" data-sv="nom" value="${esc((state.syn && state.syn.nom) || "")}" placeholder="Général" autocomplete="off"></label><label class="chk" style="display:flex;gap:6px;align-items:flex-start;margin:0 0 4px" title="Coché : un appareil créé ailleurs dans le dossier (Racks et I/O, Boîtiers, Plans de rack…) apparaît aussi ici. Décoché : ce synoptique garde seulement ce qu'il montre maintenant et ce que tu y ajoutes, comme les autres synoptiques"><input type="checkbox" data-svgenauto${Array.isArray(state.syn.genList) ? "" : " checked"}> Ajouter tout seul les nouveaux appareils du dossier</label><p class="hint" style="margin:0 0 4px">${Array.isArray(state.syn.genList) ? `${state.syn.genList.length} appareil${state.syn.genList.length > 1 ? "s" : ""}. « + Appareil du dossier » en ajoute.` : "Il montre les appareils du dossier, sauf ceux qu'on en retire et les boîtiers posés seulement dans un autre synoptique."}</p>` : ""}${V ? `<label>Nom<input type="text" data-sv="nom" value="${esc(V.nom || "")}" placeholder="Synoptique" autocomplete="off"></label><p class="hint" style="margin:0 0 8px">${(V.show || []).length} appareil${(V.show || []).length > 1 ? "s" : ""}. Ses câbles vers un autre synoptique finissent sur un renvoi « → appareil · prise (synoptique) ».</p>` : (state.syn && (state.syn.hide || []).length ? `<p class="hint" style="margin:0 0 8px">${state.syn.hide.length} appareil${state.syn.hide.length > 1 ? "s" : ""} retiré${state.syn.hide.length > 1 ? "s" : ""} de ce synoptique : « + Appareil du dossier » les remet.</p>` : "")}
+      <label title="Global : une pastille à son nom court (12N #5…) à la place de chaque appareil, les câbles de pastille à pastille, les fiches complètes en marge. Même position dans les deux affichages">Affichage<select data-svglob aria-label="Affichage du synoptique"><option value="">Détaillé (boîtes complètes)</option><option value="1"${S.glob ? " selected" : ""}>Global (pastilles sur le plan)</option></select></label>${S.glob ? `<label title="Le patch d'un boîtier (12N, 20H…), ses voies et leurs sources : dans sa fiche au bout de la flèche, ou en étiquette à côté de sa pastille">Patch des boîtiers<select data-svbxpat aria-label="Patch des boîtiers"><option value="">Dans les fiches au bout des flèches</option><option value="main"${S.bxPat === "main" ? " selected" : ""}>À côté du boîtier principal</option><option value="all"${S.bxPat === "all" ? " selected" : ""}>À côté de chaque pastille (recopies comprises)</option><option value="off"${S.bxPat === "off" ? " selected" : ""}>Masqué</option></select></label>` : ""}
       <p class="hint" style="margin:8px 0 2px"><b>Plan de salle</b></p>
       ${li ? `<ul class="synbgl">${li}</ul>${S.glob ? "" : (() => { const d = Math.round((S.dev > 0 ? S.dev : 1) * 100); return `<label class="bgop" title="Les appareils restent à leur place sur le plan et grossissent par rapport à lui (c'est le plan qui rapetisse)">Taille des appareils<input type="range" min="50" max="400" step="25" value="${d}" data-svdev aria-label="Taille des appareils sur le plan"><span>${d} %</span></label>`; })()}` : `<p class="hint" style="margin:0 0 6px">Pose le plan de la salle (PDF ou image) sous le schéma pour placer les régies, les racks et les boîtiers à leur vraie place.</p>`}
       <div class="actions" style="flex-wrap:wrap;gap:4px;margin:0 0 8px"><button class="btn small" type="button" data-svbg>Importer un plan (PDF, image)…</button>${unused.length ? `<select class="btn small" data-bgreuse aria-label="Poser un plan déjà dans le dossier"><option value="">Plan du dossier…</option>${unused.map((f) => `<option value="${esc(f.id)}">${esc(f.nom || "Plan")}</option>`).join("")}</select>` : ""}</div>
@@ -13641,6 +13665,55 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const t = String(n.title || ""), m = /\(link( \d+)?\)\s*$/.exec(t);
     return { t: t.replace(/\s*\(link( \d+)?\)\s*$/, "").split(" - ")[0].trim() || t, cp: m ? "link" + (m[1] || "") : "" };
   }
+  // Patch des boîtiers sous leur pastille (Eddy 23/12 : « avoir les patchs des 12N sous le nom des boîtiers », le plus lisible possible).
+  // Une étiquette accrochée sous la pastille, comme une bande de P-touch : les voies en deux colonnes (1 à 6 | 7 à 12), le numéro de
+  // voie en case graphite (celle du boîtier), la source à côté, « libre » en gris. Réglage par synoptique (S.bxPat) : sous le boîtier
+  // principal seulement (par défaut : les recopies ont le même patch), sous toutes les pastilles, ou aucun.
+  // Eddy 23/12 (2e retour) : « je voyais plutôt ça au bout des flèches » → par défaut le patch est dans les fiches en marge ;
+  // l'étiquette à côté de la pastille reste au choix
+  const synBxPatMode = () => { const v = synState().bxPat; return v === "main" || v === "all" || v === "off" ? v : "fiche"; };
+  function synBxPatRows(b) {
+    const occ = occupancy(), out = [];
+    for (let j = 1; j <= boxSize(b); j++) { const t = boxTxt(b, j), l = occ.box.get(`${b.id}:${j}`);
+      if (t) out.push({ j, t: t.s || t.m || "", m: t.s ? t.m || "" : "" });
+      else if (l) out.push({ j, t: label(l), m: isOut(l) ? "OUT" : [l.micro, "n° " + canal(l)].filter(Boolean).join(" · ") });
+      else out.push({ j, t: "", m: "", free: true }); }
+    return out;
+  }
+  function synBxPatCards(dots, avoid) {
+    const mode = synBxPatMode(); if (mode !== "main" && mode !== "all") return [];
+    const bx = dots.filter((d) => d.full.kind === "boite" && boxById(d.full.box)); if (!bx.length) return [];
+    const R = dots[0].R, fs = Math.max(9, Math.round(R * 0.62)), lh = Math.round(fs * 1.5), nw = Math.round(fs * 1.7), gap = Math.round(fs * 0.5), pad = Math.round(fs * 0.55);
+    // Une étiquette par boîtier (principal) ou par pastille
+    const pick = mode === "all" ? bx : [...new Map(bx.map((d) => [d.full.box, null])).keys()].map((k) => { const L = bx.filter((d) => d.full.box === k); return L.find((d) => !d.full.cp) || L[0]; });
+    const hit = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    const out = [], placed = [], obs = [...dots.map((d) => ({ x: d.x - R * 0.3, y: d.y - R * 0.3, w: d.w + R * 0.6, h: d.h + R * 0.6, k: 6 })), ...(avoid || []).map((a) => ({ ...a, k: a.k || 2 }))];
+    // Les plus chargés d'abord (ils ont le choix de la place), puis de haut en bas
+    pick.sort((a, b) => a.y - b.y || a.x - b.x).forEach((d) => {
+      const b = boxById(d.full.box), rows = synBxPatRows(b), half = Math.ceil(rows.length / 2), cols = rows.length > 8 ? [rows.slice(0, half), rows.slice(half)] : [rows];
+      const tw = (r) => (r.free ? synTextW("libre", fs, 500) : synTextW(r.t, fs, 650)), cw = Math.min(fs * 12.5, Math.max(fs * 4, ...rows.map(tw)));
+      const colW = nw + gap * 0.8 + cw, w = Math.round(pad * 2 + cols.length * colW + (cols.length - 1) * gap * 2), h = Math.round(pad * 2 + Math.max(...cols.map((c) => c.length)) * lh - (lh - fs * 1.25));
+      const cx = d.x + d.w / 2, cy = d.y + d.h / 2, sp = R * 0.35;
+      // Sous la pastille d'abord ; sinon au-dessus, à droite, à gauche, puis en biais : la place qui cache le moins (pastilles, autres étiquettes)
+      const cand = [[cx - w / 2, d.y + d.h + sp, 0], [cx - w / 2, d.y - sp - h, 0.15], [d.x + d.w + sp, cy - h / 2, 0.25], [d.x - sp - w, cy - h / 2, 0.25], [d.x + d.w * 0.6, d.y + d.h + sp, 0.35], [d.x + d.w * 0.4 - w, d.y + d.h + sp, 0.35], [d.x + d.w * 0.6, d.y - sp - h, 0.45], [d.x + d.w * 0.4 - w, d.y - sp - h, 0.45]];
+      let best = null; cand.forEach(([x, y, pen]) => { const r = { x, y, w, h }, sc = [...obs, ...placed].reduce((a, o) => a + hit(r, o) * (o.k || 1), 0) / (w * h) + pen; if (!best || sc < best.sc) best = { x, y, sc }; });
+      const c = { id: d.id, box: b.id, x: Math.round(best.x), y: Math.round(best.y), w, h, fs, lh, nw, gap, pad, cols, colW, R, cx, cy, d, title: `${boxTitle(b)} : ${rows.map((r) => `${r.j} ${r.free ? "libre" : r.t}${r.m ? " (" + r.m + ")" : ""}`).join(" · ")}` };
+      placed.push({ x: c.x, y: c.y, w, h, k: 5 }); out.push(c);
+    });
+    return out;
+  }
+  // L'étiquette : fond blanc presque opaque (le plan reste deviné dessous), filet graphite, un trait fin la rattache à sa pastille
+  // quand elle n'est pas juste dessous. Elle porte l'appareil (data-nid) : la toucher sélectionne la pastille, comme une fiche.
+  function synBxPatMarkup(c, forExport) {
+    const n = c.d.full, ox = c.x - n.x, oy = c.y - n.y, on = !forExport && (synSel === c.id || synMulti.has(c.id));
+    const ax = Math.max(c.x, Math.min(c.x + c.w, c.cx)), ay = Math.max(c.y, Math.min(c.y + c.h, c.cy)), near = Math.hypot(ax - c.cx, ay - c.cy) < c.R * 1.9;
+    const lead = near ? "" : `<line x1="${(c.cx - c.x).toFixed(1)}" y1="${(c.cy - c.y).toFixed(1)}" x2="${(ax - c.x).toFixed(1)}" y2="${(ay - c.y).toFixed(1)}" stroke="#373737" stroke-width="${Math.max(1, c.fs * 0.1).toFixed(1)}"/>`;
+    const body = c.cols.map((col, k) => { const x0 = c.pad + k * (c.colW + c.gap * 2);
+      return (k ? `<line x1="${x0 - c.gap}" y1="${c.pad * 0.6}" x2="${x0 - c.gap}" y2="${c.h - c.pad * 0.6}" stroke="#c9ced3" stroke-width="1"/>` : "") + col.map((r, i) => { const y = c.pad + i * c.lh, ty = y + c.fs * 0.62;
+        const tx = synFit(r.free ? "libre" : r.t, c.colW - c.nw - c.gap * 0.8, c.fs, 650);
+        return `<rect x="${x0}" y="${y}" width="${c.nw}" height="${Math.round(c.fs * 1.25)}" rx="${Math.round(c.fs * 0.22)}" fill="${r.free ? "#e5e7eb" : "#373737"}"/><text x="${x0 + c.nw / 2}" y="${ty}" dominant-baseline="central" text-anchor="middle" font-size="${Math.round(c.fs * 0.86)}" font-weight="800" fill="${r.free ? "#6b7280" : "#fff"}" ${SYN_FONT}>${r.j}</text><text x="${x0 + c.nw + c.gap * 0.8}" y="${ty}" dominant-baseline="central" font-size="${c.fs}" font-weight="${r.free ? 500 : 650}" fill="${r.free ? "#9ca3af" : "#1f2937"}" ${SYN_FONT}>${esc(tx)}</text>`; }).join(""); }).join("");
+    return `<g class="ndf bxpat" data-nid="${esc(c.id)}" data-ox="${ox}" data-oy="${oy}" transform="translate(${c.x} ${c.y})">${lead}<rect width="${c.w}" height="${c.h}" rx="${Math.round(c.fs * 0.45)}" fill="#fff" fill-opacity="0.94" stroke="${on ? "#111827" : "#373737"}" stroke-width="${on ? 2.4 : 1.3}"/>${body}${forExport ? "" : `<title>${esc(c.title)}</title>`}</g>`;
+  }
   // Les appareils vus comme des pastilles (pour le tracé des câbles, les étiquettes, le cadre de sélection) ; n.full = l'appareil
   // Pastille = pilule à la largeur de son nom
   // Enceinte : son dessin de face (3,6 × R de haut) et son nom dessous, sans boîte ; ses câbles arrivent au bord du dessin
@@ -13667,7 +13740,25 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   }
   // Fiches en marge : à gauche du plan pour les pastilles de sa moitié gauche, à droite pour les autres, dans l'ordre des numéros
   // à hauteur de leur pastille quand la place est libre
+  // Fiche d'un boîtier avec son patch dessous, dans la même boîte (12 px comme les prises ; 2 colonnes au-delà de 8 voies, la fiche s'élargit)
+  function synFichePat(n) {
+    const b = boxById(n.box); if (!b) return n;
+    const rows = synBxPatRows(b), fs = 12, lh = SYN_ROW + 1, nw = 22, gap = 7, pad = 10, half = Math.ceil(rows.length / 2), cols = rows.length > 8 ? [rows.slice(0, half), rows.slice(half)] : [rows];
+    const cw = Math.min(160, Math.max(50, ...rows.map((r) => (r.free ? synTextW("libre", fs, 500) : synTextW(r.t, fs, 650))))), colW = nw + gap + cw;
+    const w = Math.max(n.w, Math.round(pad * 2 + cols.length * colW + (cols.length - 1) * gap * 2)), ph = Math.round(pad + Math.max(...cols.map((c) => c.length)) * lh + 2);
+    return { ...n, w, h: n.h + ph, pat: { h0: n.h, cols, fs, lh, nw, gap, pad, colW, title: `${boxTitle(b)} : ${rows.map((r) => `${r.j} ${r.free ? "libre" : r.t}${r.m ? " (" + r.m + ")" : ""}`).join(" · ")}` } };
+  }
+  function synFichePatMarkup(f, forExport) {
+    const P = f.pat, y0 = P.h0 + P.pad * 0.5;
+    const body = P.cols.map((col, k) => { const x0 = P.pad + k * (P.colW + P.gap * 2);
+      return (k ? `<line x1="${x0 - P.gap}" y1="${y0}" x2="${x0 - P.gap}" y2="${f.h - P.pad * 0.6}" stroke="#d6dbe0" stroke-width="1"/>` : "") + col.map((r, i) => { const y = y0 + i * P.lh, ty = y + P.fs * 0.66;
+        const tx = synFit(r.free ? "libre" : r.t, P.colW - P.nw - P.gap, P.fs, 650);
+        return `<rect x="${x0}" y="${y}" width="${P.nw}" height="${Math.round(P.fs * 1.32)}" rx="3" fill="${r.free ? "#e5e7eb" : "#373737"}"/><text x="${x0 + P.nw / 2}" y="${ty}" dominant-baseline="central" text-anchor="middle" font-size="11" font-weight="800" fill="${r.free ? "#6b7280" : "#fff"}">${r.j}</text><text x="${x0 + P.nw + P.gap}" y="${ty}" dominant-baseline="central" font-size="${P.fs}" font-weight="${r.free ? 500 : 650}" fill="${r.free ? "#9ca3af" : "#1f2937"}">${esc(tx)}</text>`; }).join(""); }).join("");
+    return `<g class="fpat"><line x1="1" y1="${P.h0}" x2="${f.w - 1}" y2="${P.h0}" stroke="#a7b4bb" stroke-width="1"/>${body}${forExport ? "" : `<title>${esc(P.title)}</title>`}</g>`;
+  }
   function synFiches(nodes, dots, bgb, nums) {
+    // Fiches de boîtier toutes à la même largeur : la colonne de fiches reste alignée
+    if (synBxPatMode() === "fiche") { nodes = nodes.map((n) => (n.kind === "boite" ? synFichePat(n) : n)); const fw = Math.max(0, ...nodes.filter((n) => n.pat).map((n) => n.w)); nodes.forEach((n) => { if (n.pat) n.w = fw; }); }
     const all = [...dots, ...bgb], X0 = Math.min(...all.map((b) => b.x)), X1 = Math.max(...all.map((b) => b.x + b.w)), mid = (X0 + X1) / 2;
     const R = dots[0].R, G = 70 + R, byId = new Map(dots.map((d) => [d.id, d])), cy = (n) => byId.get(n.id).y + byId.get(n.id).h / 2, cx = (n) => byId.get(n.id).x + byId.get(n.id).w / 2;
     const out = [];
@@ -13686,7 +13777,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     return `<g class="nd dot${on ? " on" : ""}" data-nid="${esc(d.id)}" transform="translate(${n.x} ${n.y})"${tdim ? ' opacity="0.3"' : ""}>${on ? `<rect x="${x0 - 7}" y="${cy - R - 7}" width="${d.w + 14}" height="${2 * R + 14}" rx="${R + 7}" fill="none" stroke="#111827" stroke-width="3"/>` : ""}<rect x="${x0}" y="${cy - R}" width="${d.w}" height="${2 * R}" rx="${R}" fill="#373737" stroke="${n.cp ? "#fff" : "#fce694"}" stroke-width="${sw.toFixed(1)}"${n.cp ? ' stroke-dasharray="5 3"' : ""}/><text x="${cx}" y="${cy}" dominant-baseline="central" text-anchor="middle" font-size="${d.fs}" font-weight="800" fill="#fff" ${SYN_FONT}>${lab}</text>${forExport ? "" : `<title>${esc(n.title)}</title>`}${on ? `<g class="lkh" transform="translate(${x0 + d.w + 8} ${cy - 13})"><circle cx="13" cy="13" r="13" fill="#111827"/><path d="M13 7v12M7 13h12" stroke="#fce694" stroke-width="2.4" stroke-linecap="round"/><title>Tirer une liaison vers un autre appareil (ou toucher puis toucher l'appareil d'arrivée)</title></g>` : ""}</g>`;
   }
   // Fiche en marge : la boîte complète de l'appareil (prises, patch…) ; on y tire aussi les câbles de prise à prise
-  const synFicheMarkup = (f, forExport) => synNodeMarkup(f, forExport).replace(/^<g class="nd/, '<g class="ndf');
+  const synFicheMarkup = (f, forExport) => { const s = synNodeMarkup(f, forExport).replace(/^<g class="nd/, '<g class="ndf'); return f.pat ? s.replace(/<\/g>\s*$/, synFichePatMarkup(f, forExport) + "</g>") : s; };
   const synLeadMarkup = (d, f) => { const cx = d.x + d.w / 2, cy = d.y + d.h / 2, ex = f.fside ? f.x : f.x + f.w, ey = f.y + 20; return `<path data-ld="${esc(d.id)}" d="M${cx.toFixed(1)} ${cy.toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="#5b8a99" stroke-width="1.4" stroke-dasharray="5 5"/>`; };
   // Panneau d'un appareil : ce synoptique (retirer d'ici, amener ce qui y est relié)
   function synViewNodeHtml(n) {
@@ -13730,7 +13821,8 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
   function synViewTabItems(x, y) {
     const gl = synGlobOn() ? { t: "Affichage détaillé (boîtes complètes)", fn: () => synGlobSet(false) } : { t: "Affichage global (pastilles sur le plan)", fn: () => synGlobSet(true) };
     const pdf = { t: "PDF de ce synoptique…", fn: () => synPdf(synViewId) };
-    const V = synViewCur(); if (!V) return ["Synoptique général", [gl, pdf, "-", { t: "Dupliquer dans un nouveau synoptique", fn: () => synViewNew({ nom: "Général", copy: true }) }, { t: "Nouveau synoptique", sub: synViewMenuItems }]];
+    const ren = { t: "Renommer…", fn: () => { synSel = null; synMulti.clear(); renderSyn(); if (synFullOn()) synSideShow(); const inp = $('#synSide [data-sv="nom"]'); if (inp) { inp.focus(); inp.select(); } } };
+    const V = synViewCur(); if (!V) return [state.syn && state.syn.nom ? synViewName(null) : "Synoptique général", [gl, pdf, "-", ren, { t: "Dupliquer dans un nouveau synoptique", fn: () => synViewNew({ nom: synViewName(null), copy: true }) }, { t: "Nouveau synoptique", sub: synViewMenuItems }]];
     const L = synViews(), i = L.indexOf(V);
     return [synViewName(V), [
       gl, pdf, "-",
@@ -13781,7 +13873,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         return `<label>Nom<input type="text" data-sp="pnom" value="${esc(it.label || "")}" placeholder="${esc(rpLabel({ free: it.free }))}" autocomplete="off"></label><label>Rack<select data-sp="prack"><option value="">À racker</option>${rpState().cases.map((c) => `<option value="${c.id}"${f && f.c === c ? " selected" : ""}>${esc(c.nom || "Rack")}</option>`).join("")}</select></label>${f ? "" : `<p class="hint" style="margin:0 0 8px">Pas encore dans un rack : elle est proposée en tête de la liste « Ajouter » de chaque rack, dans Plans de rack.</p>`}${(cabPortsOf(it) || []).some(([, , p]) => /^(XLR [FM]|Combo) \d+$/.test(p)) ? `` : ""}`; })() : ""}
       ${n.kind === "rack" ? `<p class="hint" style="margin:0 0 8px">${n.loop ? "Sur " + esc(n.loop.nom) : "Hors loop"}. Ports, loop et format se règlent dans « Réglages racks ».</p>` : ""}
       ${n.kind === "boite" ? (() => { const b = boxById(n.box); if (!b) return "";
-        return `${n.cp ? `<p class="hint" style="margin:0 0 4px">Recopie (link) de ${esc(boxTitle(b))} : même patch, ses propres câbles.</p><div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-spbxorig title="Celui-ci devient le boîtier principal ; l'actuel repasse en recopie (link)">En faire le principal</button></div>` : ""}<p class="hint" style="margin:0">Patch du boîtier</p>${synPatchOl(b)}<div class="actions" style="margin:0 0 8px;flex-wrap:wrap;gap:4px"><button class="btn small" type="button" data-spbox="${esc(b.id)}">Voir dans Boîtiers</button><button class="btn small" type="button" data-spbxopen title="Une prise par voie dans le schéma, pour tirer des liaisons d'un boîtier à l'autre ; replié, ces liaisons sont masquées">${synBxOpen(n.id) ? "Replier les voies" : "Déplier les voies"}</button><button class="btn small" type="button" data-spbxcp title="Le même boîtier une fois de plus au synoptique, avec ses propres câbles (link, split…). Ou maintiens Alt et fais-le glisser">Poser une recopie (link)</button>${n.cp ? `<button class="btn small" type="button" data-spbxorig>Voir l'original</button><button class="btn small danger" type="button" data-spbxdel>Supprimer la recopie</button>` : ""}</div>`; })() : ""}
+        return `${n.cp ? `<p class="hint" style="margin:0 0 4px">Recopie (link) de ${esc(boxTitle(b))} : même patch, ses propres câbles.</p><div class="actions" style="margin:0 0 8px"><button class="btn small" type="button" data-spbxmain title="Celui-ci devient le boîtier principal (trait plein) ; l'actuel repasse en recopie (link). Rien ne bouge">En faire le principal</button></div>` : ""}<p class="hint" style="margin:0">Patch du boîtier</p>${synPatchOl(b)}<div class="actions" style="margin:0 0 8px;flex-wrap:wrap;gap:4px"><button class="btn small" type="button" data-spbox="${esc(b.id)}">Voir dans Boîtiers</button><button class="btn small" type="button" data-spbxopen title="Une prise par voie dans le schéma, pour tirer des liaisons d'un boîtier à l'autre ; replié, ces liaisons sont masquées">${synBxOpen(n.id) ? "Replier les voies" : "Déplier les voies"}</button><button class="btn small" type="button" data-spbxcp title="Le même boîtier une fois de plus au synoptique, avec ses propres câbles (link, split…). Ou maintiens Alt et fais-le glisser">Poser une recopie (link)</button>${n.cp ? `<button class="btn small" type="button" data-spbxorig>Voir le principal</button>${/~/.test(n.id) ? `<button class="btn small danger" type="button" data-spbxdel>Supprimer la recopie</button>` : ""}` : ""}</div>`; })() : ""}
       ${n.ports.some((p) => !p.sum) ? `<p class="hint" style="margin:0">Ports</p><ul>${n.ports.filter((p) => !p.sum).map((p) => `<li><span class="synsw" style="background:${(PROTOS[p.proto] || PROTOS.Autre).c}"></span>${esc(p.nom)} <span class="hint">${esc([p.proto, p.n].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>` : ""}
       ${n.spk ? "" : (() => { const { warn } = synClock(all), c = clkOf(n), F = all.find((q) => q.id === c.from); return `<p class="hint" style="margin:8px 0 0">Horloge : <b>${esc((CLK_SRC.find((q) => q[0] === c.src) || CLK_SRC[0])[1].replace("…", ""))}${c.src === "wc" && F ? " " + esc(F.title) : ""}</b></p>${(warn.get(n.id) || []).map((t) => `<p class="hint warn" style="margin:2px 0">⚠ ${esc(t)}</p>`).join("")}${synLinkWarn(all).filter((w) => w.node === n.id).map((w) => `<p class="hint warn" style="margin:2px 0">⚠ ${esc(w.t)}</p>`).join("")}`; })()}
       <p class="hint" style="margin:8px 0 0">Liaisons (${ls.length})</p>${ls.length ? `<ul>${ls.map((l) => { const o = (l.a || {}).n === n.id ? l.b || {} : l.a || {}, me = (l.a || {}).n === n.id ? l.a : l.b; const ar = !l.dir ? "⇄" : synRecv(l, n.id) ? "←" : "→"; return `<li>${esc(me.p || "—")} ${ar} ${esc(name(o.n))}${o.p ? " · " + esc(o.p) : ""} <span class="hint">${esc(synLinkProto(l, all))}</span></li>`; }).join("")}</ul>` : ""}
@@ -14110,6 +14202,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       synDrag.moved = true;
       synDrag.g.setAttribute("transform", `translate(${n.x} ${n.y})`);
       if (synDrag.grp) { const dx = n.x - synDrag.nx, dy = n.y - synDrag.ny; synDrag.grp.forEach((q) => { q.n.x = q.x + dx; q.n.y = q.y + dy; if (q.g) q.g.setAttribute("transform", `translate(${q.n.x} ${q.n.y})`); }); }
+      if (synGlobOn()) [n, ...(synDrag.grp || []).map((q) => q.n)].forEach((m) => { const pt = document.querySelector(`#synBxPat g[data-nid="${CSS.escape(m.id)}"]`); if (pt) pt.setAttribute("transform", `translate(${m.x + +pt.dataset.ox} ${m.y + +pt.dataset.oy})`); });
       if (synGlobOn()) [n, ...(synDrag.grp || []).map((q) => q.n)].forEach((m) => { const ld = document.querySelector(`#synLeads path[data-ld="${CSS.escape(m.id)}"]`); if (ld) ld.setAttribute("d", ld.getAttribute("d").replace(/^M[^L]+/, `M${m.x + m.w / 2} ${m.y + m.h / 2} `)); });
       $("#synEdges").innerHTML = synEdges(synDrag.nodes); $("#synLabs").innerHTML = synLabMarkup(synDrag.nodes);
     });
@@ -14272,7 +14365,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (e.target.closest("[data-sphfgo]") && synSel) { synHfGo(synSel); return; }
       if (e.target.closest("[data-sphfdel]") && synSel && synSel.startsWith("hr:")) { const S = synState(), id = synSel; S.hfRacks = (S.hfRacks || []).filter((q) => "hr:" + q !== id); S.links.filter((l) => (l.a || {}).n === id || (l.b || {}).n === id).forEach((l) => synDropLink(l.id)); synSel = null; commit(true); return; }
       if (e.target.closest("[data-spbxcp]") && synSel) { synBxCopy(synSel); return; }
-      if (e.target.closest("[data-spbxorig]") && synSel) { synBxMakeOrig(synSel); return; }
+      if (e.target.closest("[data-spbxmain]") && synSel) { synBxMakeOrig(synSel); return; }
       if (e.target.closest("[data-spbxopen]") && synSel) { synBxToggle(synSel); return; }
       if (e.target.closest("[data-spbxorig]") && synSel) { synBxOrig(synSel); return; }
       if (e.target.closest("[data-spbxdel]") && synSel) { synBxCopyDel(synSel); commit(true); return; }
@@ -14333,8 +14426,14 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
       if (e.target.matches("[data-bgop]")) { commit(false); return; }
       if (e.target.matches("[data-svdev]")) { synDevScale(Number(e.target.value)); return; }
       if (e.target.matches("[data-svglob]")) { synGlobSet(!!e.target.value); return; }
+      if (e.target.matches("[data-svbxpat]")) { const S = synState(); if (e.target.value) S.bxPat = e.target.value; else delete S.bxPat; commit(true); return; }
       if (e.target.matches("[data-bgreuse]")) { const F = synFond(e.target.value); if (F) synBgAdd(F); return; }
-      if (e.target.matches('[data-sv="nom"]')) { const V = synViewCur(); if (V) { V.nom = e.target.value.trim(); commit(true); } }
+      if (e.target.matches("[data-svgenauto]")) {
+        if (e.target.checked) { delete state.syn.genList; notice("Les appareils du dossier qui ne sont pas encore dans ce synoptique y apparaissent, et les nouveaux y viendront tout seuls. Annuler : ⌘Z ou Ctrl+Z."); }
+        else { const sh = synWithView("", () => synShownFn()); state.syn.genList = synNodes(true).map((n) => n.id).filter(sh); notice("Ce synoptique garde ce qu'il montre : un appareil créé ailleurs dans le dossier n'y viendra plus tout seul (« + Appareil du dossier » l'ajoute)."); }
+        commit(true); return;
+      }
+      if (e.target.matches('[data-sv="nom"]')) { const V = synViewCur(), v = e.target.value.trim(); if (V) V.nom = v; else if (v) state.syn.nom = v; else delete state.syn.nom; commit(true); }
     });
     bgBind();
   }
@@ -18843,7 +18942,7 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
     const k = path[path.length - 1]; if (isObj(k)) return false;
     o[k] = v; return true;
   }
-  const FIELD_FR = { lignes: "Master", sorties: "Sorties", racks: "Racks", boites: "Boîtiers", hf: "HF", rows: "", materiel: "Matériel", dossier: "Dossier", plan: "Plan", items: "", source: "source", musicien: "musicien", micro: "micro", pied: "pied", pad: "pad", p48: "48V", notes: "notes", box: "entrée de boîtier", sr: "entrée de stage rack", nom: "nom", mix: "mix", base: "base", rf: "RF", iem: "codec ears", mic: "codec micro", dest: "destinataire", m8: "patch M8", madi: "cartes MADI", src: "provenance", dst: "destination", srcTxt: "provenance", dstTxt: "destination", type: "type", version: "version", todos: "To-do", chargement: "Chargement", camions: "", cases: "", rangs: "", txt: "tâche", done: "fait", qui: "qui", pour: "échéance", links: "liens", malles: "Conditionnement", contenu: "contenu", q: "quantité", tags: "tags", syn: "Synoptique", views: "synoptiques", show: "appareils", fonds: "plans de salle", bgs: "plans de salle", op: "visibilité", dev: "taille des appareils", bxOpen: "boîtiers dépliés", glob: "affichage global" };
+  const FIELD_FR = { lignes: "Master", sorties: "Sorties", racks: "Racks", boites: "Boîtiers", hf: "HF", rows: "", materiel: "Matériel", dossier: "Dossier", plan: "Plan", items: "", source: "source", musicien: "musicien", micro: "micro", pied: "pied", pad: "pad", p48: "48V", notes: "notes", box: "entrée de boîtier", sr: "entrée de stage rack", nom: "nom", mix: "mix", base: "base", rf: "RF", iem: "codec ears", mic: "codec micro", dest: "destinataire", m8: "patch M8", madi: "cartes MADI", src: "provenance", dst: "destination", srcTxt: "provenance", dstTxt: "destination", type: "type", version: "version", todos: "To-do", chargement: "Chargement", camions: "", cases: "", rangs: "", txt: "tâche", done: "fait", qui: "qui", pour: "échéance", links: "liens", malles: "Conditionnement", contenu: "contenu", q: "quantité", tags: "tags", syn: "Synoptique", views: "synoptiques", show: "appareils", fonds: "plans de salle", bgs: "plans de salle", op: "visibilité", dev: "taille des appareils", bxOpen: "boîtiers dépliés", glob: "affichage global", bxPat: "patch sous les pastilles" };
   const conflictWhere = (c) => c.labels.map((x) => (x in FIELD_FR ? FIELD_FR[x] : x)).filter(Boolean).join(" › ");
   const conflictVal = (v) => (v == null || v === "" ? "vide" : typeof v === "object" ? (v.b ? boxAddr(v) : v.r ? rackAddr(v) : "autre valeur") : v === true ? "oui" : v === false ? "non" : String(v));
   let lastConflicts = [];
@@ -19940,9 +20039,9 @@ table.master tbody tr:hover td.ch { background: var(--strip-hover); }
         n.kind === "boite" && { t: "Voir dans Boîtiers", fn: () => { setView("boites"); boxShow(n.box); tdFlashBox(document.querySelector(`#gridOut .box[data-bid="${CSS.escape(n.box)}"]`)); } },
         n.kind === "boite" && { t: synBxOpen(id) ? "Replier les voies" : "Déplier les voies (liaisons entre boîtiers)", fn: () => synBxToggle(id) },
         n.kind === "boite" && { t: "Poser une recopie (link)", fn: () => synBxCopy(id) },
-        n.cp && { t: "Voir l'original", fn: () => synBxOrig(id) },
+        n.cp && { t: "Voir le principal", fn: () => synBxOrig(id) },
         n.cp && { t: "En faire le boîtier principal", fn: () => synBxMakeOrig(id) },
-        n.cp && { t: "Supprimer la recopie", danger: true, fn: () => { synBxCopyDel(id); commit(true); } },
+        n.cp && /~/.test(id) && { t: "Supprimer la recopie", danger: true, fn: () => { synBxCopyDel(id); commit(true); } },
         n.kind === "rack" && { t: "Réglages de l'appareil", fn: () => { setView("materiel"); showSetupRow(`button[data-delrack="${id}"]`); } },
         n.kind === "rack" && rpPutItem("rack", id),
         x && rpPutItem("extra", id),
